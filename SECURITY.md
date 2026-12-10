@@ -82,6 +82,6 @@ To verify a package tarball downloaded from a release:
    gh attestation verify drevops-bats-helpers-TAG.tgz --repo drevops/bats-helpers
    ```
 
-   To check it offline, download `bats-helpers-nodejs-TAG.intoto.jsonl` from the release and add `--bundle bats-helpers-nodejs-TAG.intoto.jsonl` to the command.
+   To check it offline, download `bats-helpers-nodejs-TAG.intoto.jsonl` from the release and save the trust roots with `gh attestation trusted-root > trusted_root.jsonl` while still online. Then add `--bundle bats-helpers-nodejs-TAG.intoto.jsonl --custom-trusted-root trusted_root.jsonl` to the command.
 
 Replace `TAG` with the release's tag. To check the package that npm installed, run `npm audit signatures` in a project that depends on it.
