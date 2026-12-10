@@ -61,7 +61,7 @@ Two rules that are easy to miss:
 
 ## Submit a change
 
-Every change reaches `main` through a pull request. To submit one:
+Changes reach `main` through pull requests. To submit one:
 
 1. Fork the repository, or create a branch in it if you have write access.
 2. Add a test with every new feature and every bug fix. A bug fix's test fails without the fix.
