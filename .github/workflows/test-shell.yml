@@ -9,15 +9,8 @@ on:
       - main
       - 'feature/**'
   workflow_dispatch:
-    inputs:
-      enable_terminal:
-        type: boolean
-        description: 'Enable terminal session.'
-        required: false
-        default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 env:
   BATS_LIB_PATH: "./node_modules"
@@ -26,7 +19,7 @@ env:
 
 jobs:
   test-shell:
-    name: ${{ matrix.os }}, Deps ${{ matrix.deps }}
+    name: Deps ${{ matrix.deps }}, ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +35,9 @@ jobs:
           - lowest
     runs-on: ${{ matrix.os }}
 
+    permissions:
+      contents: read
+
     # Windows runs steps in PowerShell by default, which reads
     # '${BATS_VERSION_LOWEST}' as an unset PowerShell variable.
     defaults:
@@ -49,6 +45,10 @@ jobs:
         shell: bash
 
     steps:
+      - name: Keep LF line endings on Windows
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
       - name: Install current Bash on macOS
         if: startsWith(matrix.os, 'macos-')
         run: brew install bash
@@ -107,16 +107,15 @@ jobs:
         if: matrix.os != 'ubuntu-latest' || matrix.deps != 'normal'
         run: ./node_modules/.bin/bats tests
 
-      - name: Setup tmate session
-        if: ${{ !cancelled() && github.event.inputs.enable_terminal }}
-        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3.24
-        timeout-minutes: 20
-
   test-shell-alpine:
     # Alpine provides BusyBox in place of the GNU or BSD userland of the other
     # legs.
-    name: alpine, Deps normal
+    name: Deps normal, alpine
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
     container:
       image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
       # The init reaps the processes the tests kill, so none stays a zombie.
