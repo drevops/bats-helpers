@@ -74,10 +74,12 @@ Changes reach `main` through pull requests. To submit one:
 
 4. Open a pull request against `main`.
 
-A pull request merges after every job of the `Test shell` workflow passes. The `main` ruleset requires each job by name:
+A pull request merges after every required check passes. The `main` ruleset requires these checks by name:
 
-- `Deps normal, <os>` and `Deps lowest, <os>`, where `<os>` is `ubuntu-latest`, `ubuntu-22.04`, `ubuntu-24.04`, `macos-15`, `macos-26` or `windows-latest`
-- `Deps normal, alpine`
+- `Deps normal, <os>` and `Deps lowest, <os>` from the `Test shell` workflow, where `<os>` is `ubuntu-latest`, `ubuntu-22.04`, `ubuntu-24.04`, `macos-15`, `macos-26` or `windows-latest`
+- `Deps normal, alpine` from the `Test shell` workflow
+- `Audit` and `Security` from the `Audit` workflow
+- `CodeQL`, which also blocks a merge that adds a high or critical security alert, or an error-level alert
 
 ## Releasing
 
