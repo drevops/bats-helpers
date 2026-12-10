@@ -36,6 +36,8 @@ On Windows, run the suite from Git Bash. The symlink tests need Developer Mode o
 
 Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov) in CI and uploaded to [Codecov](https://codecov.io/gh/drevops/bats-helpers). CI runs the suite on Ubuntu, macOS and Windows, against both the current and the lowest supported `bats-core`. It also runs it on Alpine against the current one, where `stat`, `grep` and `diff` are BusyBox rather than GNU or BSD tools.
 
+The lowest supported `bats-core` is pinned in `tests/lowest/package-lock.json`. Renovate skips the `tests` directory, so update that lockfile by hand when the `bats` range in `package.json` changes.
+
 ## Linting
 
 ```shell
@@ -52,6 +54,26 @@ Two rules that are easy to miss:
 
 - A helper is named `<subject>_<verb>` after the module that owns it, because Bash has no namespaces and the prefix is the namespace. The `assert_*` family is the exception and keeps the verb first.
 - Every assertion is tested for both its positive and its negative behaviour, in one `@test` per assertion.
+
+## Submit a change
+
+Every change reaches `main` through a pull request. To submit one:
+
+1. Fork the repository, or create a branch in it if you have write access.
+2. Add a test with every new feature and every bug fix. A bug fix's test fails without the fix.
+3. Run the linter and the tests:
+
+   ```shell
+   npm run lint
+   npm run test
+   ```
+
+4. Open a pull request against `main`.
+
+A pull request merges after every job of the `Test shell` workflow passes. The `main` ruleset requires each job by name:
+
+- `Deps normal, <os>` and `Deps lowest, <os>`, where `<os>` is `ubuntu-latest`, `ubuntu-22.04`, `ubuntu-24.04`, `macos-15`, `macos-26` or `windows-latest`
+- `Deps normal, alpine`
 
 ## Releasing
 
