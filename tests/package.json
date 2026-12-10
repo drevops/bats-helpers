@@ -1,0 +1,9 @@
+{
+    "name": "custom-tests",
+    "version": "1.0.0",
+    "description": "Packages used for testing",
+    "license": "GPL-3.0-or-later",
+    "devDependencies": {
+        "bats": "^1.13"
+    }
+}

@@ -12,6 +12,7 @@
 [![Test shell](https://github.com/drevops/bats-helpers/actions/workflows/test-shell.yml/badge.svg)](https://github.com/drevops/bats-helpers/actions/workflows/test-shell.yml)
 [![codecov](https://codecov.io/gh/drevops/bats-helpers/graph/badge.svg?token=O0ZYROWCCK)](https://codecov.io/gh/drevops/bats-helpers)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/drevops/bats-helpers/badge)](https://scorecard.dev/viewer/?uri=github.com/drevops/bats-helpers)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17937/badge)](https://www.bestpractices.dev/projects/17937)
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/drevops/bats-helpers)
 ![LICENSE](https://img.shields.io/github/license/drevops/bats-helpers)
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)

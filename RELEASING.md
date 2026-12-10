@@ -104,7 +104,7 @@ Before the first release, set up [release signing](#release-signing). To release
    npm version 1.2.3
    ```
 
-   `npm version` sets the version in `package.json` and `package-lock.json`, commits the change and tags the commit `1.2.3`. The project's `.npmrc` sets the commit message to `Released 1.2.3.` and drops the `v` from the tag.
+   `npm version` sets the version in `package.json`, commits the change and tags the commit `1.2.3`. The project's `.npmrc` sets the commit message to `Released 1.2.3.` and drops the `v` from the tag.
 
 3. Push the commit and the tag:
 

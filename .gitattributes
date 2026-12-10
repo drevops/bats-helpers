@@ -6,6 +6,7 @@
 /.gitignore           export-ignore
 /.npmignore           export-ignore
 /.npmrc               export-ignore
+/AGENTS.md            export-ignore
 /CLAUDE.md            export-ignore
 /logo.png             export-ignore
 /renovate.json        export-ignore
