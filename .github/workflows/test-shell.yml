@@ -37,6 +37,11 @@ jobs:
             prefix: .
           - deps: lowest
             prefix: tests/lowest
+          # A fixed release, so an 'ubuntu-latest' image change can't break
+          # the kcov build.
+          - os: ubuntu-24.04
+            deps: normal
+            coverage: true
     runs-on: ${{ matrix.os }}
 
     permissions:
@@ -79,7 +84,7 @@ jobs:
         run: npm ci --ignore-scripts --prefix "${PREFIX}"
 
       - name: Install Kcov
-        if: matrix.os == 'ubuntu-latest' && matrix.deps == 'normal'
+        if: matrix.coverage
         run: |
           KCOV_VERSION=v43 && \
           sudo apt update && \
@@ -93,11 +98,11 @@ jobs:
         run: git config --global user.name "Test user" && git config --global user.email "someone@example.com"
 
       - name: Run tests with coverage
-        if: matrix.os == 'ubuntu-latest' && matrix.deps == 'normal'
+        if: matrix.coverage
         run: kcov --clean --include-pattern=.bash --bash-parse-files-in-dir=. --exclude-path=node_modules,vendor,coverage "$(pwd)"/coverage ./node_modules/.bin/bats tests
 
       - name: Upload coverage reports to Codecov
-        if: matrix.os == 'ubuntu-latest' && matrix.deps == 'normal'
+        if: matrix.coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           directory: ./coverage
@@ -105,7 +110,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Run tests
-        if: matrix.os != 'ubuntu-latest' || matrix.deps != 'normal'
+        if: ${{ !matrix.coverage }}
         env:
           PREFIX: ${{ matrix.prefix }}
         run: '"${PREFIX}/node_modules/.bin/bats" tests'
