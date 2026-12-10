@@ -60,6 +60,15 @@ npm run lint-fix
 npm run test
 ```
 
+### Releasing
+`RELEASING.md` describes how to release the project: `npm version` and a tag push start `.github/workflows/release-nodejs.yml`, which publishes to npm with provenance and attaches the package tarball, its signed checksum and its attestation to the release. When asked to release a version, follow it. Update it in the same change as any release workflow.
+
+### Security Audit
+`.github/workflows/audit.yml` runs OpenSSF Scorecard and CodeQL. The results appear under **Security > Code scanning** in the GitHub repository.
+
+### Updating from the Template
+The repository infrastructure (CI workflows, release workflow, `.npmrc`, `renovate.json`, `SECURITY.md`, `RELEASING.md`) comes from the [Scaffold](https://github.com/AlexSkrypnyk/scaffold) template. Its `update-consumer-scaffold` skill rebuilds a project from scratch, which this repository's layout does not survive, so port the template's changes file by file instead: generate a fresh Scaffold project in `.artifacts/tmp/` and diff its infrastructure files against these. Configure the GitHub repository with `curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github`, which needs a token in `SCAFFOLD_GITHUB_TOKEN` and accepts `--dry-run`.
+
 ## Key Patterns
 
 ### Library Loading
