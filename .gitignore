@@ -3,8 +3,11 @@
 
 /coverage
 /node_modules
-/package-lock.json
+/tests/lowest/node_modules
 /yarn.lock
+
+# Temporary AI agent and developer artifacts (plans, scratch output, reports).
+/.artifacts/
 
 # Claude Code fetches the project update skill on demand; do not commit it.
 /.claude/skills/update-consumer-scaffold/
