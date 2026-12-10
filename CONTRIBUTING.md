@@ -1,33 +1,31 @@
 # Contributing
 
-Thank you for considering a contribution to BATS helpers.
+Thank you for considering a contribution to BATS helpers. Follow this guide to install the dependencies and run the same linters and tests that CI runs on your pull request, from the repository root. To release a version, follow [`RELEASING.md`](RELEASING.md).
 
 ## Reporting an issue
 
 Search the [existing issues](https://github.com/drevops/bats-helpers/issues) before opening a new one. A report is most useful when it names the BATS version and the operating system, and includes a minimal test that reproduces the behaviour.
 
-## Local setup
+## Shell
 
-Requires [Node.js](https://nodejs.org). `bats-core` is installed alongside the other dependencies:
+The linters need [ShellCheck](https://www.shellcheck.net/) and [shfmt](https://github.com/mvdan/sh) on your `PATH`. Install the BATS test dependencies, then run the linters and the tests:
 
-```shell
-npm install
+```bash
+npm ci --prefix tests
+npm run lint
+./tests/node_modules/.bin/bats tests
 ```
 
-Linting additionally requires [shellcheck](https://www.shellcheck.net) and [shfmt](https://github.com/mvdan/sh).
+To apply the formatting that shfmt reports, run `npm run lint-fix`. It doesn't fix ShellCheck findings.
 
-## Running the tests
+### Running the tests
 
-```shell
-npm run test
-```
+Pass any other flag, or a single file, to `bats`:
 
-Pass any other flag, or a single file, to `bats` directly:
-
-```shell
-./node_modules/.bin/bats tests/assert.base.bats
-./node_modules/.bin/bats --verbose-run tests/
-./node_modules/.bin/bats --timing tests/
+```bash
+./tests/node_modules/.bin/bats tests/assert.base.bats
+./tests/node_modules/.bin/bats --verbose-run tests
+./tests/node_modules/.bin/bats --timing tests
 ```
 
 `--verbose-run` prints each test's `BATS_TEST_TMPDIR`, which is where the fixtures for that test are built.
@@ -36,23 +34,16 @@ On Windows, run the suite from Git Bash. The symlink tests need Developer Mode o
 
 Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov) in CI and uploaded to [Codecov](https://codecov.io/gh/drevops/bats-helpers). CI runs the suite on Ubuntu, macOS and Windows, against both the current and the lowest supported `bats-core`. It also runs it on Alpine against the current one, where `stat`, `grep` and `diff` are BusyBox rather than GNU or BSD tools.
 
-The lowest supported `bats-core` is pinned in `tests/lowest/package.json`. Renovate skips the `tests` directory, so when the `bats` range in `package.json` changes, update that pin by hand and regenerate its lockfile:
+The current `bats-core` is pinned in `tests/package.json` and the lowest supported one in `tests/lowest/package.json`. Renovate skips the `tests` directory, so update both pins by hand when the `bats` range in the root `package.json` changes, then regenerate their lockfiles:
 
-```shell
+```bash
+npm install --package-lock-only --ignore-scripts --prefix tests
 npm install --package-lock-only --ignore-scripts --prefix tests/lowest
 ```
 
-## Linting
-
-```shell
-npm run lint
-```
-
-`npm run lint-fix` applies the `shfmt` formatting in place. It does not fix `shellcheck` findings.
-
 ## Coding standards
 
-[`CLAUDE.md`](CLAUDE.md) holds the conventions this library is written to: how helpers are named, how failure messages are worded, and how file headers and function docblocks are laid out. Read it before adding a helper.
+[`AGENTS.md`](AGENTS.md) holds the conventions this library is written to: how helpers are named, how failure messages are worded, and how file headers and function docblocks are laid out. Read it before adding a helper.
 
 Two rules that are easy to miss:
 
@@ -61,26 +52,36 @@ Two rules that are easy to miss:
 
 ## Submit a change
 
-Changes reach `main` through pull requests. To submit one:
+Follow these rules for every pull request:
 
-1. Fork the repository, or create a branch in it if you have write access.
-2. Add a test with every new feature and every bug fix. A bug fix's test fails without the fix.
-3. Run the linter and the tests:
+- Work on a fork, or on a branch of this repository if you have write access.
+- Open the pull request against `main`.
+- Add tests with every feature and every bug fix. A test for a bug fix fails without the fix.
+- Make every check on the pull request pass. The `main` branch ruleset blocks the merge until they do.
 
-   ```shell
-   npm run lint
-   npm run test
-   ```
+The checks come from these workflows:
 
-4. Open a pull request against `main`.
+- `Test shell`
+- `Audit`, which scans the code with CodeQL
 
-A pull request merges after every required check passes. The `main` ruleset requires these checks by name:
+To report a security issue, follow [`SECURITY.md`](SECURITY.md) instead of opening a pull request.
 
-- `Deps normal, <os>` and `Deps lowest, <os>` from the `Test shell` workflow, where `<os>` is `ubuntu-latest`, `ubuntu-22.04`, `ubuntu-24.04`, `macos-15`, `macos-26` or `windows-latest`
-- `Deps normal, alpine` from the `Test shell` workflow
-- `Audit` and `Security` from the `Audit` workflow
-- `CodeQL`, which also blocks a merge that adds a high or critical security alert, or an error-level alert
+## Maintain the project
 
-## Releasing
+Only the project's maintainers need the steps in this section.
 
-A release starts with `npm version` and a tag push, and the `Release Node.js` workflow publishes to npm and to GitHub. [`RELEASING.md`](RELEASING.md) covers the steps and the configuration the workflow needs.
+### Update from the template
+
+To pull the latest infrastructure from the Scaffold template into this project, follow "Updating from the Template" in [`AGENTS.md`](AGENTS.md).
+
+### Configure the GitHub repository
+
+To apply the Scaffold repository settings, labels, security settings and rulesets to this project's GitHub repository, run the following command in the project's root directory:
+
+```bash
+curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github
+```
+
+The command needs [GitHub CLI](https://cli.github.com) and a GitHub token in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
+
+After the repository is configured, follow [Harden your project](https://getscaffold.dev/harden) for the security steps that only the project's owner can take, such as earning the OpenSSF Best Practices badge.
