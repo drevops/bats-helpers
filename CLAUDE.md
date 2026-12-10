@@ -27,6 +27,7 @@ This is a BATS (Bash Automated Testing System) helpers library that provides ass
 - **tests/**: Contains BATS test files (*.bats) that test each helper module
 - **tests/_test_helper.bash**: Common test setup that loads the library and sets up mocking
 - **tests/fixtures/**: Test fixture files used by tests
+- **tests/lowest/**: Pins the lowest supported bats-core for the CI lowest-dependencies leg. Renovate skips `tests/`, so the pin moves by hand
 
 ## Development Commands
 
