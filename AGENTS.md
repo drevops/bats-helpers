@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI agents when working with code in this repository.
 
 ## Project Overview
 
@@ -27,7 +27,8 @@ This is a BATS (Bash Automated Testing System) helpers library that provides ass
 - **tests/**: Contains BATS test files (*.bats) that test each helper module
 - **tests/_test_helper.bash**: Common test setup that loads the library and sets up mocking
 - **tests/fixtures/**: Test fixture files used by tests
-- **tests/lowest/**: Pins the lowest supported bats-core for the CI lowest-dependencies leg. Renovate skips `tests/`, so the pin moves by hand
+- **tests/package.json**: Pins the bats-core that CI runs the suite with, through its committed lockfile. The root `package-lock.json` is not committed, as in every Scaffold Node.js library
+- **tests/lowest/**: Pins the lowest supported bats-core for the CI lowest-dependencies leg. Renovate skips `tests/`, so both pins move by hand
 
 ## Development Commands
 
@@ -68,7 +69,13 @@ npm run test
 `.github/workflows/audit.yml` runs OpenSSF Scorecard and CodeQL. The results appear under **Security > Code scanning** in the GitHub repository.
 
 ### Updating from the Template
-The repository infrastructure (CI workflows, release workflow, `.npmrc`, `renovate.json`, `SECURITY.md`, `RELEASING.md`) comes from the [Scaffold](https://github.com/AlexSkrypnyk/scaffold) template. Its `update-consumer-scaffold` skill rebuilds a project from scratch, which this repository's layout does not survive, so port the template's changes file by file instead: generate a fresh Scaffold project in `.artifacts/tmp/` and diff its infrastructure files against these. Configure the GitHub repository with `curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github`, which needs a token in `SCAFFOLD_GITHUB_TOKEN` and accepts `--dry-run`.
+The repository infrastructure (CI workflows, release workflow, `.npmrc`, `renovate.json`, `SECURITY.md`, `RELEASING.md`) comes from the [Scaffold](https://github.com/AlexSkrypnyk/scaffold) template. Its `update-consumer-scaffold` skill rebuilds a project from scratch, which this repository's layout does not survive, so port the template's changes file by file instead: generate a fresh Scaffold project in `.artifacts/tmp/` and diff its infrastructure files against these. Generate it with the installer, never by reading the template repository's files, which still carry the installer's markers and every stack's options. Download `https://getscaffold.dev/install.sh` and run it from an empty directory with the options that match this project:
+
+```bash
+bash install.sh --namespace=DrevOps --name=bats-helpers --author="Alex Skrypnyk" --no-php --nodejs --nodejs-library --shell --no-docker --no-docs --windows
+```
+
+The generated files differ from this repository where the project needs it: `test-shell.yml` adds the lowest-dependencies and Alpine legs and runs coverage on `ubuntu-24.04`, the JavaScript tooling and `test-nodejs.yml` are left out because the project ships no JavaScript, the `docs/architecture` page is left out because `docs/` holds 1 page per module, and `.claude/settings.json` is left out because committing it needs `.gitignore` to ignore `.claude/settings.local.json`. Configure the GitHub repository with `curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github`, which needs a token in `SCAFFOLD_GITHUB_TOKEN` and accepts `--dry-run`.
 
 ## Key Patterns
 
