@@ -36,7 +36,11 @@ On Windows, run the suite from Git Bash. The symlink tests need Developer Mode o
 
 Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov) in CI and uploaded to [Codecov](https://codecov.io/gh/drevops/bats-helpers). CI runs the suite on Ubuntu, macOS and Windows, against both the current and the lowest supported `bats-core`. It also runs it on Alpine against the current one, where `stat`, `grep` and `diff` are BusyBox rather than GNU or BSD tools.
 
-The lowest supported `bats-core` is pinned in `tests/lowest/package-lock.json`. Renovate skips the `tests` directory, so update that lockfile by hand when the `bats` range in `package.json` changes.
+The lowest supported `bats-core` is pinned in `tests/lowest/package.json`. Renovate skips the `tests` directory, so when the `bats` range in `package.json` changes, update that pin by hand and regenerate its lockfile:
+
+```shell
+npm install --package-lock-only --ignore-scripts --prefix tests/lowest
+```
 
 ## Linting
 
