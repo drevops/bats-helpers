@@ -14,8 +14,6 @@ permissions: {}
 
 env:
   BATS_LIB_PATH: "./node_modules"
-  # Oldest supported version, kept in sync with the "bats" range in package.json.
-  BATS_VERSION_LOWEST: "1.13.0"
 
 jobs:
   test-shell:
@@ -33,13 +31,19 @@ jobs:
         deps:
           - normal
           - lowest
+        # Each prefix holds the lockfile that pins its 'bats' version.
+        include:
+          - deps: normal
+            prefix: .
+          - deps: lowest
+            prefix: tests/lowest
     runs-on: ${{ matrix.os }}
 
     permissions:
       contents: read
 
-    # Windows runs steps in PowerShell by default, which reads
-    # '${BATS_VERSION_LOWEST}' as an unset PowerShell variable.
+    # Windows runs steps in PowerShell by default, which reads '${PREFIX}' as
+    # an unset PowerShell variable.
     defaults:
       run:
         shell: bash
@@ -70,12 +74,9 @@ jobs:
           SHFMT_OPTS: -i 2 -ci -s -d
 
       - name: Install dependencies
-        if: matrix.deps == 'normal'
-        run: npm install
-
-      - name: Install lowest dependencies
-        if: matrix.deps == 'lowest'
-        run: npm install --no-save "bats@${BATS_VERSION_LOWEST}"
+        env:
+          PREFIX: ${{ matrix.prefix }}
+        run: npm ci --ignore-scripts --prefix "${PREFIX}"
 
       - name: Install Kcov
         if: matrix.os == 'ubuntu-latest' && matrix.deps == 'normal'
@@ -105,7 +106,9 @@ jobs:
 
       - name: Run tests
         if: matrix.os != 'ubuntu-latest' || matrix.deps != 'normal'
-        run: ./node_modules/.bin/bats tests
+        env:
+          PREFIX: ${{ matrix.prefix }}
+        run: '"${PREFIX}/node_modules/.bin/bats" tests'
 
   test-shell-alpine:
     # Alpine provides BusyBox in place of the GNU or BSD userland of the other
@@ -138,7 +141,7 @@ jobs:
 
       # 'actions/setup-node' installs a glibc build, so Node comes from Alpine.
       - name: Install dependencies
-        run: npm install
+        run: npm ci --ignore-scripts
 
       - name: Config Git user for tests.
         run: git config --global user.name "Test user" && git config --global user.email "someone@example.com" && git config --global --add safe.directory "${PWD}"

@@ -1,0 +1,9 @@
+{
+    "name": "bats-helpers-lowest",
+    "description": "The oldest bats-core release that BATS helpers supports, kept in sync with the bats range in the root package.json.",
+    "private": true,
+    "license": "GPL-3.0-or-later",
+    "dependencies": {
+        "bats": "1.13.0"
+    }
+}
