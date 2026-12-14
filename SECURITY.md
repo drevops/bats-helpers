@@ -11,7 +11,7 @@ Security fixes are released for the latest published version of `@drevops/bats-h
 Report a vulnerability privately, so it stays hidden until a fix is out. Use either channel:
 
 - Open a [private security advisory](https://github.com/drevops/bats-helpers/security/advisories/new). The same form opens from **Report a vulnerability** on the repository's **Security** tab.
-- Email alex@drevops.com if you can't use GitHub.
+- Email security@drevops.com if you can't use GitHub.
 
 Keep the details out of public issues, pull requests and discussions.
 
