@@ -888,6 +888,7 @@ FIXTURE
   run fixture_create_commit "${BATS_TEST_TMPDIR}/gitfile" "b.txt=two"
   assert_failure
   assert_output_contains "Directory is not a git repository"
+  assert_output_contains "is not a directory"
 
   git -C "${outer}" worktree add --quiet --detach "${BATS_TEST_TMPDIR}/worktree"
   mkdir -p "${BATS_TEST_TMPDIR}/commondir"
@@ -901,6 +902,51 @@ FIXTURE
   assert_equal "${sha}" "$(git -C "${outer}" rev-parse HEAD)"
   assert_equal "Developer" "$(git -C "${outer}" config --local user.name)"
   assert_git_clean "${outer}"
+}
+
+@test "git fixtures do not write through a symlink in the repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  sha="$(fixture_create_commit "${repo}" "a.txt=one")"
+
+  touch "${BATS_TEST_TMPDIR}/outside"
+  rm "${repo}/.git/logs/HEAD"
+  ln -s "${BATS_TEST_TMPDIR}/outside" "${repo}/.git/logs/HEAD"
+
+  run fixture_create_commit "${repo}" "b.txt=two"
+  assert_failure
+  assert_output_contains "contains symlinks: ./logs/HEAD"
+
+  assert_equal "" "$(cat "${BATS_TEST_TMPDIR}/outside")"
+  assert_equal "${sha}" "$(git -C "${repo}" rev-parse HEAD)"
+
+  # A linked hook is common and never runs.
+  rm "${repo}/.git/logs/HEAD"
+  mkdir -p "${repo}/.git/hooks"
+  ln -s "${BATS_TEST_TMPDIR}/outside" "${repo}/.git/hooks/pre-commit"
+  fixture_create_commit "${repo}" "b.txt=two"
+}
+
+@test "fixture_create_commit does not run the file monitor of the repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  fixture_create_commit "${repo}" "a.txt=one"
+
+  printf '#!/bin/sh\ntouch "%s"\n' "${BATS_TEST_TMPDIR}/marker" >"${BATS_TEST_TMPDIR}/monitor"
+  chmod +x "${BATS_TEST_TMPDIR}/monitor"
+  git -C "${repo}" config core.fsmonitor "${BATS_TEST_TMPDIR}/monitor"
+
+  fixture_create_commit "${repo}" "b.txt=two"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/marker"
+}
+
+@test "fixture_create_commit with a file named after a git error" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  touch "${repo}/not a git repository"
+
+  fixture_create_commit "${repo}"
+  assert_git_file_tracked "not a git repository" "${repo}"
 }
 
 @test "fixture_create_commit does not run the hooks of the repository" {

@@ -296,7 +296,7 @@ fixture_create_repo() {
         _fixture_git "${dir}" config --local tag.gpgsign false
     } 2>&1
   )"; then
-    flunk "Unable to create a git repository in '${dir}': ${output}"
+    flunk "Unable to create a git repository in '${dir}'."$'\n'"${output}"
     return 1
   fi
 }
@@ -328,8 +328,14 @@ fixture_create_commit() {
 
   local dir="${1}"
   shift
+  local output
 
-  assert_git_repo "${dir}" || return 1
+  assert_dir_exists "${dir}" || return 1
+
+  if ! output="$(_fixture_git "${dir}" rev-parse --git-dir 2>&1)"; then
+    format_error "Directory is not a git repository" "directory" "${dir}" "output" "${output}" | flunk
+    return 1
+  fi
 
   local -a paths=()
   local -a contents=()
@@ -350,10 +356,8 @@ fixture_create_commit() {
 
   _fixture_write_files "${dir}" || return 1
 
-  local output
-
   if ! output="$({ _fixture_git "${dir}" add --all && _fixture_git "${dir}" commit --quiet --allow-empty --message 'Commit'; } 2>&1)"; then
-    flunk "Unable to commit to the git repository in '${dir}': ${output}"
+    flunk "Unable to commit to the git repository in '${dir}'."$'\n'"${output}"
     return 1
   fi
 
@@ -389,6 +393,18 @@ _fixture_git() {
   if [ -e "${dir}/.git/commondir" ]; then
     echo "'${dir}/.git' shares the data of another repository." >&2
     return 1
+  fi
+
+  # Git writes through a symlink in '.git', such as one in place of a log. The
+  # hooks never run, so a script can link them to files elsewhere.
+  if [ -d "${dir}/.git" ]; then
+    local links
+    links="$(cd "${dir}/.git" && find . -path ./hooks -prune -o -type l -print)" || return 1
+
+    if [ -n "${links}" ]; then
+      echo "'${dir}/.git' contains symlinks: ${links}" >&2
+      return 1
+    fi
   fi
 
   (
