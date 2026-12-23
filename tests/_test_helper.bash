@@ -37,6 +37,21 @@ teardown() {
 }
 
 ##
+# Skips the test where file modes are not enforced or not representable.
+##
+skip_without_modes() {
+  # LCOV_EXCL_START
+  if [ "$(id -u)" -eq 0 ]; then
+    skip "Test requires a non-root user."
+  fi
+
+  case "$(uname)" in
+    MINGW* | MSYS* | CYGWIN*) skip "POSIX modes are not representable on this filesystem." ;;
+  esac
+  # LCOV_EXCL_STOP
+}
+
+##
 # Runs a command with shell tracing on and appends the trace to a file.
 #
 # Arguments:

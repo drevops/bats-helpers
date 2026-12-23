@@ -66,6 +66,8 @@ Set `BATS_HELPERS_MOCK_TMPDIR` to store them elsewhere; the mocks are written to
 export BATS_HELPERS_MOCK_TMPDIR="${BATS_TEST_TMPDIR}/mocks"
 ```
 
+Every mocked call records its arguments and the whole exported environment, including any tokens in it, so that `mock_get_call_args` and `mock_get_call_env` can read them back. Only the current user can read the mock directory and those records, but records kept outside the test sandbox stay on disk until the next `mock_setup` or until you remove them.
+
 `mock_setup` also exports `BATS_HELPERS_MOCK_TMPDIR` with the resolved path, so a test can read back where the mocks ended up.
 
 `mock_get_call_user` reports the user each call was made as. It defaults to `id -un`; set `BATS_HELPERS_MOCK_USER` to report a different one:
@@ -299,7 +301,7 @@ mock_sandbox_allow "git"
 
 An allowed command has to have a file on `PATH` when it is allowed, so a typo is reported at that line rather than as a puzzling failure later. A shell builtin never needs allowing: the shell answers it without a `PATH` lookup, so the mode never denies it.
 
-The commands the library and the BATS harness run stay available, because the assertions, the file and fixture helpers, the retry and TUI runners, the generated mocks and `run` itself are built out of them: `bash`, `cat`, `chmod`, `cmp`, `cp`, `diff`, `dirname`, `find`, `grep`, `head`, `id`, `ln`, `ls`, `mkdir`, `mktemp`, `rm`, `sed`, `sleep`, `sort`, `stat`, `touch`, `uname` and `wc`. Mocking one of them shadows the sandbox entry, since the mock directory still comes first on `PATH`. `git` and `tar` are deliberately not in that set, so [git assertions](assertions-git.md) and `fixture_export_codebase` need them allowed to run inside the mode.
+The commands the library and the BATS harness run stay available, because the assertions, the file and fixture helpers, the retry and TUI runners, the generated mocks and `run` itself are built out of them: `bash`, `cat`, `chmod`, `cmp`, `cp`, `diff`, `dirname`, `find`, `grep`, `head`, `id`, `ln`, `ls`, `mkdir`, `mktemp`, `readlink`, `rm`, `sed`, `sleep`, `sort`, `stat`, `touch`, `uname` and `wc`. Mocking one of them shadows the sandbox entry, since the mock directory still comes first on `PATH`. `git` and `tar` are deliberately not in that set, so [git assertions](assertions-git.md) and `fixture_export_codebase` need them allowed to run inside the mode.
 
 A [forwarding mock](#argument-specifications) reaches the real command the same way, so `mock_set_forward` inside the sandbox needs its command allowed as well.
 

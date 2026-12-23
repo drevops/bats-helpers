@@ -22,6 +22,8 @@ Source: [`src/fixture.bash`](../src/fixture.bash)
 export BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED=1
 ```
 
+The export runs any content filter the repository configures, as Git LFS needs, so use it only on a repository you trust.
+
 ## Fixture trees
 
 `fixture_create_dir` builds a whole file tree from a plain-text archive read from STDIN, so the shape of the fixture is visible in the test rather than reconstructed from a run of `mkdir` and `echo` calls. Fed from a quoted here-document, the content passes through byte for byte: nothing is expanded, and nothing needs escaping apart from a line that would itself read as a marker:

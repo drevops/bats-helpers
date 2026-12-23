@@ -220,6 +220,41 @@ bats_require_minimum_version 1.13.0
   assert_failure
 }
 
+@test "_mock_prepare_tmp rejects a directory created in its place" {
+  export BATS_HELPERS_MOCK_TMPDIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir -p "${BATS_HELPERS_MOCK_TMPDIR}/bats-helpers-mock"
+
+  # The directory is still there after the removal, as if it were recreated.
+  # shellcheck disable=SC2329
+  rm() { return 0; }
+  run _mock_prepare_tmp
+  unset -f rm
+
+  assert_failure
+}
+
+@test "A mock keeps its records private and the mask of its caller" {
+  skip_without_modes
+
+  umask 022
+  assert_file_mode "${BATS_HELPERS_MOCK_TMPDIR}" 700
+
+  mock_curl="$(mock_command "curl")"
+  mock_set_side_effect "${mock_curl}" "touch '${BATS_TEST_TMPDIR}/side_effect'"
+  curl example.com
+
+  assert_file_mode "${mock_curl}.env.1" 600
+  assert_file_mode "${mock_curl}.args.1" 600
+  assert_file_mode "${BATS_HELPERS_MOCK_TMPDIR}/mock.log" 600
+  assert_file_mode "${BATS_TEST_TMPDIR}/side_effect" 644
+
+  mock_touch="$(mock_command "touch")"
+  mock_set_forward "${mock_touch}"
+  touch "${BATS_TEST_TMPDIR}/forwarded"
+
+  assert_file_mode "${BATS_TEST_TMPDIR}/forwarded" 644
+}
+
 @test "_mock_prepare_tmp without a sandbox" {
   local original="${BATS_TEST_TMPDIR}"
 

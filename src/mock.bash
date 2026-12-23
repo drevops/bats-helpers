@@ -78,6 +78,9 @@ _mock_resolve_tmp() {
 ##
 # Prepares an empty directory for the mocks.
 #
+# The directory goes first on PATH, so it is private to the current user, and
+# one that appears between the removal and the creation is an error.
+#
 # Outputs:
 #   STDOUT: Path to the directory.
 ##
@@ -86,7 +89,8 @@ _mock_prepare_tmp() {
   dir="$(_mock_resolve_tmp)" || return 1
 
   rm -rf "${dir}/bats-helpers-mock" || return 1
-  mkdir -p "${dir}/bats-helpers-mock" || return 1
+  mkdir -p "${dir}" || return 1
+  mkdir -m 700 "${dir}/bats-helpers-mock" || return 1
 
   printf '%s\n' "${dir}/bats-helpers-mock"
 }
@@ -297,6 +301,11 @@ mock=${mock_quoted}
 source ${src_dir_quoted}/assert.string.bash
 source ${src_dir_quoted}/mock.bash
 
+# The records hold the arguments and the environment of the call, which may
+# carry secrets. The caller's mask is restored before anything else runs.
+mask="\$(umask)"
+umask 077
+
 call_num="\$(( \$(cat "\${mock}.call_num") + 1 ))"
 echo "\${call_num}" > "\${mock}.call_num"
 
@@ -316,6 +325,7 @@ if spec="\$(_mock_match_index "\${mock}" "\$@")"; then
   _mock_match_hit "\${mock}" "\${spec}"
 elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
   if _mock_forward_enabled "\${mock}"; then
+    umask "\${mask}"
     _mock_forward_exec "\${mock}" "\${name}" "\$@"
   fi
 
@@ -324,6 +334,8 @@ elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
     exit 1
   fi
 fi
+
+umask "\${mask}"
 
 cat "\$(_mock_response_file "\${mock}" 'output' "\${call_num}" "\${spec}")"
 
@@ -1511,7 +1523,7 @@ _mock_sandbox_deny() {
 #   STDOUT: The command names, separated by spaces.
 ##
 _mock_sandbox_base_commands() {
-  echo 'bash cat chmod cmp cp diff dirname find grep head id ln ls mkdir mktemp rm sed sleep sort stat touch uname wc'
+  echo 'bash cat chmod cmp cp diff dirname find grep head id ln ls mkdir mktemp readlink rm sed sleep sort stat touch uname wc'
 }
 
 ##

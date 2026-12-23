@@ -39,7 +39,7 @@ file_trim() {
 #
 # Variables that were already exported are restored to their previous values
 # once the expression has been evaluated. Variables that './.env' introduces
-# stay exported.
+# stay exported. The file is sourced, so any command it holds runs.
 #
 # Arguments:
 #   1. expression: Expression to evaluate.
@@ -114,7 +114,74 @@ file_backup_path() {
 }
 
 ##
+# Reports whether a path is absent or belongs to the current user.
+#
+# A symlink is never owned, because the write or the read that follows would
+# land on its target.
+#
+# Arguments:
+#   1. path: Path to check.
+#
+# Returns:
+#   0 when the path is absent or owned, 1 when it is a symlink or belongs to
+#   another user.
+##
+_file_is_owned() {
+  local path="${1}"
+
+  [ -L "${path}" ] && return 1
+  [ -e "${path}" ] || return 0
+
+  [ -O "${path}" ]
+}
+
+##
+# Validates that every component of a backup path belongs to the current user.
+#
+# The backup root itself is left out, because it may be a shared directory.
+#
+# Arguments:
+#   1. file: File the backup is of.
+#   2. backup: Path returned by 'file_backup_path'.
+##
+_file_validate_backup() {
+  local file="${1}"
+  local backup="${2}"
+
+  local remainder="${file#/}"
+  local walked="${backup%"/${remainder}"}"
+  local component
+
+  while [ -n "${remainder}" ]; do
+    component="${remainder%%/*}"
+
+    if [ "${component}" = "${remainder}" ]; then
+      remainder=""
+    else
+      remainder="${remainder#*/}"
+    fi
+
+    # Both name the directory already walked, which may be the backup root.
+    if [ -z "${component}" ] || [ "${component}" = "." ]; then
+      continue
+    fi
+
+    walked="${walked}/${component}"
+
+    if ! _file_is_owned "${walked}"; then
+      flunk "Backup path '${walked}' is a symlink or belongs to another user."
+      return 1
+    fi
+  done
+
+  return 0
+}
+
+##
 # Appends a variable assignment to a file, backing the file up first.
+#
+# The value is written verbatim, so the caller quotes a value that a shell will
+# read, as 'file_read_env' does.
 #
 # Arguments:
 #   1. file: File to append to.
@@ -134,8 +201,13 @@ file_add_var() {
   local backup
   backup="$(file_backup_path "${file}")" || return 1
 
-  mkdir -p "$(dirname "${backup}")" || return 1
-  cp -f "${file}" "${backup}" || return 1
+  # The subshells scope the mask that keeps the backups private.
+  (umask 077 && mkdir -p "$(dirname "${backup}")") || return 1
+  _file_validate_backup "${file}" "${backup}" || return 1
+
+  # A copy over an existing backup would keep the mode of that backup.
+  rm -f "${backup}" || return 1
+  (umask 077 && cp -f "${file}" "${backup}") || return 1
 
   printf '%s\n' "${name}=${value}" >>"${file}"
 }
@@ -151,6 +223,8 @@ file_restore() {
 
   local backup
   backup="$(file_backup_path "${file}")" || return 1
+
+  _file_validate_backup "${file}" "${backup}" || return 1
 
   if [ ! -f "${backup}" ]; then
     format_error "Backup does not exist" "file" "${file}" "backup" "${backup}" | flunk

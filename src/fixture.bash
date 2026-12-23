@@ -7,6 +7,8 @@
 ##
 # Exports the codebase at the latest commit to a destination directory.
 #
+# Git runs the content filters that the repository configures.
+#
 # Arguments:
 #   1. dst: Destination directory. Required.
 #   2. src: Repository to export. Optional, defaults to the current directory.

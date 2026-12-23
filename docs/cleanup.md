@@ -89,6 +89,8 @@ Set `BATS_HELPERS_CLEANUP_DIR` to store the registry elsewhere. Only the default
 export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/cleanup"
 ```
 
+`cleanup_run` runs each line of the registry as shell code. Both `cleanup_register` and `cleanup_run` fail when the registry is a symlink or belongs to another user.
+
 Use `cleanup_registry_path` to resolve where the registry is stored:
 
 ```bash
