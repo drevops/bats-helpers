@@ -390,6 +390,12 @@ _fixture_git() {
 
     export GIT_CONFIG_GLOBAL=/dev/null
     export GIT_CONFIG_NOSYSTEM=1
+    export GIT_ATTR_NOSYSTEM=1
+
+    # Git before 2.32 ignores 'GIT_CONFIG_GLOBAL' and reads the global
+    # configuration from the home directory.
+    export HOME=/dev/null
+    export XDG_CONFIG_HOME=/dev/null
 
     # Git reads the ignore and attributes files of the user from their default
     # locations even without a global configuration.

@@ -751,7 +751,11 @@ FIXTURE
   fixture_create_repo "${BATS_TEST_TMPDIR}/one"
   fixture_create_repo "${BATS_TEST_TMPDIR}/two"
 
-  assert_equal "$(fixture_create_commit "${BATS_TEST_TMPDIR}/one" "a.txt=one")" "$(fixture_create_commit "${BATS_TEST_TMPDIR}/two" "a.txt=one")"
+  one="$(fixture_create_commit "${BATS_TEST_TMPDIR}/one" "a.txt=one")"
+  two="$(fixture_create_commit "${BATS_TEST_TMPDIR}/two" "a.txt=one")"
+
+  assert_equal "${one}" "${two}"
+  assert_equal "1577836800 1577836800" "$(git -C "${BATS_TEST_TMPDIR}/one" log -1 --format='%at %ct')"
 }
 
 @test "fixture_create_commit in a clone" {
@@ -795,8 +799,7 @@ exit 1
 -- .config/git/ignore --
 *.txt
 -- .config/git/attributes --
-*.md export-ignore filter=missing
-[attr]broken
+*.txt text
 FIXTURE
   chmod +x "${home}/hooks/pre-commit"
 
@@ -809,8 +812,10 @@ FIXTURE
 
   repo="${BATS_TEST_TMPDIR}/repo"
   fixture_create_repo "${repo}"
-  fixture_create_commit "${repo}" "a.txt=one"
+  fixture_create_commit "${repo}" $'a.txt=one\r'
 
+  # The 'text' attribute would strip the CR from the 5 bytes of 'one\r\n'.
+  assert_equal "5" "$(git -C "${repo}" cat-file -s HEAD:a.txt)"
   assert_equal "refs/heads/main" "$(git -C "${repo}" symbolic-ref HEAD)"
   assert_equal "Test <test@example.com> Test <test@example.com>" "$(git -C "${repo}" log -1 --format='%an <%ae> %cn <%ce>')"
   assert_git_file_tracked "a.txt" "${repo}"
