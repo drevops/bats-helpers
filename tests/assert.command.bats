@@ -2,7 +2,7 @@
 #
 # Tests for command assertions.
 #
-# shellcheck disable=SC2129
+# shellcheck disable=SC2129,SC2034
 
 load _test_helper
 

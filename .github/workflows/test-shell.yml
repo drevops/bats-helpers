@@ -68,7 +68,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Setup sh-checker
         uses: luizm/action-sh-checker@883217215b11c1fabbf00eb1a9a041f62d74c744 # v0.10.0
@@ -88,7 +88,7 @@ jobs:
       # can't install the packages that build kcov.
       - name: Install Kcov
         run: |
-          KCOV_VERSION=v43 && \
+          KCOV_VERSION=v44 && \
           sudo apt update && sudo apt install -y binutils-dev build-essential cmake git libcurl4-openssl-dev libdw-dev libiberty-dev libssl-dev python3 zlib1g-dev && \
           git clone https://github.com/SimonKagstrom/kcov.git "${RUNNER_TEMP}/kcov" && \
           cd "${RUNNER_TEMP}/kcov" && git checkout ${KCOV_VERSION} && mkdir build && cd build && \
@@ -166,7 +166,7 @@ jobs:
       contents: read
 
     container:
-      image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+      image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
       # The init reaps the processes the tests kill, so none stays a zombie.
       options: --init
 
