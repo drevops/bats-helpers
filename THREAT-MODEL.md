@@ -1,0 +1,106 @@
+# Threat model: BATS helpers
+<!-- threat-model-format: 1 -->
+
+## System
+
+BATS helpers is a Bash library of assertions, mocks, fixtures and runners for BATS tests. It ships as the npm package `@drevops/bats-helpers`.
+A consumer sources `load.bash` into their own test shell, on a developer machine or a CI runner. The library runs with the privileges of whoever runs the tests.
+It has no network service and no user accounts.
+The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows in `.github/` stay out of the package, but they build, sign and publish every release.
+
+## Principals
+
+- P1 Pull request author: anyone who opens a pull request, including from a fork. Controls: branch code, branch names and pull request titles. Trusted for: nothing until a maintainer merges the change.
+- P2 Upstream publisher: the owner of an action, container image, npm package or tool that CI downloads. Controls: the content behind a version tag. Trusted for: the exact version a maintainer pinned (assumed).
+- P3 Code under test: the scripts a consumer runs through the library. Controls: command arguments, output, environment variables and files in the test directory. Trusted for: running with the tester's privileges, but not for choosing what the library runs (assumed).
+- P4 Test author: the consumer who writes the tests. Controls: every argument of the public API, `STEPS`, `TEST_CASES`, `SCRIPT_FILE` and the `BATS_HELPERS_*` variables. Trusted for: running any code in the test shell.
+- P5 Maintainer: a person who can merge to `main` and push tags. Trusted for: releases (assumed).
+
+## Assets
+
+- A1 Published package: an attacker who changes it runs code on every consumer's machine and CI runner.
+- A2 Release credentials: an attacker with the GPG signing key and the workflow's npm and attestation identity publishes a release that verifies.
+- A3 Repository write access: an attacker with a CI token changes contents, pull requests or code scanning results.
+- A4 Tester's files and shell: an attacker reads or changes the working tree and environment of whoever runs the tests.
+
+## Wanted
+
+- W1 A path that lets a pull request author run code with write tokens or release secrets. Where: S1, S2. Why: it reaches every consumer (assumed).
+- W2 A release published from a commit outside the default branch, or with assets that don't match the tag. Where: S2. Why: consumers trust the signature and the attestation (assumed).
+- W3 CI running a dependency that isn't pinned to immutable content. Where: S1, S2. Why: a moved tag changes the code without a review (assumed).
+- W4 Data from the code under test, such as arguments, output or filenames, run as shell code by the library. Where: S3, S5. Why: only the test author chooses what runs (assumed).
+- W5 A write or delete outside the directory that the test author named. Where: S4. Why: it destroys the tester's files (assumed).
+
+## Not wanted
+
+## Validation
+
+- V1 A workflow finding names the event that triggers it, the principal that causes the event, and the token or secret it reaches.
+- V2 A library finding shows the input, the principal that controls it, and the statement that runs it or writes the file.
+- V3 To reproduce a library finding, run `npm ci --ignore-scripts` in `tests/`, then run a test file with `./tests/node_modules/.bin/bats`.
+
+## Surfaces
+
+### S1 Continuous integration
+
+- paths: `.github/workflows/test-shell.yml`, `.github/workflows/audit.yml`, `.github/workflows/assign-author.yml`, `.github/workflows/update-dependencies.yml`, `tests/package-lock.json`, `tests/lowest/package-lock.json`, `renovate.json`, `.npmrc`
+- reached by: P1, P2
+- input: branch code that runs as tests, pull request metadata, and downloaded actions, images, packages and the kcov source
+- invariants:
+  - I1 Every workflow sets `permissions: {}` and each job grants only what it uses. Enforced: `.github/workflows/*.yml` `permissions`.
+  - I2 Pull request code runs under the `pull_request` event, never `pull_request_target`. Enforced: `.github/workflows/test-shell.yml` `on`.
+  - I3 Every action is pinned to a full commit SHA and the Alpine image to a digest. Enforced: `.github/workflows/*.yml` `uses` and `image`.
+  - I4 Test dependencies come from a committed lockfile and install without lifecycle scripts. Enforced: `.github/workflows/test-shell.yml` `npm ci --ignore-scripts`.
+  - I5 Checkout keeps its token out of the working tree. Enforced: `.github/workflows/test-shell.yml` `persist-credentials: false`.
+  - I6 Only a manually started workflow uses the Renovate token. Enforced: `.github/workflows/update-dependencies.yml` `workflow_dispatch`.
+- sinks: running branch code, building kcov from source with `sudo make install`, writing pull request comments
+
+### S2 Release
+
+- paths: `.github/workflows/release-nodejs.yml`, `.github/workflows/draft-release-notes.yml`, `.github/release-drafter.yml`, `package.json`
+- reached by: P1, P2, P5
+- input: the pushed tag, the merged code and the titles of merged pull requests
+- invariants:
+  - I7 A release tag is a version, equals the version in `package.json` and points to a commit on the default branch. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` in the `build` job.
+  - I8 The tag still points to the built commit when the publish job starts. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` in the `publish` job.
+  - I9 Only the job that uses the `release` environment reads the signing key. Enforced: `.github/workflows/release-nodejs.yml` `environment: release`.
+  - I10 Before anything is published, the checksum signature verifies against the key that keys.openpgp.org confirms for the signing address. Enforced: `.github/workflows/release-nodejs.yml` `Sign checksums`.
+  - I11 Packing and publishing run no package lifecycle scripts. Enforced: `.github/workflows/release-nodejs.yml` `--ignore-scripts`.
+  - I12 npm publishing uses trusted publishing, so no npm token is stored. Enforced: `.github/workflows/release-nodejs.yml` `id-token: write`.
+  - I13 Release Drafter escapes pull request titles before they enter the release notes. Enforced: `.github/release-drafter.yml` `change-title-escapes`.
+- sinks: `npm publish`, `gh release upload`, `gh release edit`, GPG signing
+
+### S3 Mocks and steps
+
+- paths: `src/mock.bash`, `src/steps.bash`
+- reached by: P3, P4
+- input: P3 controls the arguments and environment of each mocked call. P4 controls mock names, responses, side effects and `STEPS`.
+- invariants:
+  - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
+  - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
+  - I16 A mock sources only the side effect that the test author registered. Enforced: `src/mock.bash` `_mock_response_file`.
+- sinks: `source` of side effect files, `source` of recorded environments in `mock_get_call_env`, `rm -rf` of the mock directory
+
+### S4 Files and fixtures
+
+- paths: `src/fixture.bash`, `src/file.bash`, `src/assert.file.bash`, `src/assert.git.bash`
+- reached by: P3, P4
+- input: P4 controls directory names, archives and expressions. P3 controls the files and symlinks already in a directory.
+- invariants:
+  - I17 A fixture archive names only relative paths without `..`, `.` or empty components. Enforced: `src/fixture.bash` `_fixture_validate_path`.
+  - I18 A fixture file is never written through a symlink below the fixture directory. Enforced: `src/fixture.bash` `_fixture_validate_target`.
+  - I19 A backup path never contains a parent directory reference. Enforced: `src/file.bash` `file_backup_path`.
+- sinks: `rm -rf` in `fixture_prepare_dir`, file writes in `fixture_create_dir`, sourcing `./.env` and `eval` in `file_read_env`
+
+### S5 Runners and cleanup
+
+- paths: `load.bash`, `src/cleanup.bash`, `src/tui.bash`, `src/retry.bash`, `src/dataprovider.bash`, `src/assert.base.bash`, `src/assert.command.bash`, `src/assert.line.bash`, `src/assert.string.bash`
+- reached by: P3, P4
+- input: P4 controls the commands to run, answers and test cases. P3 controls the output and exit status that assertions read.
+- invariants:
+  - I20 Each cleanup command is stored with shell quoting, so its arguments run as they were registered. Enforced: `src/cleanup.bash` `cleanup_register`.
+- sinks: `eval` in `cleanup_run`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec`
+
+## Global invariants
+
+- G1 `load.bash` sources only files from its own directory. Enforced: `load.bash` `source`.
