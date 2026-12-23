@@ -218,7 +218,7 @@ two"
   umask 022
   cleanup_register true
 
-  assert_file_mode "$(cleanup_registry_path)" 600
+  assert_exact_mode "$(cleanup_registry_path)" 600
 }
 
 @test "cleanup_register when the registry directory cannot be created" {
