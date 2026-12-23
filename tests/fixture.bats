@@ -988,4 +988,9 @@ FIXTURE
   trace_run "${trace}" _fixture_read_pairs $'a.txt=first\nsecond'
 
   assert_trace_single_line "${trace}" '+ _fixture_read_pairs '
+
+  # The trace runs in a subshell, so the arrays are filled by a second call.
+  _fixture_read_pairs $'a.txt=first\nsecond'
+  assert_equal "a.txt" "${paths[*]}"
+  assert_equal $'first\nsecond\n' "${contents[*]}"
 }
