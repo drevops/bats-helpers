@@ -257,6 +257,7 @@ bats_require_minimum_version 1.13.0
 
 @test "A mock keeps the 'mask' variable of its caller" {
   mock_curl="$(mock_command "curl")"
+  # shellcheck disable=SC2016
   mock_set_side_effect "${mock_curl}" 'echo "side effect: ${mask}"'
 
   mask="keep" run curl example.com
