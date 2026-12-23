@@ -626,3 +626,307 @@ FIXTURE
   assert_failure
   assert_output_contains "does not exist"
 }
+
+@test "fixture_create_repo" {
+  repo="${BATS_TEST_TMPDIR}/nested/repo"
+
+  run fixture_create_repo "${repo}"
+  assert_success
+  assert_output ""
+
+  assert_git_repo "${repo}"
+  assert_equal "refs/heads/main" "$(git -C "${repo}" symbolic-ref HEAD)"
+  assert_equal "Test" "$(git -C "${repo}" config --local user.name)"
+  assert_equal "test@example.com" "$(git -C "${repo}" config --local user.email)"
+  assert_equal "false" "$(git -C "${repo}" config --local commit.gpgsign)"
+  assert_equal "false" "$(git -C "${repo}" config --local tag.gpgsign)"
+
+  # A recorded working tree path would break a copy of the repository.
+  run git -C "${repo}" config --local core.worktree
+  assert_failure
+}
+
+@test "fixture_create_repo with a relative directory" {
+  cd "${BATS_TEST_TMPDIR}"
+
+  fixture_create_repo "repo"
+  fixture_create_commit "repo" "a.txt=one"
+
+  assert_git_clean "${BATS_TEST_TMPDIR}/repo"
+  assert_git_file_tracked "a.txt" "${BATS_TEST_TMPDIR}/repo"
+}
+
+@test "fixture_create_repo with an existing repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+
+  fixture_create_repo "${repo}"
+  sha="$(fixture_create_commit "${repo}" "a.txt=one")"
+  git -C "${repo}" checkout --quiet -b feature
+
+  fixture_create_repo "${repo}"
+
+  assert_equal "${sha}" "$(git -C "${repo}" rev-parse HEAD)"
+  assert_equal "refs/heads/feature" "$(git -C "${repo}" symbolic-ref HEAD)"
+}
+
+@test "fixture_create_repo with a missing or unusable directory" {
+  run fixture_create_repo
+  assert_failure
+  assert_output_contains "Directory is required"
+
+  run fixture_create_repo ""
+  assert_failure
+  assert_output_contains "Directory is required"
+
+  file_mktouch "${BATS_TEST_TMPDIR}/file"
+  run fixture_create_repo "${BATS_TEST_TMPDIR}/file/repo"
+  assert_failure
+  assert_output_contains "Unable to create fixture directory"
+}
+
+@test "fixture_create_repo when git fails" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  mkdir -p "${repo}"
+  echo "not a repository" >"${repo}/.git"
+
+  run fixture_create_repo "${repo}"
+  assert_failure
+  assert_output_contains "Unable to create a git repository"
+}
+
+@test "fixture_create_commit with pairs" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  run fixture_create_commit "${repo}" "README.md=# Project" "config/.env=FOO=bar" "empty.txt=" $'lines.txt=one\ntwo'
+  assert_success
+  assert_output "$(git -C "${repo}" rev-parse HEAD)"
+
+  assert_equal "FOO=bar" "$(cat "${repo}/config/.env")"
+  assert_equal $'# Project\n.' "$(cat "${repo}/README.md" && printf .)"
+  assert_equal $'one\ntwo\n.' "$(cat "${repo}/lines.txt" && printf .)"
+  assert_equal "." "$(cat "${repo}/empty.txt" && printf .)"
+
+  assert_git_clean "${repo}"
+  assert_git_file_tracked "config/.env" "${repo}"
+  assert_equal "Test <test@example.com> Commit" "$(git -C "${repo}" log -1 --format='%an <%ae> %s')"
+}
+
+@test "fixture_create_commit with an archive" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  fixture_create_commit "${repo}" - <<'FIXTURE'
+-- README.md --
+# Project
+-- src/app.sh --
+echo "${UNEXPANDED}"
+FIXTURE
+
+  assert_git_clean "${repo}"
+  assert_equal $'README.md\nsrc/app.sh' "$(git -C "${repo}" ls-files)"
+  assert_equal 'echo "${UNEXPANDED}"' "$(git -C "${repo}" show HEAD:src/app.sh)"
+}
+
+@test "fixture_create_commit without files" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  first="$(fixture_create_commit "${repo}")"
+  second="$(fixture_create_commit "${repo}" "a.txt=one" "b.txt=two")"
+  third="$(fixture_create_commit "${repo}")"
+  assert_equal "$(git -C "${repo}" rev-parse "${second}^{tree}")" "$(git -C "${repo}" rev-parse "${third}^{tree}")"
+  assert_equal "${first}" "$(git -C "${repo}" rev-parse "${third}~2")"
+
+  # Changes made by the test itself are committed as well.
+  rm "${repo}/a.txt"
+  fixture_create_commit "${repo}"
+  assert_equal "b.txt" "$(git -C "${repo}" ls-tree --name-only HEAD)"
+}
+
+@test "fixture_create_commit with pinned dates" {
+  export GIT_AUTHOR_DATE="2020-01-01T00:00:00Z"
+  export GIT_COMMITTER_DATE="2020-01-01T00:00:00Z"
+
+  fixture_create_repo "${BATS_TEST_TMPDIR}/one"
+  fixture_create_repo "${BATS_TEST_TMPDIR}/two"
+
+  assert_equal "$(fixture_create_commit "${BATS_TEST_TMPDIR}/one" "a.txt=one")" "$(fixture_create_commit "${BATS_TEST_TMPDIR}/two" "a.txt=one")"
+}
+
+@test "fixture_create_commit in a clone" {
+  export GIT_CONFIG_GLOBAL=/dev/null
+  export GIT_CONFIG_NOSYSTEM=1
+
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  fixture_create_commit "${repo}" "a.txt=one"
+
+  git clone --quiet --bare "${repo}" "${BATS_TEST_TMPDIR}/remote.git"
+  git clone --quiet "${BATS_TEST_TMPDIR}/remote.git" "${BATS_TEST_TMPDIR}/clone"
+
+  fixture_create_repo "${BATS_TEST_TMPDIR}/clone"
+  sha="$(fixture_create_commit "${BATS_TEST_TMPDIR}/clone" "b.txt=two")"
+  git -C "${BATS_TEST_TMPDIR}/clone" push --quiet origin main
+
+  assert_equal "${sha}" "$(git -C "${BATS_TEST_TMPDIR}/remote.git" rev-parse main)"
+}
+
+@test "git fixtures ignore the configuration of the machine" {
+  home="${BATS_TEST_TMPDIR}/home"
+  fixture_create_dir "${home}" <<'FIXTURE'
+-- .gitconfig --
+[user]
+  name = Developer
+  email = developer@example.com
+[init]
+  defaultBranch = trunk
+  templateDir = ~/template
+[commit]
+  gpgsign = true
+[gpg]
+  program = false
+[core]
+  hooksPath = ~/hooks
+-- hooks/pre-commit --
+#!/bin/sh
+exit 1
+-- template/from-template --
+-- .config/git/ignore --
+*.txt
+-- .config/git/attributes --
+*.md export-ignore filter=missing
+[attr]broken
+FIXTURE
+  chmod +x "${home}/hooks/pre-commit"
+
+  export HOME="${home}"
+  export XDG_CONFIG_HOME="${home}/.config"
+  export GIT_TEMPLATE_DIR="${home}/template"
+  export GIT_AUTHOR_NAME="Developer"
+  export GIT_COMMITTER_EMAIL="developer@example.com"
+  unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  fixture_create_commit "${repo}" "a.txt=one"
+
+  assert_equal "refs/heads/main" "$(git -C "${repo}" symbolic-ref HEAD)"
+  assert_equal "Test <test@example.com> Test <test@example.com>" "$(git -C "${repo}" log -1 --format='%an <%ae> %cn <%ce>')"
+  assert_git_file_tracked "a.txt" "${repo}"
+  assert_file_not_exists "${repo}/.git/from-template"
+
+  # The environment of the test is left alone.
+  assert_equal "Developer" "${GIT_AUTHOR_NAME}"
+  assert_equal "" "${GIT_CONFIG_GLOBAL-}"
+}
+
+@test "git fixtures ignore the repository of a surrounding hook" {
+  outer="${BATS_TEST_TMPDIR}/outer"
+  fixture_create_repo "${outer}"
+  sha="$(fixture_create_commit "${outer}" "a.txt=one")"
+
+  export GIT_DIR="${outer}/.git"
+  export GIT_WORK_TREE="${outer}"
+  export GIT_INDEX_FILE="${outer}/.git/index"
+
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  fixture_create_commit "${repo}" "b.txt=two"
+
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+  assert_equal "${sha}" "$(git -C "${outer}" rev-parse HEAD)"
+  assert_git_clean "${outer}"
+  assert_equal "b.txt" "$(git -C "${repo}" ls-files)"
+}
+
+@test "fixture_create_commit in a directory below a repository" {
+  outer="${BATS_TEST_TMPDIR}/outer"
+  fixture_create_repo "${outer}"
+  sha="$(fixture_create_commit "${outer}" "nested/a.txt=one")"
+
+  run fixture_create_commit "${outer}/nested" "b.txt=two"
+  assert_failure
+  assert_output_contains "Directory is not a git repository"
+
+  assert_file_not_exists "${outer}/nested/b.txt"
+  assert_equal "${sha}" "$(git -C "${outer}" rev-parse HEAD)"
+
+  # The isolated git does not look for a repository in the parent directories.
+  run _fixture_git "${outer}/nested" rev-parse HEAD
+  assert_failure
+}
+
+@test "fixture_create_commit with invalid arguments" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  run fixture_create_commit
+  assert_failure
+  assert_output_contains "Directory is required"
+
+  run fixture_create_commit "${BATS_TEST_TMPDIR}/missing"
+  assert_failure
+  assert_output_contains "Directory does not exist"
+
+  run fixture_create_commit "${repo}" "a.txt=one" "README.md"
+  assert_failure
+  assert_output_contains "Fixture file 'README.md' is not a 'path=content' pair."
+
+  run fixture_create_commit "${repo}" "a.txt=one" "../b.txt=two"
+  assert_failure
+  assert_output_contains "escapes the fixture directory"
+
+  run fixture_create_commit "${repo}" "a.txt=one" "=two"
+  assert_failure
+  assert_output_contains "contains an empty component"
+
+  run fixture_create_commit "${repo}" "a.txt=one" "a.txt=two"
+  assert_failure
+  assert_output_contains "Fixture path 'a.txt' is declared more than once."
+
+  run fixture_create_commit "${repo}" - "a.txt=one" </dev/null
+  assert_failure
+  assert_output_contains "cannot be combined"
+
+  run fixture_create_commit "${repo}" - <<'FIXTURE'
+-- /etc/passwd --
+x
+FIXTURE
+  assert_failure
+  assert_output_contains "is absolute"
+
+  # The input is read before anything is written.
+  assert_file_not_exists "${repo}/a.txt"
+}
+
+@test "fixture_create_commit with a path that cannot be written" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  run fixture_create_commit "${repo}" "src=one" "src/app.sh=two"
+  assert_failure
+  assert_output_contains "Unable to create fixture file 'src/app.sh'"
+}
+
+@test "fixture_create_commit when git fails" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  touch "${repo}/.git/index.lock"
+
+  run fixture_create_commit "${repo}" "a.txt=one"
+  assert_failure
+  assert_output_contains "Unable to commit to the git repository"
+  assert_output_contains "index.lock"
+}
+
+@test "_fixture_read_pairs keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+  local -a paths=()
+  local -a contents=()
+
+  trace_run "${trace}" _fixture_read_pairs $'a.txt=first\nsecond'
+
+  assert_trace_single_line "${trace}" '+ _fixture_read_pairs '
+}

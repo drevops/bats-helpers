@@ -46,6 +46,7 @@
 - Data provider for running one function over many test cases, with named cases, per-case arity, a chosen assertion and matrix expansion.
 - Fixture and file utilities for building and restoring test sandboxes.
 - A plain-text archive for declaring a whole fixture file tree inline in the test, serialising a directory back to it, and asserting a directory against it with per-file diffs.
+- Git repositories and commits created in 1 call each, unaffected by the git configuration of the machine.
 - TUI helper for driving interactive scripts with scripted answers, bounded by a deadline and asserted against the prompts the script printed.
 
 ## 📦 Installation
@@ -110,7 +111,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Interactive scripts](docs/tui.md)                | [`src/tui.bash`](src/tui.bash)                          | Driving a script that asks questions                                 |
 | [Retry](docs/retry.md)                            | [`src/retry.bash`](src/retry.bash)                      | Conditions that become true shortly                                  |
 | [Cleanup](docs/cleanup.md)                        | [`src/cleanup.bash`](src/cleanup.bash)                  | Deferred per-test cleanup                                            |
-| [Fixtures](docs/fixtures.md)                      | [`src/fixture.bash`](src/fixture.bash)                  | Building, dumping and asserting file trees                           |
+| [Fixtures](docs/fixtures.md)                      | [`src/fixture.bash`](src/fixture.bash)                  | Building, dumping and asserting file trees and git repositories      |
 | [File utilities](docs/files.md)                   | [`src/file.bash`](src/file.bash)                        | Creating, trimming, backing up and restoring files                   |
 
 ## 🧩 API reference
@@ -280,6 +281,8 @@ Every public function, the file that defines it, and the page that documents it.
 | `fixture_create_dir` | [fixture.bash](src/fixture.bash) | Creates a file tree from an archive read from STDIN | [Fixture trees](docs/fixtures.md#fixture-trees) |
 | `fixture_dump_dir` | [fixture.bash](src/fixture.bash) | Prints a directory as an archive | [Fixture trees](docs/fixtures.md#fixture-trees) |
 | `fixture_assert_dir` | [fixture.bash](src/fixture.bash) | Asserts that a directory holds the file tree of an archive read from STDIN | [Fixture trees](docs/fixtures.md#fixture-trees) |
+| `fixture_create_repo` | [fixture.bash](src/fixture.bash) | Creates a git repository with `main` as the initial branch | [Git repositories](docs/fixtures.md#git-repositories) |
+| `fixture_create_commit` | [fixture.bash](src/fixture.bash) | Writes files into a git repository, commits every change and prints the SHA | [Git repositories](docs/fixtures.md#git-repositories) |
 | `dataprovider_run` | [dataprovider.bash](src/dataprovider.bash) | Runs the cases held in the `TEST_CASES` array | [Flat array](docs/dataprovider.md#flat-array) |
 | `dataprovider_run_cases` | [dataprovider.bash](src/dataprovider.bash) | Runs the cases that a function declares | [Declared cases](docs/dataprovider.md#declared-cases) |
 | `dataprovider_case` | [dataprovider.bash](src/dataprovider.bash) | Declares and runs one case | [Declared cases](docs/dataprovider.md#declared-cases) |

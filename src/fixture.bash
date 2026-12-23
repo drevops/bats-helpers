@@ -104,33 +104,7 @@ fixture_create_dir() {
   local -a contents=()
   _fixture_read_archive || return 1
 
-  if ! mkdir -p "${dir}"; then
-    flunk "Unable to create fixture directory '${dir}'."
-    return 1
-  fi
-
-  local index
-  local path
-  local target
-
-  for ((index = 0; index < ${#paths[@]}; index++)); do
-    path="${paths[index]}"
-    target="${dir}/${path}"
-
-    _fixture_validate_target "${dir}" "${path}" || return 1
-
-    if [ -d "${target}" ]; then
-      flunk "Fixture path '${path}' exists as a directory."
-      return 1
-    fi
-
-    if ! file_mktouch "${target}" || ! printf '%s' "${contents[index]}" >"${target}"; then
-      flunk "Unable to create fixture file '${path}'."
-      return 1
-    fi
-  done
-
-  return 0
+  _fixture_write_files "${dir}"
 }
 
 ##
@@ -286,6 +260,213 @@ fixture_assert_dir() {
 }
 
 ##
+## Git repositories.
+##
+
+##
+# Creates a git repository with 'main' as the initial branch.
+#
+# The repository gets a local test identity and has commit and tag signing
+# turned off. The directory is created when it does not exist. An existing
+# repository keeps its history and its current branch.
+#
+# Arguments:
+#   1. dir: Directory to create the repository in.
+##
+fixture_create_repo() {
+  if [ "$#" -lt 1 ] || [ -z "${1}" ]; then
+    flunk "Directory is required."
+    return 1
+  fi
+
+  local dir="${1}"
+  local output
+
+  if ! mkdir -p "${dir}"; then
+    flunk "Unable to create fixture directory '${dir}'."
+    return 1
+  fi
+
+  if ! output="$(
+    {
+      _fixture_git "${dir}" init --initial-branch=main &&
+        _fixture_git "${dir}" config --local user.name 'Test' &&
+        _fixture_git "${dir}" config --local user.email 'test@example.com' &&
+        _fixture_git "${dir}" config --local commit.gpgsign false &&
+        _fixture_git "${dir}" config --local tag.gpgsign false
+    } 2>&1
+  )"; then
+    flunk "Unable to create a git repository in '${dir}': ${output}"
+    return 1
+  fi
+}
+
+##
+# Writes files into a git repository and commits every change in it.
+#
+# Without any files, the working tree is committed as it is, which makes an
+# empty commit when nothing has changed.
+#
+# Arguments:
+#   1. dir: Repository directory.
+#   2+. files: Files to write, each as 'path=content', or a single '-' to read
+#      an archive from STDIN. Optional.
+#
+# Outputs:
+#   STDOUT: The SHA of the commit.
+#
+# Examples:
+#   fixture_create_commit "${repo}" 'README.md=# Project' 'src/app.sh=echo one'
+#   fixture_create_commit "${repo}" - <<'FIXTURE'
+#   fixture_create_commit "${repo}"
+##
+fixture_create_commit() {
+  if [ "$#" -lt 1 ] || [ -z "${1}" ]; then
+    flunk "Directory is required."
+    return 1
+  fi
+
+  local dir="${1}"
+  shift
+
+  assert_git_repo "${dir}" || return 1
+
+  local -a paths=()
+  local -a contents=()
+
+  case "${1-}" in
+    -)
+      if [ "$#" -gt 1 ]; then
+        flunk "An archive on STDIN cannot be combined with 'path=content' pairs."
+        return 1
+      fi
+
+      _fixture_read_archive || return 1
+      ;;
+    *)
+      _fixture_read_pairs "$@" || return 1
+      ;;
+  esac
+
+  _fixture_write_files "${dir}" || return 1
+
+  local output
+
+  if ! output="$({ _fixture_git "${dir}" add --all && _fixture_git "${dir}" commit --quiet --allow-empty --message 'Commit'; } 2>&1)"; then
+    flunk "Unable to commit to the git repository in '${dir}': ${output}"
+    return 1
+  fi
+
+  _fixture_git "${dir}" rev-parse HEAD
+}
+
+##
+# Runs git in a directory, isolated from the configuration of the machine.
+#
+# The repository is named explicitly, because git otherwise looks for one in the
+# parent directories too, and would write to the repository holding the tests.
+#
+# Arguments:
+#   1. dir: Directory to run git in.
+#   2+. args: Arguments to pass to git.
+#
+# Outputs:
+#   STDOUT: The output of git.
+#
+# Returns:
+#   The exit status of git.
+##
+_fixture_git() {
+  local dir="${1}"
+  shift
+
+  (
+    # Git exports variables such as 'GIT_INDEX_FILE' to hooks, so a suite run
+    # from one inherits them.
+    local_env_vars="$(git rev-parse --local-env-vars)" || exit 1
+    mapfile -t local_env_vars <<<"${local_env_vars}"
+    unset "${local_env_vars[@]}" || exit 1
+    unset GIT_TEMPLATE_DIR GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+
+    export GIT_CONFIG_GLOBAL=/dev/null
+    export GIT_CONFIG_NOSYSTEM=1
+
+    # Git reads the ignore and attributes files of the user from their default
+    # locations even without a global configuration.
+    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= "$@"
+  )
+}
+
+##
+# Writes the caller's entry arrays into a directory.
+#
+# Arguments:
+#   1. dir: Directory to write to, created when it does not exist.
+#
+# Globals:
+#   paths: Array the caller declares, holding the path of every entry.
+#   contents: Array the caller declares, holding the matching contents.
+##
+_fixture_write_files() {
+  local dir="${1}"
+
+  if ! mkdir -p "${dir}"; then
+    flunk "Unable to create fixture directory '${dir}'."
+    return 1
+  fi
+
+  local index
+  local path
+  local target
+
+  for ((index = 0; index < ${#paths[@]}; index++)); do
+    path="${paths[index]}"
+    target="${dir}/${path}"
+
+    _fixture_validate_target "${dir}" "${path}" || return 1
+
+    if [ -d "${target}" ]; then
+      flunk "Fixture path '${path}' exists as a directory."
+      return 1
+    fi
+
+    if ! file_mktouch "${target}" || ! printf '%s' "${contents[index]}" >"${target}"; then
+      flunk "Unable to create fixture file '${path}'."
+      return 1
+    fi
+  done
+
+  return 0
+}
+
+##
+# Validates a path and adds an empty entry for it to the caller's arrays.
+#
+# Arguments:
+#   1. path: Path of the entry, relative to the fixture directory.
+#
+# Globals:
+#   paths: Array the caller declares, extended with the path.
+#   contents: Array the caller declares, extended with an empty value.
+##
+_fixture_add_entry() {
+  local path="${1}"
+  local index
+
+  _fixture_validate_path "${path}" || return 1
+
+  for ((index = 0; index < ${#paths[@]}; index++)); do
+    if [ "${paths[index]}" = "${path}" ]; then
+      flunk "Fixture path '${path}' is declared more than once."
+      return 1
+    fi
+  done
+
+  paths+=("${path}")
+  contents+=("")
+}
+
+##
 # Reads an archive from STDIN into the caller's entry arrays.
 #
 # The arrays are resolved through Bash dynamic scoping, so the caller declares
@@ -300,7 +481,6 @@ _fixture_read_archive() {
   # A content line carrying the escape loses one backslash, so a line that is
   # marker-shaped after the removal is the one to unescape.
   local escaped_marker='^\\+-- .* --$'
-  local declared=$'\n'
   local index=-1
   local line
   local path
@@ -318,17 +498,8 @@ _fixture_read_archive() {
         return 1
       fi
 
-      _fixture_validate_path "${path}" || return 1
-
-      if _fixture_list_holds "${declared}" "${path}"; then
-        flunk "Fixture path '${path}' is declared more than once."
-        return 1
-      fi
-
-      declared="${declared}${path}"$'\n'
+      _fixture_add_entry "${path}" || return 1
       index=$((index + 1))
-      paths+=("${path}")
-      contents+=("")
 
       continue
     fi
@@ -343,6 +514,36 @@ _fixture_read_archive() {
   done
 
   return 0
+}
+
+##
+# Reads 'path=content' pairs into the caller's entry arrays.
+#
+# Arguments:
+#   1+. pairs: Pairs to read, each split at its first '='. Optional.
+#
+# Globals:
+#   paths: Array the caller declares, filled with the path of every pair.
+#   contents: Array the caller declares, filled with the matching contents.
+##
+_fixture_read_pairs() {
+  local pair
+  local content
+
+  for pair in "$@"; do
+    case "${pair}" in
+      *=*) ;;
+      *)
+        flunk "Fixture file '${pair}' is not a 'path=content' pair."
+        return 1
+        ;;
+    esac
+
+    _fixture_add_entry "${pair%%=*}" || return 1
+
+    content="${pair#*=}"
+    contents[${#contents[@]} - 1]="${content:+${content}$'\n'}"
+  done
 }
 
 ##
