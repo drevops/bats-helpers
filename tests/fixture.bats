@@ -863,6 +863,37 @@ FIXTURE
   assert_failure
 }
 
+@test "git fixtures do not follow a link to another repository" {
+  outer="${BATS_TEST_TMPDIR}/outer"
+  fixture_create_repo "${outer}"
+  git -C "${outer}" config user.name "Developer"
+  sha="$(fixture_create_commit "${outer}" "a.txt=one")"
+
+  mkdir -p "${BATS_TEST_TMPDIR}/symlink" "${BATS_TEST_TMPDIR}/gitfile"
+  ln -s "${outer}/.git" "${BATS_TEST_TMPDIR}/symlink/.git"
+  echo "gitdir: ${outer}/.git" >"${BATS_TEST_TMPDIR}/gitfile/.git"
+
+  run fixture_create_repo "${BATS_TEST_TMPDIR}/symlink"
+  assert_failure
+  assert_output_contains "is not a directory"
+
+  run fixture_create_commit "${BATS_TEST_TMPDIR}/symlink" "b.txt=two"
+  assert_failure
+  assert_output_contains "is not a directory"
+
+  run fixture_create_repo "${BATS_TEST_TMPDIR}/gitfile"
+  assert_failure
+  assert_output_contains "is not a directory"
+
+  run fixture_create_commit "${BATS_TEST_TMPDIR}/gitfile" "b.txt=two"
+  assert_failure
+  assert_output_contains "Directory is not a git repository"
+
+  assert_equal "${sha}" "$(git -C "${outer}" rev-parse HEAD)"
+  assert_equal "Developer" "$(git -C "${outer}" config --local user.name)"
+  assert_git_clean "${outer}"
+}
+
 @test "fixture_create_commit with invalid arguments" {
   repo="${BATS_TEST_TMPDIR}/repo"
   fixture_create_repo "${repo}"

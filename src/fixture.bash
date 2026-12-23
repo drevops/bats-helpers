@@ -374,11 +374,17 @@ fixture_create_commit() {
 #   STDOUT: The output of git.
 #
 # Returns:
-#   The exit status of git.
+#   The exit status of git, or 1 when '.git' is not a directory.
 ##
 _fixture_git() {
   local dir="${1}"
   shift
+
+  # Git follows a symlink or a 'gitdir:' file to a repository elsewhere.
+  if [ -L "${dir}/.git" ] || [ -f "${dir}/.git" ]; then
+    echo "'${dir}/.git' is not a directory." >&2
+    return 1
+  fi
 
   (
     # Git exports variables such as 'GIT_INDEX_FILE' to hooks, so a suite run

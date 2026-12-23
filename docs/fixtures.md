@@ -174,4 +174,6 @@ setup() {
 
 `GIT_CONFIG_GLOBAL` needs git `2.32` or newer; an older version ignores it and reads the global configuration.
 
+Both functions refuse a directory whose `.git` is a symlink or a file, since either can lead to a repository somewhere else.
+
 Both functions run `git`, so they need it allowed when the [mock sandbox](mocking.md#sandbox-mode) is enabled.
