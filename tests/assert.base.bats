@@ -203,6 +203,14 @@ second
   assert_output_not_contains $'\033'
 }
 
+@test "format_error keeps the difference of two values that are equal once escaped" {
+  BATS_HELPERS_REPORT_COLOR=1 run format_error "Strings are not equal" "expected" $'a\r\nb' "actual" $'a^M\nb'
+  assert_success
+  assert_output_contains $'-a^M\n+a^M\n b'
+  assert_output_not_contains $'\r'
+  assert_output_not_contains $'\033'
+}
+
 @test "flunk shows the control characters of its arguments as visible text" {
   run flunk $'Name \033]0;title\a is unknown.'
   assert_failure

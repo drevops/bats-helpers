@@ -85,12 +85,20 @@ format_error() {
   local multiline=0
   local expected_index=-1
   local actual_index=-1
+  local expected
+  local actual
   local escaped
 
   while [ "$#" -gt 0 ]; do
     case "${1}" in
-      expected) expected_index="${#keys[@]}" ;;
-      actual) actual_index="${#keys[@]}" ;;
+      expected)
+        expected_index="${#keys[@]}"
+        expected="${2}"
+        ;;
+      actual)
+        actual_index="${#keys[@]}"
+        actual="${2}"
+        ;;
     esac
 
     [ "${#1}" -gt "${width}" ] && width="${#1}"
@@ -128,7 +136,15 @@ format_error() {
     fi
 
     if [ "${diffable}" = "1" ] && [ "${i}" -eq "${expected_index}" ]; then
-      body="${body}$(_report_diff "${values[expected_index]}" "${values[actual_index]}")"$'\n'
+      case "${values[expected_index]}" in
+        "${values[actual_index]}")
+          # Two different values can be equal once escaped, so the diff is taken
+          # over the raw values. It has no colour, which would be escaped too.
+          body="${body}$(_report_escape_control "$(BATS_HELPERS_REPORT_COLOR=0 _report_diff "${expected}" "${actual}")")"$'\n'
+          ;;
+        *) body="${body}$(_report_diff "${values[expected_index]}" "${values[actual_index]}")"$'\n' ;;
+      esac
+
       continue
     fi
 
