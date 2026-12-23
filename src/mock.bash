@@ -303,7 +303,7 @@ source ${src_dir_quoted}/mock.bash
 
 # The records hold the arguments and the environment of the call, which may
 # carry secrets. The caller's mask is restored before anything else runs.
-mask="\$(umask)"
+_mock_umask="\$(umask)"
 umask 077
 
 call_num="\$(( \$(cat "\${mock}.call_num") + 1 ))"
@@ -325,7 +325,7 @@ if spec="\$(_mock_match_index "\${mock}" "\$@")"; then
   _mock_match_hit "\${mock}" "\${spec}"
 elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
   if _mock_forward_enabled "\${mock}"; then
-    umask "\${mask}"
+    umask "\${_mock_umask}"
     _mock_forward_exec "\${mock}" "\${name}" "\$@"
   fi
 
@@ -335,7 +335,7 @@ elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
   fi
 fi
 
-umask "\${mask}"
+umask "\${_mock_umask}"
 
 cat "\$(_mock_response_file "\${mock}" 'output' "\${call_num}" "\${spec}")"
 
