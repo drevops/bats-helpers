@@ -174,6 +174,6 @@ setup() {
 
 `GIT_CONFIG_GLOBAL` needs git `2.32` or newer; an older version ignores it and reads the global configuration.
 
-Both functions refuse a directory whose `.git` is a symlink or a file, since either can lead to a repository somewhere else.
+Both functions refuse a directory whose `.git` leads to a repository somewhere else, such as a symlink or a linked worktree. `fixture_create_commit` doesn't run hooks, so a hook your script installs only affects the commits made outside it.
 
 Both functions run `git`, so they need it allowed when the [mock sandbox](mocking.md#sandbox-mode) is enabled.

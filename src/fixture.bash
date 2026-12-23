@@ -374,7 +374,7 @@ fixture_create_commit() {
 #   STDOUT: The output of git.
 #
 # Returns:
-#   The exit status of git, or 1 when '.git' is not a directory.
+#   The exit status of git, or 1 when '.git' leads to another repository.
 ##
 _fixture_git() {
   local dir="${1}"
@@ -383,6 +383,11 @@ _fixture_git() {
   # Git follows a symlink or a 'gitdir:' file to a repository elsewhere.
   if [ -L "${dir}/.git" ] || [ -f "${dir}/.git" ]; then
     echo "'${dir}/.git' is not a directory." >&2
+    return 1
+  fi
+
+  if [ -e "${dir}/.git/commondir" ]; then
+    echo "'${dir}/.git' shares the data of another repository." >&2
     return 1
   fi
 
@@ -405,7 +410,8 @@ _fixture_git() {
 
     # Git reads the ignore and attributes files of the user from their default
     # locations even without a global configuration.
-    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= "$@"
+    # A hook left by the code under test would run on, or reject, the commit.
+    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
   )
 }
 

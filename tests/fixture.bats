@@ -889,9 +889,32 @@ FIXTURE
   assert_failure
   assert_output_contains "Directory is not a git repository"
 
+  git -C "${outer}" worktree add --quiet --detach "${BATS_TEST_TMPDIR}/worktree"
+  mkdir -p "${BATS_TEST_TMPDIR}/commondir"
+  cp -R "${outer}/.git/worktrees/worktree" "${BATS_TEST_TMPDIR}/commondir/.git"
+  echo "${outer}/.git" >"${BATS_TEST_TMPDIR}/commondir/.git/commondir"
+
+  run fixture_create_commit "${BATS_TEST_TMPDIR}/commondir" "b.txt=two"
+  assert_failure
+  assert_output_contains "shares the data of another repository"
+
   assert_equal "${sha}" "$(git -C "${outer}" rev-parse HEAD)"
   assert_equal "Developer" "$(git -C "${outer}" config --local user.name)"
   assert_git_clean "${outer}"
+}
+
+@test "fixture_create_commit does not run the hooks of the repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  mkdir -p "${repo}/.git/hooks"
+  printf '#!/bin/sh\nexit 1\n' >"${repo}/.git/hooks/pre-commit"
+  chmod +x "${repo}/.git/hooks/pre-commit"
+
+  fixture_create_commit "${repo}" "a.txt=one"
+
+  # The hook stays in place for the commits of the test.
+  run git -C "${repo}" commit --quiet --allow-empty --message "Rejected"
+  assert_failure
 }
 
 @test "fixture_create_commit with invalid arguments" {
