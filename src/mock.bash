@@ -90,7 +90,7 @@ _mock_prepare_tmp() {
 
   rm -rf "${dir}/bats-helpers-mock" || return 1
   mkdir -p "${dir}" || return 1
-  mkdir -m 700 "${dir}/bats-helpers-mock" || return 1
+  (umask 077 && mkdir "${dir}/bats-helpers-mock") || return 1
 
   printf '%s\n' "${dir}/bats-helpers-mock"
 }
