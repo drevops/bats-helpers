@@ -205,6 +205,12 @@ file_add_var() {
   (umask 077 && mkdir -p "$(dirname "${backup}")") || return 1
   _file_validate_backup "${file}" "${backup}" || return 1
 
+  # Removing the backup below would otherwise delete the file itself.
+  if [ "${file}" -ef "${backup}" ]; then
+    flunk "Backup path '${backup}' is the same file as '${file}'."
+    return 1
+  fi
+
   # A copy over an existing backup would keep the mode of that backup.
   rm -f "${backup}" || return 1
   (umask 077 && cp -f "${file}" "${backup}") || return 1

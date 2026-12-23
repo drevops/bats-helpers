@@ -235,6 +235,18 @@ load _test_helper
   assert_file_not_contains ".env" "VAR=value"
 }
 
+@test "file_add_var keeps a file whose backup path is the file itself" {
+  cd "${BATS_TEST_TMPDIR}"
+  export BATS_HELPERS_FILE_BACKUP_DIR="."
+  echo "line1" >".env"
+
+  run file_add_var ".env" "VAR" "value"
+  assert_failure
+  assert_output_contains "is the same file as"
+  assert_file_contains ".env" "line1"
+  assert_file_not_contains ".env" "VAR=value"
+}
+
 @test "file_add_var keeps the backup private" {
   skip_without_modes
 
