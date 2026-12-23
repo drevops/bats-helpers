@@ -247,6 +247,23 @@ load _test_helper
   assert_file_not_contains ".env" "VAR=value"
 }
 
+@test "file_add_var keeps the previous backup when the file cannot be read" {
+  skip_without_modes
+
+  local file="${BATS_TEST_TMPDIR}/.env"
+  echo "line1" >"${file}"
+  file_add_var "${file}" "VAR" "value"
+
+  chmod 200 "${file}"
+  run file_add_var "${file}" "OTHER" "value"
+  assert_failure
+  chmod 600 "${file}"
+
+  file_restore "${file}"
+  assert_file_contains "${file}" "line1"
+  assert_file_not_contains "${file}" "VAR=value"
+}
+
 @test "file_add_var keeps the backup private" {
   skip_without_modes
 
@@ -257,12 +274,12 @@ load _test_helper
 
   file_add_var "${BATS_TEST_TMPDIR}/.env" "VAR" "value"
 
-  assert_file_mode "${BATS_HELPERS_FILE_BACKUP_DIR}" 700
-  assert_file_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
+  assert_exact_mode "${BATS_HELPERS_FILE_BACKUP_DIR}" 700
+  assert_exact_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
 
   chmod 644 "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")"
   file_add_var "${BATS_TEST_TMPDIR}/.env" "VAR" "value"
-  assert_file_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
+  assert_exact_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
 }
 
 @test "_file_is_owned" {

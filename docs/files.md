@@ -27,7 +27,7 @@ Set `BATS_HELPERS_FILE_BACKUP_DIR` to store them elsewhere. Only the default loc
 export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/backups"
 ```
 
-Only the current user can read the backups. In a custom directory, `file_add_var` and `file_restore` fail when anything on the way to the backup is a symlink or belongs to another user. `file_add_var` also fails when the backup path is the file itself, as it would be with the backup directory set to `.` and a relative path.
+Only the current user can read the backups, so `file_restore` brings back a file that was deleted with access for that user alone. A file that still exists keeps its permissions. In a custom directory, `file_add_var` and `file_restore` fail when anything on the way to the backup is a symlink or belongs to another user. `file_add_var` also fails when the backup path is the file itself, as it would be with the backup directory set to `.` and a relative path.
 
 Use `file_backup_path` to resolve where a given file's backup is stored:
 
