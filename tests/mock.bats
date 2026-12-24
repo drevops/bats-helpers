@@ -374,6 +374,218 @@ bats_require_minimum_version 1.13.0
 }
 
 ##
+## Recorded input.
+##
+
+@test "mock_set_record_stdin records the input byte for byte" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+
+  printf 'first\nsecond\n\n\n' >"${BATS_TEST_TMPDIR}/text"
+  printf 'a\0b\377\r\n' >"${BATS_TEST_TMPDIR}/binary"
+  printf '' >"${BATS_TEST_TMPDIR}/empty"
+
+  local name
+  for name in text binary empty; do
+    curl -d @- example.com <"${BATS_TEST_TMPDIR}/${name}"
+    mock_get_call_stdin "${mock_curl}" >"${BATS_TEST_TMPDIR}/${name}.actual"
+    cmp "${BATS_TEST_TMPDIR}/${name}" "${BATS_TEST_TMPDIR}/${name}.actual"
+  done
+}
+
+@test "mock_set_record_stdin stores the input of each call separately" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+
+  echo "one" | curl example.com
+  echo "two" | curl example.com
+
+  assert_equal "one" "$(mock_get_call_stdin "${mock_curl}" 1)"
+  assert_equal "two" "$(mock_get_call_stdin "${mock_curl}" 2)"
+  assert_equal "two" "$(mock_get_call_stdin "${mock_curl}")"
+}
+
+@test "mock_set_record_stdin leaves the input readable to a side effect" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+  mock_set_side_effect "${mock_curl}" "cat >'${BATS_TEST_TMPDIR}/side_effect'"
+
+  printf 'body\n\n' | curl example.com
+
+  mock_assert_call_stdin "${mock_curl}" $'body\n\n'
+  cmp <(printf 'body\n\n') "${BATS_TEST_TMPDIR}/side_effect"
+}
+
+@test "mock_set_record_stdin leaves the input readable to a forwarded command" {
+  mock_sort="$(mock_command "sort")"
+  mock_set_record_stdin "${mock_sort}"
+  mock_set_forward "${mock_sort}"
+
+  printf 'b\na\n' | sort >"${BATS_TEST_TMPDIR}/sorted"
+
+  mock_assert_call_stdin "${mock_sort}" $'b\na\n'
+  cmp <(printf 'a\nb\n') "${BATS_TEST_TMPDIR}/sorted"
+}
+
+@test "mock_set_record_stdin records the input of a rejected call" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+  mock_set_status "${mock_curl}" 0 2
+
+  run curl example.com <<<"body"
+  assert_failure
+  assert_output_contains "received a call that no expectation covers"
+
+  mock_assert_call_stdin "${mock_curl}" $'body\n'
+}
+
+@test "mock_set_record_stdin with a closed STDIN" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+  mock_set_output "${mock_curl}" "response"
+
+  # Under 'run', the pipe that captures the output would take the closed
+  # descriptor.
+  curl example.com <&- >"${BATS_TEST_TMPDIR}/output" 2>&1
+
+  assert_equal "response" "$(cat "${BATS_TEST_TMPDIR}/output")"
+  mock_assert_call_stdin "${mock_curl}" ""
+}
+
+@test "mock_set_record_stdin keeps the recorded input private" {
+  skip_without_modes
+
+  umask 022
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+
+  echo "secret" | curl example.com
+
+  assert_exact_mode "${mock_curl}.stdin.1" 600
+}
+
+@test "A mock without recording leaves STDIN to the caller" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_output "${mock_curl}" "response"
+
+  local -a seen=()
+  local line
+  while IFS= read -r line; do
+    curl "${line}" >/dev/null
+    seen+=("${line}")
+  done < <(printf 'one\ntwo\nthree\n')
+
+  assert_equal "one two three" "${seen[*]}"
+  assert_file_not_exists "${mock_curl}.stdin.1"
+}
+
+@test "mock_set_record_stdin can be turned off" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+  echo "one" | curl example.com
+
+  mock_set_record_stdin "${mock_curl}" 0
+  curl example.com < <(echo "two")
+
+  mock_assert_call_stdin "${mock_curl}" $'one\n' 1
+
+  run mock_get_call_stdin "${mock_curl}" 2
+  assert_failure
+  assert_output_contains "Mock 'curl' did not record the input of call '2'."
+}
+
+@test "mock_set_record_stdin with invalid arguments" {
+  mock_curl="$(mock_command "curl")"
+
+  run mock_set_record_stdin "${mock_curl}" "yes"
+  assert_failure
+  assert_output_contains "STDIN recording must be '0' or '1', got 'yes'."
+
+  run mock_set_record_stdin "${BATS_TEST_TMPDIR}/not_a_mock"
+  assert_failure
+  assert_output_contains "does not exist. Create it with 'mock_command' first."
+}
+
+@test "mock_get_call_stdin and mock_assert_call_stdin without a recording" {
+  mock_curl="$(mock_command "curl")"
+
+  curl example.com <<<"body"
+
+  run mock_get_call_stdin "${mock_curl}"
+  assert_failure
+  assert_output_contains "Mock 'curl' did not record the input of call '1'. Enable recording with 'mock_set_record_stdin' before the call."
+
+  run mock_assert_call_stdin "${mock_curl}" ""
+  assert_failure
+  assert_output_contains "Mock 'curl' did not record the input of call '1'."
+}
+
+@test "mock_get_call_stdin and mock_assert_call_stdin when not called enough times" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+  echo "body" | curl example.com
+
+  run mock_get_call_stdin "${mock_curl}" 2
+  assert_failure
+  assert_output_contains "Mock must be called at least '2' time(s)"
+
+  run mock_assert_call_stdin "${mock_curl}" "body" 2
+  assert_failure
+  assert_output_contains "Mock must be called at least '2' time(s)"
+}
+
+@test "mock_assert_call_stdin" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+
+  printf 'one' | curl example.com
+  printf 'two\n' | curl example.com
+
+  mock_assert_call_stdin "${mock_curl}" "one" 1
+  mock_assert_call_stdin "${mock_curl}" $'two\n' 2
+  mock_assert_call_stdin "${mock_curl}" $'two\n'
+
+  run mock_assert_call_stdin "${mock_curl}" "other" 1
+  assert_failure
+  assert_output_contains "Mock received unexpected input"
+  assert_output_contains "command  : curl"
+  assert_output_contains "call     : 1"
+  assert_output_contains "expected : other"
+  assert_output_contains "actual   : one"
+
+  # A pattern character is compared literally.
+  run mock_assert_call_stdin "${mock_curl}" "*" 1
+  assert_failure
+
+  # A missing trailing newline is a mismatch.
+  run mock_assert_call_stdin "${mock_curl}" "two" 2
+  assert_failure
+  assert_output_contains "--- expected"
+}
+
+@test "mock_assert_call_stdin with a NUL byte in the input" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+
+  printf 'a\0b' | curl example.com
+
+  run mock_assert_call_stdin "${mock_curl}" "a"
+  assert_failure
+  assert_output_contains "Input of call '1' holds a NUL byte"
+}
+
+@test "mock_assert_call_stdin keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+  printf 'first\nsecond\n' | curl example.com
+
+  trace_run "${trace}" mock_assert_call_stdin "${mock_curl}" $'first\nsecond\n'
+
+  assert_trace_single_line "${trace}" '+ mock_assert_call_stdin '
+}
+
+##
 ## Argument specifications.
 ##
 

@@ -74,7 +74,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/mock.bash`, `src/steps.bash`
 - reached by: P3, P4
-- input: P3 controls the arguments and environment of each mocked call. P4 controls mock names, responses, side effects and `STEPS`.
+- input: P3 controls the arguments, environment and STDIN of each mocked call. P4 controls mock names, responses, side effects and `STEPS`.
 - invariants:
   - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
   - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
