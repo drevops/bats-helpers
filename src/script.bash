@@ -57,6 +57,11 @@ script_load_functions() {
         ;;
     esac
 
+    if ! (unset -f "${name}") 2>/dev/null; then
+      flunk "Function '${name}' cannot be loaded: a read-only function has that name."
+      return 1
+    fi
+
     definition=""
 
     if ! _script_find_function "${name}"; then
@@ -178,7 +183,9 @@ _script_is_text() {
 
   printf -v code '%s\n' "${lines[@]:0:index}" ';; )' "${lines[@]:index}"
 
-  _script_parse "${code}"
+  # Code that needs 'extglob' would otherwise fail to parse for a reason other
+  # than the inserted line.
+  _script_parse "${code}" || (shopt -s extglob && _script_parse "${code}")
 }
 
 ##
@@ -361,7 +368,7 @@ _script_parse() {
   # Bash only warns about a here-document that has no end.
   warnings="$(
     # A trace that goes to STDERR would be read as a warning.
-    [ -n "${BASH_XTRACEFD-}" ] || { set +x; } 2>/dev/null
+    [ "${BASH_XTRACEFD:-2}" != "2" ] || { set +x; } 2>/dev/null
     # Older Bash loses the status of the 'eval' when 'set -n' is still on at
     # the end of the substitution, so the option stays in a subshell.
     (eval "set -n"$'\n'"${code}") 2>&1

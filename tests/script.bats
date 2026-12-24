@@ -236,6 +236,24 @@ SCRIPT
   run script_load_functions "${script}" only_text
   assert_failure
   assert_output_contains "Function is not defined in the file"
+
+  # The script needs an option that the test does not set.
+  create_script <<'SCRIPT'
+shopt -s extglob
+case "x" in @(x)) : ;; esac
+target() { echo "code"; }
+cat <<EOF
+target() { echo "here-document"; }
+only_text() { echo "here-document"; }
+EOF
+SCRIPT
+
+  script_load_functions "${script}" target
+  assert_equal "code" "$(target)"
+
+  run script_load_functions "${script}" only_text
+  assert_failure
+  assert_output_contains "Function is not defined in the file"
 }
 
 @test "script_load_functions loads the last definition of a name" {
@@ -383,12 +401,34 @@ file : ${BATS_TEST_TMPDIR}/absent.sh
   assert_output_contains "File is not readable"
 }
 
+@test "script_load_functions does not replace a read-only function" {
+  create_script <<'SCRIPT'
+first() { echo "first"; }
+locked() { echo "script"; }
+SCRIPT
+
+  # A subshell keeps the read-only function out of the BATS teardown.
+  load_locked() {
+    locked() { echo "test"; }
+    readonly -f locked
+    script_load_functions "${script}" first locked || true
+    declare -F first || echo "first is not loaded"
+  }
+
+  run load_locked
+  assert_output_contains "Function 'locked' cannot be loaded: a read-only function has that name."
+  assert_output_contains "first is not loaded"
+}
+
 @test "script_load_functions works with tracing to STDERR" {
   create_script <<<'target() { echo "x"; }'
 
-  run bash -c 'source "${1}"; unset BASH_XTRACEFD; set -x; script_load_functions "${2}" target; target' _ "${BATS_TEST_DIRNAME}/../load.bash" "${script}"
-  assert_success
-  assert_output_matches "x$"
+  local setting
+  for setting in 'unset BASH_XTRACEFD' 'BASH_XTRACEFD=2'; do
+    run bash -c 'source "${1}"; '"${setting}"'; set -x; script_load_functions "${2}" target; target' _ "${BATS_TEST_DIRNAME}/../load.bash" "${script}"
+    assert_success
+    assert_output_matches "x$"
+  done
 }
 
 @test "script_load_functions keeps each conditional on 1 trace line" {

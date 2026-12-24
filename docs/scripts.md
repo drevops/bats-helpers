@@ -57,6 +57,7 @@ When a script defines a function more than once, the last definition loads. This
 
 - A definition has to start its line. In `a() { :; }; b() { :; }`, only `a` can be loaded.
 - The body has to be in braces or parentheses. Bash also accepts a body such as `[[ ... ]]`, but `script_load_functions` doesn't.
+- A redirection after the body has to end on its line. A line can continue with a backslash.
 - `BASH_SOURCE` and `LINENO` in a loaded function don't point to the script.
 - If the script turns on `extglob`, run `shopt -s extglob` in your test before you load a function that uses its patterns.
 
