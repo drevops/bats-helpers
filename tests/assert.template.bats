@@ -309,7 +309,7 @@ actual   : took %d ms (format) (literal)"
 
   assert_string_equals_template "abb" '(a)(b)\2 (regex)'
 
-  # Git Bash does not match a back-reference to a group with alternatives.
+  # Support for a group with alternatives also depends on the platform.
   if string_match "bb" '^(a|b)\1$' "regex" 1 "anywhere"; then
     assert_string_equals_template "bb" '(a|b)\1 (regex)'
   fi
