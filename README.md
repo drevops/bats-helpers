@@ -34,7 +34,7 @@
 
 ## ✨ Features
 
-- Assertions for command output, its individual lines, exit status, standard error, strings, numbers, files, directories, git repositories and JSON documents.
+- Assertions for command output, its individual lines, exit status, standard error, strings, numbers, variables, arrays, files, directories, git repositories and JSON documents.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Explicit removal of colours and other ANSI escape sequences, so coloured output can be asserted on as plain text.
 - Snapshot assertions that keep long expected values in files beside the test, with placeholders and an update mode.
@@ -108,6 +108,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Line assertions](docs/assertions-line.md)        | [`src/assert.line.bash`](src/assert.line.bash)          | Individual lines of a captured stream, by index, by any line and by count |
 | [String assertions](docs/assertions-string.md)    | [`src/assert.string.bash`](src/assert.string.bash)      | Plain strings, and the string utilities behind the assertions        |
 | [Number assertions](docs/assertions-number.md)    | [`src/assert.number.bash`](src/assert.number.bash)      | Comparisons of integers and decimals with a bound, a range or a tolerance |
+| [Variable assertions](docs/assertions-variable.md) | [`src/assert.variable.bash`](src/assert.variable.bash) | Variables and arrays of the test shell, taken by name |
 | [File assertions](docs/assertions-file.md)        | [`src/assert.file.bash`](src/assert.file.bash)          | Files, directories and symbolic links                                |
 | [Git assertions](docs/assertions-git.md)          | [`src/assert.git.bash`](src/assert.git.bash)            | Git repositories and the files they track                            |
 | [JSON assertions](docs/assertions-json.md)        | [`src/assert.json.bash`](src/assert.json.bash)          | JSON documents and the values at their paths                         |
@@ -166,6 +167,20 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_number_less_than_or_equal` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is less than or equal to a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
 | `assert_number_between` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is between 2 bounds, inclusive | [Number assertions](docs/assertions-number.md#number-assertions) |
 | `assert_number_within` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is within a tolerance of an expected number, inclusive | [Number assertions](docs/assertions-number.md#number-assertions) |
+| `assert_variable_set` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a variable is set, even to an empty value | [Variables](docs/assertions-variable.md#variables) |
+| `assert_variable_not_set` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a variable is not set | [Variables](docs/assertions-variable.md#variables) |
+| `assert_variable_exported` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a variable is exported | [Variables](docs/assertions-variable.md#variables) |
+| `assert_variable_not_exported` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a variable is not exported | [Variables](docs/assertions-variable.md#variables) |
+| `assert_variable_readonly` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a variable is read-only | [Variables](docs/assertions-variable.md#variables) |
+| `assert_variable_not_readonly` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a variable is not read-only | [Variables](docs/assertions-variable.md#variables) |
+| `assert_array_equal` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array holds exactly the given elements, in order | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_not_equal` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array does not hold exactly the given elements, in order | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_has_element` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array has an element equal to a value | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_not_has_element` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array has no element equal to a value | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_has_key` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array has a key | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_not_has_key` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array does not have a key | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_has_length` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array has a number of elements | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_array_not_has_length` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array does not have a number of elements | [Arrays](docs/assertions-variable.md#arrays) |
 | `assert_success` | [assert.command.bash](src/assert.command.bash) | Asserts that a command succeeds | [Command assertions](docs/assertions-command.md#output) |
 | `assert_failure` | [assert.command.bash](src/assert.command.bash) | Asserts that a command fails | [Command assertions](docs/assertions-command.md#output) |
 | `assert_output` | [assert.command.bash](src/assert.command.bash) | Asserts that a command outputs an exact string | [Command assertions](docs/assertions-command.md#output) |
