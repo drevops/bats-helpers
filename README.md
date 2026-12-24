@@ -40,7 +40,7 @@
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
 - Mocking of shell functions through the same API, with the original function restored on request.
 - Opt-in recording of what a mock receives on standard input, asserted for each call.
-- An ordered log of every mocked call, asserted as a sequence and reported as a unified diff.
+- An ordered log of every mocked call, asserted as a full sequence, as a partial order or by the number of calls.
 - Mock expectations that fail the test when they go unused or when an unanticipated call arrives.
 - An opt-in sandbox mode where an unmocked command is denied by name, with an allow-list for the commands that must run for real and a report of everything that left the mock boundary.
 - Step runner for sequences of mocked calls and output assertions.
@@ -339,9 +339,13 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_get_call_stdin` | [mock.bash](src/mock.bash) | Returns what the mock received on STDIN | [Recorded input](docs/mocking.md#recorded-input) |
 | `mock_assert_call_stdin` | [mock.bash](src/mock.bash) | Asserts what the mock received on STDIN | [Recorded input](docs/mocking.md#recorded-input) |
 | `mock_assert_calls` | [mock.bash](src/mock.bash) | Asserts the ordered sequence of every mocked call | [Call log](docs/mocking.md#call-log) |
+| `mock_assert_calls_in_order` | [mock.bash](src/mock.bash) | Asserts that calls happened in order, with other calls allowed in between | [Call log](docs/mocking.md#call-log) |
 | `mock_assert_no_calls` | [mock.bash](src/mock.bash) | Asserts that no mocked command outside the excluded ones was called | [Call log](docs/mocking.md#call-log) |
 | `mock_assert_called` | [mock.bash](src/mock.bash) | Asserts that a command was called | [Call log](docs/mocking.md#call-log) |
 | `mock_assert_not_called` | [mock.bash](src/mock.bash) | Asserts that a command was not called | [Call log](docs/mocking.md#call-log) |
+| `mock_assert_call_count` | [mock.bash](src/mock.bash) | Asserts that a command was called an exact number of times | [Call log](docs/mocking.md#call-log) |
+| `mock_assert_call_count_at_least` | [mock.bash](src/mock.bash) | Asserts that a command was called at least a number of times | [Call log](docs/mocking.md#call-log) |
+| `mock_assert_call_count_at_most` | [mock.bash](src/mock.bash) | Asserts that a command was called at most a number of times | [Call log](docs/mocking.md#call-log) |
 | `mock_verify` | [mock.bash](src/mock.bash) | Asserts that every expectation was met | [Strictness](docs/mocking.md#strictness) |
 | `mock_sandbox_enable` | [mock.bash](src/mock.bash) | Enables sandbox mode. Arguments seed the allow-list | [Sandbox mode](docs/mocking.md#sandbox-mode) |
 | `mock_sandbox_allow` | [mock.bash](src/mock.bash) | Allows commands to run for real | [Sandbox mode](docs/mocking.md#allowing-a-command-to-run-for-real) |

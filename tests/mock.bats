@@ -2362,6 +2362,158 @@ FIXTURE
   assert_failure
 }
 
+@test "mock_assert_calls_in_order" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  "${BATS_TEST_DIRNAME}/fixtures/mock_interleaved.sh"
+
+  # Calls may be left out at the start, in the middle and at the end.
+  mock_assert_calls_in_order "git 'clone' 'https://example.com/repo.git'"
+  mock_assert_calls_in_order "curl '-s' 'https://example.com/hook'"
+  mock_assert_calls_in_order "git 'checkout' 'main'"
+  mock_assert_calls_in_order "git 'clone' 'https://example.com/repo.git'" "git 'checkout' 'main'"
+  mock_assert_calls_in_order \
+    "git 'clone' 'https://example.com/repo.git'" \
+    "curl '-s' 'https://example.com/hook'" \
+    "git 'checkout' 'main'"
+}
+
+@test "mock_assert_calls_in_order with a call out of order" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  "${BATS_TEST_DIRNAME}/fixtures/mock_interleaved.sh"
+
+  # The first call that breaks the order is the one reported.
+  run mock_assert_calls_in_order \
+    "curl '-s' 'https://example.com/hook'" \
+    "git 'clone' 'https://example.com/repo.git'" \
+    "git 'pull'"
+  assert_failure
+  assert_output_contains "-- Call was not found in the expected order --"
+  assert_output_contains "call (1 line):
+git 'clone' 'https://example.com/repo.git'
+after (1 line):
+curl '-s' 'https://example.com/hook'
+log (3 lines):
+git 'clone' 'https://example.com/repo.git'
+curl '-s' 'https://example.com/hook'
+git 'checkout' 'main'"
+
+  run mock_assert_calls_in_order "git 'pull'"
+  assert_failure
+  assert_output_contains "git 'pull'"
+  assert_output_not_contains "after"
+}
+
+@test "mock_assert_calls_in_order with a repeated call" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  git fetch
+  curl example.com
+  git fetch
+
+  mock_assert_calls_in_order "git 'fetch'" "git 'fetch'"
+  mock_assert_calls_in_order "curl 'example.com'" "git 'fetch'"
+}
+
+@test "mock_assert_calls_in_order with a call repeated too few times" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  git fetch
+  curl example.com
+  git fetch
+
+  # One recorded call cannot stand for two expected ones.
+  run mock_assert_calls_in_order "git 'fetch'" "git 'fetch'" "git 'fetch'"
+  assert_failure
+  assert_output_contains "Call was not found in the expected order"
+
+  run mock_assert_calls_in_order "curl 'example.com'" "curl 'example.com'"
+  assert_failure
+}
+
+@test "mock_assert_calls_in_order compares the whole call literally" {
+  mock_command "curl" >/dev/null
+
+  curl "" "two words" "*"
+
+  mock_assert_calls_in_order "curl '' 'two words' '*'"
+}
+
+@test "mock_assert_calls_in_order with a call that matches in part" {
+  mock_command "curl" >/dev/null
+
+  curl "" "two words" "*"
+
+  run mock_assert_calls_in_order "curl"
+  assert_failure
+
+  run mock_assert_calls_in_order "curl '' 'two words' 'any'"
+  assert_failure
+
+  run mock_assert_calls_in_order "curl *"
+  assert_failure
+}
+
+@test "mock_assert_calls_in_order without recorded calls" {
+  mock_command "curl" >/dev/null
+
+  run mock_assert_calls_in_order "curl"
+  assert_failure
+  assert_output_contains "Call was not found in the expected order"
+}
+
+@test "mock_assert_calls_in_order with excluded commands" {
+  mock_command "curl" >/dev/null
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  curl first
+  logger "noise"
+  curl second
+
+  mock_assert_calls_in_order "curl 'first'" "curl 'second'"
+}
+
+@test "mock_assert_calls_in_order with an expected call of an excluded command" {
+  mock_command "curl" >/dev/null
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  curl first
+  logger "noise"
+  curl second
+
+  run mock_assert_calls_in_order "curl 'first'" "logger 'noise'"
+  assert_failure
+  assert_output_contains "log (2 lines):
+curl 'first'
+curl 'second'"
+}
+
+@test "mock_assert_calls_in_order with invalid input" {
+  mock_command "curl" >/dev/null
+
+  curl example.com
+
+  run mock_assert_calls_in_order
+  assert_failure
+  assert_output_contains "At least one expected call is required."
+
+  # The command is checked even when an earlier call is not found.
+  run mock_assert_calls_in_order "curl 'missing'" "crul 'example.com'"
+  assert_failure
+  assert_output_contains "Command 'crul' is not mocked. Register it with 'mock_command' first."
+
+  run mock_assert_calls_in_order ""
+  assert_failure
+  assert_output_contains "Command '' is not mocked."
+}
+
 @test "mock_assert_no_calls" {
   mock_command "curl" >/dev/null
 
@@ -2412,6 +2564,157 @@ calls   : curl 'example.com'
   run mock_assert_not_called "crul"
   assert_failure
   assert_output_contains "Command 'crul' is not mocked. Register it with 'mock_command' first."
+}
+
+@test "mock_assert_call_count" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  mock_assert_call_count "curl" 0
+
+  curl first
+  git status
+  curl second
+
+  mock_assert_call_count "curl" 2
+  mock_assert_call_count "git" 1
+}
+
+@test "mock_assert_call_count with a mismatch" {
+  mock_command "curl" >/dev/null
+
+  curl first
+  curl second
+
+  run mock_assert_call_count "curl" 3
+  assert_failure
+  assert_output_contains "-- Command was called an unexpected number of times --"
+  assert_output_contains "command (1 line):
+curl
+expected (1 line):
+exactly 3
+actual (1 line):
+2
+calls (2 lines):
+curl 'first'
+curl 'second'"
+
+  run mock_assert_call_count "curl" 1
+  assert_failure
+}
+
+@test "mock_assert_call_count_at_least" {
+  mock_command "curl" >/dev/null
+
+  mock_assert_call_count_at_least "curl" 0
+
+  curl first
+  curl second
+
+  mock_assert_call_count_at_least "curl" 1
+  mock_assert_call_count_at_least "curl" 2
+}
+
+@test "mock_assert_call_count_at_least with too few calls" {
+  mock_command "curl" >/dev/null
+
+  curl first
+  curl second
+
+  run mock_assert_call_count_at_least "curl" 3
+  assert_failure
+  assert_output_contains "Command was called an unexpected number of times"
+  assert_output_contains "at least 3"
+  assert_output_contains "curl 'second'"
+}
+
+@test "mock_assert_call_count_at_most" {
+  mock_command "curl" >/dev/null
+
+  mock_assert_call_count_at_most "curl" 0
+
+  curl first
+
+  mock_assert_call_count_at_most "curl" 1
+  mock_assert_call_count_at_most "curl" 2
+}
+
+@test "mock_assert_call_count_at_most with too many calls" {
+  mock_command "curl" >/dev/null
+
+  curl first
+
+  run mock_assert_call_count_at_most "curl" 0
+  assert_failure
+  assert_output_contains "-- Command was called an unexpected number of times --
+command  : curl
+expected : at most 0
+actual   : 1
+calls    : curl 'first'
+--"
+}
+
+@test "Call count assertions count an argument that spans lines once" {
+  mock_command "git" >/dev/null
+
+  git commit -m $'first\nsecond\n'
+
+  mock_assert_call_count "git" 1
+}
+
+@test "Call count assertions count excluded commands" {
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  logger "noise"
+
+  mock_assert_call_count "logger" 1
+  mock_assert_call_count_at_least "logger" 1
+  mock_assert_call_count_at_most "logger" 1
+}
+
+@test "Call count assertions report the calls of excluded commands" {
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  logger "noise"
+
+  run mock_assert_call_count "logger" 0
+  assert_failure
+  assert_output_contains "logger 'noise'"
+}
+
+@test "Call count assertions with invalid input" {
+  mock_command "curl" >/dev/null
+
+  local assertion
+  local count
+
+  for assertion in mock_assert_call_count mock_assert_call_count_at_least mock_assert_call_count_at_most; do
+    run "${assertion}" "crul" 0
+    assert_failure
+    assert_output_contains "Command 'crul' is not mocked. Register it with 'mock_command' first."
+
+    for count in "" "two" "-1" "1.5"; do
+      run "${assertion}" "curl" "${count}"
+      assert_failure
+      assert_output_contains "Count '${count}' is not a non-negative integer."
+    done
+  done
+}
+
+@test "Call log assertions keep each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace"
+
+  mock_command "curl" >/dev/null
+  curl first
+  curl second
+
+  trace_run "${trace}" mock_assert_call_count "curl" $'1\n2' 2>/dev/null
+  trace_run "${trace}" mock_assert_call_count "curl" 3 2>/dev/null
+  trace_run "${trace}" mock_assert_calls_in_order "curl 'first'" $'curl first\nsecond' 2>/dev/null
+
+  assert_trace_single_line "${trace}" "mock_assert_calls_in_order"
 }
 
 @test "_mock_log_path without a sandbox" {

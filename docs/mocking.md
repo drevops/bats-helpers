@@ -36,21 +36,25 @@ Source: [`src/mock.bash`](../src/mock.bash)
 
 ## Assertion functions
 
-| Function                 | Description                                                                    | Arguments                               | Returns          |
-|--------------------------|--------------------------------------------------------------------------------|-----------------------------------------|------------------|
-| `mock_get_call_args`     | Returns the arguments the mock was called with                                 | `mock`, `[call_index]`                  | Arguments string |
-| `mock_get_call_num`      | Returns the number of times the mock was called                                | `mock`                                  | Call count       |
-| `mock_get_call_user`     | Returns the user the mock was called with                                      | `mock`, `[call_index]`                  | User name        |
-| `mock_get_call_env`      | Returns an environment variable value from a mock call                         | `mock`, `var_name`, `[call_index]`      | Variable value   |
-| `mock_assert_call_args`  | Asserts the arguments the mock was called with, where `*` matches any arguments | `mock`, `expected_args`, `[call_index]` | `0` when matched |
-| `mock_get_call_stdin`    | Returns what the mock received on STDIN                                        | `mock`, `[call_index]`                  | Recorded input   |
-| `mock_assert_call_stdin` | Asserts what the mock received on STDIN                                        | `mock`, `expected`, `[call_index]`      | None             |
-| `mock_assert_calls`      | Asserts the ordered sequence of every mocked call                              | `expected_call...`                      | None             |
-| `mock_assert_no_calls`   | Asserts that no mocked command outside the excluded ones was called            | None                                    | None             |
-| `mock_assert_called`     | Asserts that a command was called                                              | `command_name`                          | None             |
-| `mock_assert_not_called` | Asserts that a command was not called                                          | `command_name`                          | None             |
-| `mock_verify`            | Asserts that every expectation was met                                         | `[mock...]`                             | None             |
-| `mock_log_print`         | Returns every recorded call, in order                                          | None                                    | Call log         |
+| Function                          | Description                                                                     | Arguments                               | Returns          |
+|-----------------------------------|---------------------------------------------------------------------------------|-----------------------------------------|------------------|
+| `mock_get_call_args`              | Returns the arguments the mock was called with                                  | `mock`, `[call_index]`                  | Arguments string |
+| `mock_get_call_num`               | Returns the number of times the mock was called                                 | `mock`                                  | Call count       |
+| `mock_get_call_user`              | Returns the user the mock was called with                                       | `mock`, `[call_index]`                  | User name        |
+| `mock_get_call_env`               | Returns an environment variable value from a mock call                          | `mock`, `var_name`, `[call_index]`      | Variable value   |
+| `mock_assert_call_args`           | Asserts the arguments the mock was called with, where `*` matches any arguments | `mock`, `expected_args`, `[call_index]` | `0` when matched |
+| `mock_get_call_stdin`             | Returns what the mock received on STDIN                                         | `mock`, `[call_index]`                  | Recorded input   |
+| `mock_assert_call_stdin`          | Asserts what the mock received on STDIN                                         | `mock`, `expected`, `[call_index]`      | None             |
+| `mock_assert_calls`               | Asserts the ordered sequence of every mocked call                               | `expected_call...`                      | None             |
+| `mock_assert_calls_in_order`      | Asserts that calls happened in order, with other calls allowed in between       | `expected_call...`                      | None             |
+| `mock_assert_no_calls`            | Asserts that no mocked command outside the excluded ones was called             | None                                    | None             |
+| `mock_assert_called`              | Asserts that a command was called                                               | `command_name`                          | None             |
+| `mock_assert_not_called`          | Asserts that a command was not called                                           | `command_name`                          | None             |
+| `mock_assert_call_count`          | Asserts that a command was called an exact number of times                      | `command_name`, `count`                 | None             |
+| `mock_assert_call_count_at_least` | Asserts that a command was called at least a number of times                    | `command_name`, `count`                 | None             |
+| `mock_assert_call_count_at_most`  | Asserts that a command was called at most a number of times                     | `command_name`, `count`                 | None             |
+| `mock_verify`                     | Asserts that every expectation was met                                          | `[mock...]`                             | None             |
+| `mock_log_print`                  | Returns every recorded call, in order                                           | None                                    | Call log         |
 
 ## Variables
 
@@ -183,6 +187,16 @@ second line" ""
 mock_assert_calls "git 'commit' '-m' 'first line\nsecond line' ''"
 ```
 
+When only some of the calls matter, list those calls in `mock_assert_calls_in_order`. Other calls can happen before, between and after them:
+
+```bash
+mock_assert_calls_in_order \
+  "git 'clone' 'https://example.com/repo.git'" \
+  "git 'checkout' 'main'"
+```
+
+It takes the same call format as `mock_assert_calls`. List a call twice to require it twice. A failure names the first call that wasn't found, the expected call before it and the log. The assertion also fails when it gets no calls, or when a call names a command that was never mocked.
+
 `mock_assert_no_calls` asserts that nothing ran at all, and `mock_assert_called` and `mock_assert_not_called` ask about one command. The last two take a command name rather than a mock path and fail when no mock is registered under that name, so a typo cannot pass by describing a command that was never mocked:
 
 ```bash
@@ -194,7 +208,17 @@ mock_assert_not_called "git"
 mock_assert_not_called "gti"
 ```
 
-A command that runs constantly - a logger, an echo - would otherwise have to appear in every expected sequence in the suite. `mock_log_exclude` keeps such a command recorded and visible to `mock_log_print`, `mock_assert_called` and `mock_assert_not_called`, while `mock_assert_calls` and `mock_assert_no_calls` skip it:
+To check how often a command ran, pass its name and a count:
+
+```bash
+mock_assert_call_count "git" 2
+mock_assert_call_count_at_least "curl" 1
+mock_assert_call_count_at_most "curl" 3
+```
+
+A failure reports the expected count, the actual count and the recorded calls of that command. These assertions also fail for a command that was never mocked.
+
+A command that runs constantly - a logger, an echo - would otherwise have to appear in every expected sequence in the suite. `mock_log_exclude` keeps such a command recorded and visible to `mock_log_print` and to the assertions that take a command name, while `mock_assert_calls`, `mock_assert_calls_in_order` and `mock_assert_no_calls` skip it:
 
 ```bash
 mock_command "logger" >/dev/null

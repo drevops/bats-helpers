@@ -2054,9 +2054,9 @@ mock_log_print() {
 ##
 # Excludes commands from sequence comparisons.
 #
-# The calls are still recorded and still visible to 'mock_log_print',
-# 'mock_assert_called' and 'mock_assert_not_called'. Only 'mock_assert_calls'
-# and 'mock_assert_no_calls' skip them.
+# The calls are still recorded and still visible to 'mock_log_print' and to the
+# assertions that take a command name. Only 'mock_assert_calls',
+# 'mock_assert_calls_in_order' and 'mock_assert_no_calls' skip them.
 #
 # Arguments:
 #   1+. Command names to exclude.
@@ -2368,6 +2368,20 @@ _mock_name_registered() {
 }
 
 ##
+# Asserts that a command name belongs to a mock.
+#
+# Arguments:
+#   1. name: Command name.
+##
+_mock_assert_registered() {
+  local name="${1}"
+
+  _mock_name_registered "${name}" && return 0
+
+  flunk "Command '${name}' is not mocked. Register it with 'mock_command' first."
+}
+
+##
 # Prints the mocks created by the test.
 #
 # Outputs:
@@ -2438,6 +2452,52 @@ mock_assert_calls() {
 }
 
 ##
+# Asserts that the given calls happened in the given order.
+#
+# Other calls may happen before, between and after them. A call given more than
+# once has to be recorded as many times.
+#
+# Arguments:
+#   1+. Expected calls, one per argument, each in the serialisation
+#       '_mock_log_quote' documents.
+##
+mock_assert_calls_in_order() {
+  if [ "$#" -eq 0 ]; then
+    flunk "At least one expected call is required."
+    return 1
+  fi
+
+  local call
+  for call in "$@"; do
+    _mock_assert_registered "${call%% *}" || return 1
+  done
+
+  local log
+  log="$(_mock_log_filtered)" || return 1
+
+  # A here-string of an empty log would read as one empty call.
+  local -a recorded=()
+  [ -n "${log}" ] && mapfile -t recorded <<<"${log}"
+
+  local -a after=()
+  local position=0
+
+  for call in "$@"; do
+    while [ "${position}" -lt "${#recorded[@]}" ] && [ "${recorded[position]}" != "${call}" ]; do
+      position=$((position + 1))
+    done
+
+    if [ "${position}" -eq "${#recorded[@]}" ]; then
+      format_error "Call was not found in the expected order" "call" "${call}" "${after[@]}" "log" "${log}" | flunk
+      return 1
+    fi
+
+    after=("after" "${call}")
+    position=$((position + 1))
+  done
+}
+
+##
 # Asserts that no mocked command was called.
 ##
 mock_assert_no_calls() {
@@ -2458,10 +2518,7 @@ mock_assert_no_calls() {
 mock_assert_called() {
   local name="${1?'Command name must be specified'}"
 
-  if ! _mock_name_registered "${name}"; then
-    flunk "Command '${name}' is not mocked. Register it with 'mock_command' first."
-    return 1
-  fi
+  _mock_assert_registered "${name}" || return 1
 
   local matched
   matched="$(_mock_log_calls_of "${name}")" || return 1
@@ -2480,10 +2537,7 @@ mock_assert_called() {
 mock_assert_not_called() {
   local name="${1?'Command name must be specified'}"
 
-  if ! _mock_name_registered "${name}"; then
-    flunk "Command '${name}' is not mocked. Register it with 'mock_command' first."
-    return 1
-  fi
+  _mock_assert_registered "${name}" || return 1
 
   local matched
   matched="$(_mock_log_calls_of "${name}")" || return 1
@@ -2491,6 +2545,79 @@ mock_assert_not_called() {
   [ -z "${matched}" ] && return 0
 
   format_error "Command was called, but should not have been" "command" "${name}" "calls" "${matched}" | flunk
+}
+
+##
+# Asserts that a command was called an exact number of times.
+#
+# Arguments:
+#   1. name: Command name.
+#   2. count: Expected number of calls.
+##
+mock_assert_call_count() {
+  _mock_assert_count "${1?'Command name must be specified'}" "${2?'Count must be specified'}" "exactly"
+}
+
+##
+# Asserts that a command was called at least a number of times.
+#
+# Arguments:
+#   1. name: Command name.
+#   2. count: Lowest accepted number of calls.
+##
+mock_assert_call_count_at_least() {
+  _mock_assert_count "${1?'Command name must be specified'}" "${2?'Count must be specified'}" "at least"
+}
+
+##
+# Asserts that a command was called at most a number of times.
+#
+# Arguments:
+#   1. name: Command name.
+#   2. count: Highest accepted number of calls.
+##
+mock_assert_call_count_at_most() {
+  _mock_assert_count "${1?'Command name must be specified'}" "${2?'Count must be specified'}" "at most"
+}
+
+##
+# Asserts how the number of calls of a command compares to a count.
+#
+# Arguments:
+#   1. name: Command name.
+#   2. count: Number of calls to compare to.
+#   3. bound: One of 'exactly', 'at least' or 'at most'.
+##
+_mock_assert_count() {
+  local name="${1}"
+  local count="${2}"
+  local bound="${3}"
+
+  case "${count}" in
+    '' | *[!0-9]*)
+      flunk "Count '${count}' is not a non-negative integer."
+      return 1
+      ;;
+  esac
+
+  _mock_assert_registered "${name}" || return 1
+
+  local matched
+  matched="$(_mock_log_calls_of "${name}")" || return 1
+
+  # A here-string of an empty log would read as one empty call.
+  local -a calls=()
+  [ -n "${matched}" ] && mapfile -t calls <<<"${matched}"
+
+  local actual="${#calls[@]}"
+
+  case "${bound}" in
+    'exactly') [ "${actual}" -eq "${count}" ] && return 0 ;;
+    'at least') [ "${actual}" -ge "${count}" ] && return 0 ;;
+    'at most') [ "${actual}" -le "${count}" ] && return 0 ;;
+  esac
+
+  format_error "Command was called an unexpected number of times" "command" "${name}" "expected" "${bound} ${count}" "actual" "${actual}" "calls" "${matched}" | flunk
 }
 
 ##
