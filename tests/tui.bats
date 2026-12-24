@@ -509,6 +509,10 @@ controlling terminal'
   tui_run_pty "Press keys" "$(tui_keys up home)"
   assert_output_contains "bytes: 1b4f411b4f48"
 
+  # Text is typed as it is.
+  tui_run_pty "Press keys" $'\e[Aab'
+  assert_output_contains "bytes: 1b5b4161620d"
+
   export KEYS_MODE='\033[?1h\033[?1l'
   tui_run_pty "Press keys" "$(tui_keys up home)"
   assert_output_contains "bytes: 1b5b411b5b48"

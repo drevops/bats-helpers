@@ -335,7 +335,7 @@ _tui_add_keys() {
         ;;
     esac
 
-    steps+=("send" "${sequence}")
+    steps+=("key" "${sequence}")
   done
 }
 
@@ -348,7 +348,8 @@ _tui_add_keys() {
 #      the pseudo-terminal could not be used.
 #   3. timeout: Seconds the script is given to finish.
 #   4+. kind value: Steps of the run, given as a kind and a value each: 'wait'
-#       and a prompt, or 'send' and the input to type.
+#       and a prompt, 'send' and the text to type, or 'key' and the bytes of a
+#       key.
 #
 # Outputs:
 #   STDOUT: Everything the script printed.

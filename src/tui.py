@@ -4,7 +4,8 @@ Drives a command through a pseudo-terminal.
 Usage: tui.py REPORT TIMEOUT COUNT [KIND VALUE]... COMMAND [ARG]...
 
 COUNT is the number of KIND and VALUE pairs. A 'wait' pair holds a prompt to
-wait for, ignoring case, and a 'send' pair holds the bytes to type.
+wait for, ignoring case, a 'send' pair holds the bytes to type, and a 'key' pair
+holds the bytes of a key to press.
 
 STDOUT receives what the command printed, with the line endings of the terminal
 converted to LF. The exit status is the status of the command, or 128 plus the
@@ -93,12 +94,16 @@ class Terminal:
 
         return self.is_open
 
-    def send(self, value):
-        """Queues input for the command."""
+    def press(self, value):
+        """Queues a key press for the command."""
         # A command can switch the cursor keys to their application form.
         if self.output.rfind(b"\x1b[?1h") > self.output.rfind(b"\x1b[?1l"):
             value = CURSOR_KEY.sub(b"\x1bO\\1", value)
 
+        self.send(value)
+
+    def send(self, value):
+        """Queues input for the command."""
         self.pending += value
 
     def flush(self):
@@ -142,7 +147,11 @@ class Script:
             elif terminal.pending or time.monotonic() < self.ready_at:
                 return
             else:
-                terminal.send(value)
+                if kind == "key":
+                    terminal.press(value)
+                else:
+                    terminal.send(value)
+
                 terminal.flush()
 
             self.index += 1
@@ -152,7 +161,7 @@ class Script:
         """Returns the number of prompts whose input was all sent."""
         remaining = self.steps[self.index :]
 
-        if remaining and remaining[0][0] == "send":
+        if remaining and remaining[0][0] != "wait":
             return self.matched - 1
 
         return self.matched
