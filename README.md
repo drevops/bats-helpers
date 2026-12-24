@@ -50,6 +50,7 @@
 - Background processes started under a name, waited for by their output and stopped after the test.
 - Data provider for running one function over many test cases, with named cases, per-case arity, a chosen assertion, expected exit statuses and matrix expansion.
 - Fixture and file utilities for building and restoring test sandboxes.
+- Loading of single functions from a script, so each one is tested without running the script.
 - A plain-text archive for declaring a whole fixture file tree inline in the test, serialising a directory back to it, and asserting a directory against it with per-file diffs.
 - Git repositories and commits created in 1 call each, unaffected by the git configuration of the machine.
 - Isolation from the environment of the machine, with new home and temporary directories, a fixed locale and timezone, and no personal git config.
@@ -124,6 +125,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Cleanup](docs/cleanup.md)                        | [`src/cleanup.bash`](src/cleanup.bash)                  | Deferred per-test cleanup                                            |
 | [Fixtures](docs/fixtures.md)                      | [`src/fixture.bash`](src/fixture.bash)                  | Building, dumping and asserting file trees and git repositories      |
 | [File utilities](docs/files.md)                   | [`src/file.bash`](src/file.bash)                        | Creating, trimming, backing up and restoring files                   |
+| [Scripts](docs/scripts.md)                        | [`src/script.bash`](src/script.bash)                    | Loading functions from a script without running it                   |
 | [Environment](docs/environment.md)                | [`src/env.bash`](src/env.bash)                          | Isolating a test from the environment of the machine                 |
 
 ## 🧩 API reference
@@ -336,6 +338,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `file_backup_path` | [file.bash](src/file.bash) | Resolves the backup location of a file | [File backups](docs/files.md#file-backups) |
 | `file_add_var` | [file.bash](src/file.bash) | Appends a variable assignment to a file, backing the file up first | [File backups](docs/files.md#file-backups) |
 | `file_restore` | [file.bash](src/file.bash) | Restores a file from the backup taken by `file_add_var` | [File backups](docs/files.md#file-backups) |
+| `script_load_functions` | [script.bash](src/script.bash) | Loads named functions from a script without running anything else in it | [Scripts](docs/scripts.md#scripts) |
 | `env_isolate` | [env.bash](src/env.bash) | Replaces the inherited environment with one that is the same everywhere. Call from `setup()` | [Environment](docs/environment.md#environment) |
 | `fixture_prepare_dir` | [fixture.bash](src/fixture.bash) | Creates an empty directory for a fixture, removing any existing content | [Fixtures](docs/fixtures.md#fixtures) |
 | `fixture_export_codebase` | [fixture.bash](src/fixture.bash) | Exports the codebase at the latest commit to a destination directory | [Fixtures](docs/fixtures.md#fixtures) |
