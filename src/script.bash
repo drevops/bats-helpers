@@ -142,7 +142,7 @@ _script_match_header() {
   # Blank lines and comments can separate the name from the body.
   while true; do
     case "${body}" in
-      '{' | '{'[[:space:]]*)
+      '{' | '{'[[:space:]\(\<\>]*)
         closer='}'
         return 0
         ;;
@@ -185,7 +185,16 @@ _script_is_text() {
 
   # Code that needs 'extglob' would otherwise fail to parse for a reason other
   # than the inserted line.
-  _script_parse "${code}" || (shopt -s extglob && _script_parse "${code}")
+  local status=0
+  _script_parse "${code}" || status="$?"
+
+  if [ "${status}" -eq 1 ]; then
+    status=0
+    (shopt -s extglob && _script_parse "${code}") || status="$?"
+  fi
+
+  # A here-document without an end elsewhere in the script is not an error.
+  [ "${status}" -ne 1 ]
 }
 
 ##

@@ -93,6 +93,8 @@ SCRIPT
   test_form $'target()\n{\n  echo "x"\n}' "x"
   test_form $'function target\n\n  # Comment {\n  {\n  echo "x"\n}' "x"
   test_form $'target() { # Comment }\n  echo "x"\n}' "x"
+  test_form 'target() {(echo "x"); }' "x"
+  test_form 'target() {>&1 echo "x"; }' "x"
   test_form 'target() (echo "x")' "x"
   test_form $'target() (\n  case "a" in a) echo "$(echo "x")" ;; esac # )\n)' "x"
   test_form $'target() {\n  (echo "x")}' "x"
@@ -257,6 +259,17 @@ SCRIPT
   assert_output_contains "Function is not defined in the file"
 }
 
+@test "script_load_functions ignores a definition inside a here-document without an end" {
+  create_script <<'SCRIPT'
+target() { echo "code"; }
+cat <<EOF
+target() { echo "here-document"; }
+SCRIPT
+
+  script_load_functions "${script}" target
+  assert_equal "code" "$(target)"
+}
+
 @test "script_load_functions loads the last definition of a name" {
   create_script <<'SCRIPT'
 target() { echo "first"; }
@@ -325,6 +338,7 @@ file     : ${BATS_TEST_TMPDIR}/unparsed.sh
 
   test_unparsed $'target() {\n  echo "x"'
   test_unparsed $'target() { cat <<EOF; }\nx'
+  test_unparsed $'target() { echo "x"; } \\'
   test_unparsed 'target() { echo "x"; } word'
 
   run script_load_functions "${BATS_TEST_TMPDIR}/unparsed.sh" echo
