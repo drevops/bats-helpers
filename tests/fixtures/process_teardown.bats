@@ -4,6 +4,7 @@
 #
 # Run by the tests in 'tests/process.bats', not by the suite.
 #
+# shellcheck disable=SC2016
 
 load ../../load.bash
 
