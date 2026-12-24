@@ -108,9 +108,9 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 ### S5 Runners and cleanup
 
-- paths: `load.bash`, `src/cleanup.bash`, `src/tui.bash`, `src/retry.bash`, `src/process.bash`, `src/script.bash`, `src/dataprovider.bash`, `src/assert.base.bash`, `src/assert.command.bash`, `src/assert.json.bash`, `src/assert.line.bash`, `src/assert.number.bash`, `src/assert.string.bash`, `src/assert.variable.bash`
+- paths: `load.bash`, `src/cleanup.bash`, `src/tui.bash`, `src/tui.py`, `src/retry.bash`, `src/process.bash`, `src/script.bash`, `src/dataprovider.bash`, `src/assert.base.bash`, `src/assert.command.bash`, `src/assert.json.bash`, `src/assert.line.bash`, `src/assert.number.bash`, `src/assert.string.bash`, `src/assert.variable.bash`
 - reached by: P3, P4
-- input: P4 controls the commands to run, answers, test cases with their expected values and exit statuses, the functions to load from a script, and the names of the variables under a variable or array assertion with the elements, keys and lengths to expect. P3 controls the text of that script, the output and exit status that assertions read, the values, keys and elements of those variables, the escape sequences that `string_strip_ansi` and `output_strip_ansi` parse, and the state files of a background process, which name the process group to signal.
+- input: P4 controls the commands to run, answers, test cases with their expected values and exit statuses, the functions to load from a script, and the names of the variables under a variable or array assertion with the elements, keys and lengths to expect. P3 controls the text of that script, the output and exit status that assertions read, the values, keys and elements of those variables, the escape sequences that `string_strip_ansi` and `output_strip_ansi` parse, the terminal output that decides when an answer is typed, and the state files of a background process, which name the process group to signal.
 - invariants:
   - I20 Each cleanup command is stored with shell quoting, so its arguments run as they were registered. Enforced: `src/cleanup.bash` `cleanup_register`.
   - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`.
@@ -122,7 +122,9 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I36 Only the name of an array under an array assertion enters `eval`, after it is checked to be a plain identifier, so keys and elements never run as code. Enforced: `src/assert.variable.bash` `_variable_declaration`, `_array_load`.
   - I37 Loading functions from a script evaluates only the definitions of the named functions, and Bash parses the rest without running it. Enforced: `src/script.bash` `_script_read_definition`, `_script_parse`.
   - I38 The name of a function to load matches a fixed character set. Enforced: `src/script.bash` `script_load_functions`.
-- sinks: `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
+  - I39 A key name matches a fixed set, and any other answer is typed as literal bytes. Enforced: `src/tui.bash` `_tui_add_keys`.
+  - I40 The process group of a pseudo-terminal command is signalled only before its leader is reaped, so a reused group is never signalled. Enforced: `src/tui.py` `terminate`.
+- sinks: `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec` and `src/tui.py`, removing and writing the run's report in `BATS_TEST_TMPDIR`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 
 ## Global invariants
 

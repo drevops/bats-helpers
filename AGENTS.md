@@ -24,6 +24,7 @@ This is a BATS (Bash Automated Testing System) helpers library that provides ass
   - `dataprovider.bash`: Data provider utilities for parameterized tests
   - `fixture.bash`: Test fixture management
   - `tui.bash`: Terminal UI testing helpers
+  - `tui.py`: Pseudo-terminal driver that `tui_run_pty` runs with Python 3, because Bash can't open a pseudo-terminal. It uses the standard library only, and coverage doesn't include it
 
 ### Test Structure
 

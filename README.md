@@ -54,11 +54,11 @@
 - A plain-text archive for declaring a whole fixture file tree inline in the test, serialising a directory back to it, and asserting a directory against it with per-file diffs.
 - Git repositories and commits created in 1 call each, unaffected by the git configuration of the machine.
 - Isolation from the environment of the machine, with new home and temporary directories, a fixed locale and timezone, and no personal git config.
-- TUI helper for driving interactive scripts with scripted answers, bounded by a deadline and asserted against the prompts the script printed.
+- TUI helper for driving interactive scripts with scripted answers or key presses, on STDIN or in a pseudo-terminal, bounded by a deadline and asserted against the prompts the script printed.
 
 ## 📦 Installation
 
-Requires [bats-core](https://github.com/bats-core/bats-core) `1.13` or newer, and Bash `4.0` or newer. macOS ships Bash `3.2`, so install a current one with `brew install bash`. The [JSON assertions](docs/assertions-json.md) also need `jq`.
+Requires [bats-core](https://github.com/bats-core/bats-core) `1.13` or newer, and Bash `4.0` or newer. macOS ships Bash `3.2`, so install a current one with `brew install bash`. The [JSON assertions](docs/assertions-json.md) also need `jq`, and the [pseudo-terminal runner](docs/tui.md#pseudo-terminal) needs Python 3.
 
 ### NPM
 
@@ -398,6 +398,8 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_path_check` | [mock.bash](src/mock.bash) | Warns when `PATH` changed after `mock_setup` | [When PATH is rewritten](docs/mocking.md#when-path-is-rewritten) |
 | `steps_run` | [steps.bash](src/steps.bash) | Runs the `setup` or the `assert` phase of the `STEPS` array | [Step runner](docs/steps.md#step-runner) |
 | `tui_run` | [tui.bash](src/tui.bash) | Runs the script named by `SCRIPT_FILE`, feeding it answers on STDIN | [Interactive scripts](docs/tui.md#interactive-scripts) |
+| `tui_run_pty` | [tui.bash](src/tui.bash) | Runs the script in a pseudo-terminal, answering each prompt as it appears | [Pseudo-terminal](docs/tui.md#pseudo-terminal) |
+| `tui_keys` | [tui.bash](src/tui.bash) | Prints an answer for `tui_run_pty` that presses keys | [Keys](docs/tui.md#keys) |
 | `tui_assert_prompts` | [tui.bash](src/tui.bash) | Asserts the prompts appeared in order, ignoring case | [Prompt order](docs/tui.md#prompt-order) |
 | `tui_assert_prompts_case` | [tui.bash](src/tui.bash) | Asserts the prompts appeared in order, case-sensitively | [Prompt order](docs/tui.md#prompt-order) |
 

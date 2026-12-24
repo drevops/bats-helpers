@@ -8,7 +8,7 @@ Search the [existing issues](https://github.com/drevops/bats-helpers/issues) bef
 
 ## Shell
 
-The linters need [ShellCheck](https://www.shellcheck.net/) and [shfmt](https://github.com/mvdan/sh) on your `PATH`, and the tests need [jq](https://jqlang.org/). Install the BATS test dependencies, then run the linters and the tests:
+The linters need [ShellCheck](https://www.shellcheck.net/) and [shfmt](https://github.com/mvdan/sh) on your `PATH`, and the tests need [jq](https://jqlang.org/) and [Python 3](https://www.python.org/). Install the BATS test dependencies, then run the linters and the tests:
 
 ```bash
 npm ci --prefix tests
