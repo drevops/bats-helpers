@@ -160,6 +160,17 @@ assert_pid_not_running() {
   assert_output_contains "cannot be created."
 }
 
+@test "process_start rejects a directory that is a symlink" {
+  mkdir "${BATS_TEST_TMPDIR}/planted"
+  touch "${BATS_TEST_TMPDIR}/planted/job"
+  ln -s "${BATS_TEST_TMPDIR}/planted" "${BATS_TEST_TMPDIR}/bats-helpers-process"
+
+  run process_start job true
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user."
+  assert_file_exists "${BATS_TEST_TMPDIR}/planted/job"
+}
+
 @test "process_wait_matches" {
   process_start server bash -c 'sleep 0.3; echo "Listening on 8080"; exec sleep 60'
 

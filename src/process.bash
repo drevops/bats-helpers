@@ -38,6 +38,11 @@ process_start() {
     return 1
   fi
 
+  if ! _file_is_owned "${dir%/*}"; then
+    flunk "Process directory '${dir%/*}' is a symlink or belongs to another user."
+    return 1
+  fi
+
   if [ -d "${dir}" ] && ! _process_is_stopped "${dir}"; then
     flunk "Process '${name}' is already running."
     return 1
