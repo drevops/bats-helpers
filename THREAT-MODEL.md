@@ -74,7 +74,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/mock.bash`, `src/steps.bash`
 - reached by: P3, P4
-- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. The arguments and environment of a call select its response. P4 controls mock names, names of mocked functions, responses (exit status, output and STDERR text), side effects and `STEPS`. Child Bash processes inherit the wrapper of a mocked function.
+- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. The arguments and environment of a call select its response. P3 also controls the command lines of its own processes, so it can make one look like the harness and avoid being stopped; the rejected call still fails and is recorded. P4 controls mock names, names of mocked functions, responses (exit status, output and STDERR text), side effects and `STEPS`. Child Bash processes inherit the wrapper of a mocked function.
 - invariants:
   - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
   - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
