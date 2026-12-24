@@ -13,8 +13,6 @@ Source: [`src/assert.git.bash`](../src/assert.git.bash)
 | `assert_git_file_tracked`     | Asserts that a file is tracked in git            |
 | `assert_git_file_not_tracked` | Asserts that a file is not tracked in git        |
 
-`assert_git_file_tracked` and `assert_git_file_not_tracked` report through the exit status alone and print no message.
-
 These assertions run `git`, so they need it allowed when the [mock sandbox](mocking.md#sandbox-mode) is enabled.
 
 ## Repositories you don't trust
