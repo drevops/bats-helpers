@@ -363,6 +363,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_set_record_stdin` | [mock.bash](src/mock.bash) | Records what the mock receives on STDIN | [Recorded input](docs/mocking.md#recorded-input) |
 | `mock_spec_add` | [mock.bash](src/mock.bash) | Adds an argument specification to the mock | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_arg` | [mock.bash](src/mock.bash) | Constrains one argument position of a specification | [Argument specifications](docs/mocking.md#argument-specifications) |
+| `mock_spec_env` | [mock.bash](src/mock.bash) | Constrains one environment variable of a specification | [Environment constraints](docs/mocking.md#environment-constraints) |
 | `mock_spec_count` | [mock.bash](src/mock.bash) | Pins the number of arguments a specification accepts | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_set_output` | [mock.bash](src/mock.bash) | Sets the output a specification responds with | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_set_stderr` | [mock.bash](src/mock.bash) | Sets the text a specification writes to STDERR | [Argument specifications](docs/mocking.md#argument-specifications) |

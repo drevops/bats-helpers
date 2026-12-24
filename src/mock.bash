@@ -297,8 +297,6 @@ _mock_write() {
 
 set -e
 
-mock=${mock_quoted}
-
 source ${src_dir_quoted}/assert.string.bash
 source ${src_dir_quoted}/mock.bash
 
@@ -307,16 +305,21 @@ source ${src_dir_quoted}/mock.bash
 _mock_umask="\$(umask)"
 umask 077
 
-call_num="\$(( \$(cat "\${mock}.call_num") + 1 ))"
-echo "\${call_num}" > "\${mock}.call_num"
+# An assignment to an exported name replaces the caller's value, so only
+# prefixed names are assigned until the environment is recorded.
+_mock_call_num="\$(( \$(cat ${mock_quoted}.call_num) + 1 ))"
+echo "\${_mock_call_num}" > ${mock_quoted}.call_num
+
+for _mock_var in \$(compgen -e); do
+  declare -p "\${_mock_var}"
+done > ${mock_quoted}.env."\${_mock_call_num}"
+
+mock=${mock_quoted}
+call_num="\${_mock_call_num}"
 
 printf '%s\n' "\${BATS_HELPERS_MOCK_USER:-\${_USER:-\$(id -un)}}" > "\${mock}.user.\${call_num}"
 
 printf '%s\n' "\$*" > "\${mock}.args.\${call_num}"
-
-for var in \$(compgen -e); do
-  declare -p "\${var}"
-done > "\${mock}.env.\${call_num}"
 
 name="\$(cat "\${mock}.name")"
 line="\$(_mock_log_line "\${name}" "\$@")"
@@ -329,7 +332,7 @@ if _mock_stdin_enabled "\${mock}"; then
   exec <"\${mock}.stdin.\${call_num}"
 fi
 
-if spec="\$(_mock_match_index "\${mock}" "\$@")"; then
+if spec="\$(_mock_match_index "\${mock}" "\${call_num}" "\$@")"; then
   _mock_match_hit "\${mock}" "\${spec}"
 elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
   if _mock_forward_enabled "\${mock}"; then
@@ -766,10 +769,11 @@ _mock_set_property() {
 ##
 # Adds an argument specification to a mock.
 #
-# A specification selects the response for the calls its matchers accept. The
-# first specification whose every matcher accepts a call wins, in the order the
-# specifications were added, and a call that no specification accepts falls
-# through to the per-call and default responses.
+# A specification selects the response for the calls its matchers accept, by
+# their arguments and their environment. The first specification whose every
+# matcher accepts a call wins, in the order the specifications were added, and
+# a call that no specification accepts falls through to the per-call and
+# default responses.
 #
 # Arguments:
 #   1. mock: Path to the mock.
@@ -794,6 +798,7 @@ mock_spec_add() {
 
   local spec="${mock}.spec.${spec_num}"
   echo -n 0 >"${spec}.arg_num"
+  echo -n 0 >"${spec}.env_num"
   echo -n 0 >"${spec}.hits"
 
   printf '%s\n' "${spec}"
@@ -831,42 +836,7 @@ mock_spec_arg() {
     return 1
   fi
 
-  case "${matcher}" in
-    equals | not_equals | starts_with | not_starts_with | ends_with | not_ends_with | contains | not_contains | matches | not_matches | present | not_present) ;;
-    starts_with_case | not_starts_with_case | ends_with_case | not_ends_with_case | contains_case | not_contains_case | matches_case | not_matches_case) ;;
-    *)
-      flunk "Matcher '${matcher}' is not known. Use 'equals', 'starts_with', 'ends_with', 'contains', 'matches' or 'present', optionally prefixed with 'not_'; all but 'equals' and 'present' also take a '_case' suffix."
-      return 1
-      ;;
-  esac
-
-  if [ "${matcher}" = "present" ] || [ "${matcher}" = "not_present" ]; then
-    if [ "$#" -gt 3 ]; then
-      flunk "Matcher '${matcher}' takes no value."
-      return 1
-    fi
-  elif [ "$#" -lt 4 ]; then
-    flunk "Matcher '${matcher}' requires a value."
-    return 1
-  fi
-
-  local verb="${matcher#not_}"
-  local case_sensitive=0
-
-  if [ "${verb%_case}" != "${verb}" ]; then
-    case_sensitive=1
-    verb="${verb%_case}"
-  fi
-
-  if [ "${verb}" = "matches" ]; then
-    local match_status=0
-    string_match "" "${value}" "regex" "${case_sensitive}" "anywhere" || match_status=$?
-
-    if [ "${match_status}" -eq 2 ]; then
-      flunk "Invalid regular expression '${value}'."
-      return 1
-    fi
-  fi
+  _mock_spec_validate_matcher "${@:3}" || return 1
 
   local arg_num
   arg_num="$(cat "${spec}.arg_num")"
@@ -889,6 +859,109 @@ mock_spec_arg() {
   echo -n "${position}" >"${spec}.arg.${arg_num}.position"
   echo -n "${matcher}" >"${spec}.arg.${arg_num}.matcher"
   printf '%s' "${value}" >"${spec}.arg.${arg_num}.value"
+}
+
+##
+# Constrains one environment variable of a specification.
+#
+# The mock runs in its own process, so it sees only the exported variables. A
+# variable that is not exported counts as unset.
+#
+# Arguments:
+#   1. spec: Specification returned by 'mock_spec_add'.
+#   2. name: Variable name.
+#   3. matcher: Any matcher 'mock_spec_arg' takes. 'present' accepts a variable
+#      that is set, even to an empty value. A 'not_' matcher also accepts an
+#      unset variable.
+#   4. value: Value to match against. Required by every matcher except
+#      'present' and 'not_present', which take none.
+##
+mock_spec_env() {
+  local spec="${1?'Specification must be specified'}"
+  local name="${2?'Variable name must be specified'}"
+  local matcher="${3?'Matcher must be specified'}"
+  local value="${4-}"
+
+  if [ ! -e "${spec}.env_num" ]; then
+    flunk "Specification '${spec}' does not exist. Create it with 'mock_spec_add' first."
+    return 1
+  fi
+
+  case "${name}" in
+    '' | [!a-zA-Z_]* | *[!a-zA-Z0-9_]*)
+      flunk "Variable name '${name}' is not valid."
+      return 1
+      ;;
+  esac
+
+  _mock_spec_validate_matcher "${@:3}" || return 1
+
+  local env_num
+  env_num="$(cat "${spec}.env_num")"
+
+  local i
+  for ((i = 1; i <= env_num; i++)); do
+    if [ "$(cat "${spec}.env.${i}.variable")" = "${name}" ]; then
+      flunk "Variable '${name}' is already constrained by this specification."
+      return 1
+    fi
+  done
+
+  env_num=$((env_num + 1))
+  echo -n "${env_num}" >"${spec}.env_num"
+
+  echo -n "${name}" >"${spec}.env.${env_num}.variable"
+  echo -n "${matcher}" >"${spec}.env.${env_num}.matcher"
+  printf '%s' "${value}" >"${spec}.env.${env_num}.value"
+}
+
+##
+# Validates a matcher and the value given for it.
+#
+# Arguments:
+#   1. matcher: Matcher, as 'mock_spec_arg' takes it.
+#   2. value: Value to match against. Omitted when the caller gave none.
+##
+_mock_spec_validate_matcher() {
+  local matcher="${1}"
+  local value="${2-}"
+
+  case "${matcher}" in
+    equals | not_equals | starts_with | not_starts_with | ends_with | not_ends_with | contains | not_contains | matches | not_matches | present | not_present) ;;
+    starts_with_case | not_starts_with_case | ends_with_case | not_ends_with_case | contains_case | not_contains_case | matches_case | not_matches_case) ;;
+    *)
+      flunk "Matcher '${matcher}' is not known. Use 'equals', 'starts_with', 'ends_with', 'contains', 'matches' or 'present', optionally prefixed with 'not_'; all but 'equals' and 'present' also take a '_case' suffix."
+      return 1
+      ;;
+  esac
+
+  if [ "${matcher}" = "present" ] || [ "${matcher}" = "not_present" ]; then
+    if [ "$#" -gt 1 ]; then
+      flunk "Matcher '${matcher}' takes no value."
+      return 1
+    fi
+  elif [ "$#" -lt 2 ]; then
+    flunk "Matcher '${matcher}' requires a value."
+    return 1
+  fi
+
+  local verb="${matcher#not_}"
+  local case_sensitive=0
+
+  if [ "${verb%_case}" != "${verb}" ]; then
+    case_sensitive=1
+    verb="${verb%_case}"
+  fi
+
+  if [ "${verb}" = "matches" ]; then
+    local match_status=0
+    string_match "" "${value}" "regex" "${case_sensitive}" "anywhere" || match_status=$?
+
+    if [ "${match_status}" -eq 2 ]; then
+      flunk "Invalid regular expression '${value}'."
+      return 1
+    fi
+  fi
 }
 
 ##
@@ -1045,7 +1118,8 @@ mock_set_forward() {
 #
 # Arguments:
 #   1. mock: Path to the mock.
-#   2+. Arguments the command was called with.
+#   2. call_num: Index of the call, whose environment is already recorded.
+#   3+. Arguments the command was called with.
 #
 # Outputs:
 #   STDOUT: Index of the first accepting specification.
@@ -1055,7 +1129,8 @@ mock_set_forward() {
 ##
 _mock_match_index() {
   local mock="${1}"
-  shift
+  local call_num="${2}"
+  shift 2
 
   [ -e "${mock}.spec_num" ] || return 1
 
@@ -1064,7 +1139,7 @@ _mock_match_index() {
 
   local i
   for ((i = 1; i <= spec_num; i++)); do
-    if _mock_spec_matches "${mock}.spec.${i}" "$@"; then
+    if _mock_spec_matches "${mock}.spec.${i}" "$@" && _mock_spec_env_matches "${mock}.spec.${i}" "${mock}.env.${call_num}"; then
       printf '%s\n' "${i}"
       return 0
     fi
@@ -1094,7 +1169,7 @@ _mock_match_hit() {
 }
 
 ##
-# Reports whether a specification accepts a call.
+# Reports whether a specification accepts the arguments of a call.
 #
 # Runs inside the mock's own process, so it must not call 'flunk'.
 #
@@ -1103,7 +1178,8 @@ _mock_match_hit() {
 #   2+. Arguments the command was called with.
 #
 # Returns:
-#   0 when every matcher accepts the call, 1 when one of them does not.
+#   0 when every argument matcher accepts the call, 1 when one of them does
+#   not.
 ##
 _mock_spec_matches() {
   local spec="${1}"
@@ -1141,6 +1217,95 @@ _mock_spec_matches() {
   done
 
   return 0
+}
+
+##
+# Reports whether a specification accepts the environment of a call.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. spec: Path prefix of the specification.
+#   2. env_file: Path to the recorded environment of the call.
+#
+# Returns:
+#   0 when every variable matcher accepts the call, 1 when one of them does
+#   not.
+##
+_mock_spec_env_matches() {
+  local spec="${1}"
+  local env_file="${2}"
+
+  local env_num
+  env_num="$(cat "${spec}.env_num")"
+
+  local i
+  local name
+  local matcher
+  local value
+  local negate
+  local actual
+  local -a actuals
+
+  for ((i = 1; i <= env_num; i++)); do
+    name="$(cat "${spec}.env.${i}.variable")"
+    matcher="$(cat "${spec}.env.${i}.matcher")"
+
+    # A command substitution strips trailing newlines, so both values are read
+    # with a closing '.' that is removed afterwards.
+    value="$(cat "${spec}.env.${i}.value" && printf '.')"
+    value="${value%.}"
+
+    actuals=()
+    if actual="$(_mock_env_read "${env_file}" "${name}")"; then
+      actuals=("${actual%.}")
+    fi
+
+    negate=0
+    if [ "${matcher#not_}" != "${matcher}" ]; then
+      negate=1
+      matcher="${matcher#not_}"
+    fi
+
+    _mock_match_at 1 "${matcher}" "${value}" "${negate}" "${actuals[@]}" || return 1
+  done
+
+  return 0
+}
+
+##
+# Prints the value of a variable from a recorded environment.
+#
+# Call it in a subshell: it declares every recorded variable. It assigns no
+# variables of its own, because a recorded one can have any name.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. env_file: Path to the recorded environment.
+#   2. name: Variable name.
+#
+# Outputs:
+#   STDOUT: The value followed by a '.', which keeps its trailing newlines.
+#
+# Returns:
+#   0 when the variable was set, 1 when it was not.
+##
+_mock_env_read() {
+  # A read-only variable such as SHELLOPTS cannot be declared again and already
+  # holds its value.
+  source "${1}" 2>/dev/null || true
+
+  # A variable of the calling functions is visible here but is not exported.
+  case $'\n'"$(compgen -e)"$'\n' in
+    *$'\n'"${2}"$'\n'*) ;;
+    *) return 1 ;;
+  esac
+
+  # Bash exports some names, such as OLDPWD, without a value.
+  [ -n "${!2+x}" ] || return 1
+
+  printf '%s.' "${!2}"
 }
 
 ##
@@ -1293,17 +1458,12 @@ _mock_spec_describe() {
     [ -n "${description}" ] && description="${description}, "
 
     if [ "${position}" = "*" ]; then
-      description="${description}some argument ${matcher}"
+      description="${description}some argument "
     else
-      description="${description}argument ${position} ${matcher}"
+      description="${description}argument ${position} "
     fi
 
-    case "${matcher}" in
-      present | not_present) ;;
-      *)
-        description="${description} '${value}'"
-        ;;
-    esac
+    description="${description}$(_mock_spec_describe_matcher "${matcher}" "${value}")"
   done
 
   if [ -e "${spec}.argc" ]; then
@@ -1311,9 +1471,45 @@ _mock_spec_describe() {
     description="${description}$(cat "${spec}.argc") argument(s)"
   fi
 
+  local env_num
+  env_num="$(cat "${spec}.env_num")"
+
+  local name
+
+  for ((i = 1; i <= env_num; i++)); do
+    name="$(cat "${spec}.env.${i}.variable")"
+    matcher="$(cat "${spec}.env.${i}.matcher")"
+    value="$(cat "${spec}.env.${i}.value")"
+
+    [ -n "${description}" ] && description="${description}, "
+    description="${description}variable ${name} $(_mock_spec_describe_matcher "${matcher}" "${value}")"
+  done
+
   [ -z "${description}" ] && description="any call"
 
   printf '%s\n' "${description}"
+}
+
+##
+# Writes a matcher together with the value it takes.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. matcher: Matcher, with its 'not_' prefix and '_case' suffix.
+#   2. value: Value to match against.
+#
+# Outputs:
+#   STDOUT: The matcher, followed by the quoted value when it takes one.
+##
+_mock_spec_describe_matcher() {
+  local matcher="${1}"
+  local value="${2}"
+
+  case "${matcher}" in
+    present | not_present) printf '%s\n' "${matcher}" ;;
+    *) printf '%s\n' "${matcher} '${value}'" ;;
+  esac
 }
 
 ##
@@ -2247,13 +2443,14 @@ mock_get_call_user() {
 ##
 mock_get_call_env() {
   local mock="${1?'Mock must be specified'}"
-  local var="${2?'Variable name must be specified'}"
+  : "${2?'Variable name must be specified'}"
   local n
   n="$(_mock_resolve_n "${mock}" "${3-}")" || return 1
 
   source "${mock}.env.${n}"
 
-  printf '%s\n' "${!var}"
+  # The record can declare a variable called 'var'.
+  printf '%s\n' "${!2}"
 }
 
 ##
