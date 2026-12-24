@@ -109,7 +109,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `load.bash`, `src/cleanup.bash`, `src/tui.bash`, `src/retry.bash`, `src/process.bash`, `src/dataprovider.bash`, `src/assert.base.bash`, `src/assert.command.bash`, `src/assert.json.bash`, `src/assert.line.bash`, `src/assert.number.bash`, `src/assert.string.bash`, `src/assert.variable.bash`
 - reached by: P3, P4
-- input: P4 controls the commands to run, answers and test cases, with their expected values and exit statuses. P3 controls the output and exit status that assertions read, the escape sequences that `string_strip_ansi` and `output_strip_ansi` parse, and the state files of a background process, which name the process group to signal.
+- input: P4 controls the commands to run, answers, test cases with their expected values and exit statuses, and the names of the variables under a variable or array assertion with the elements, keys and lengths to expect. P3 controls the output and exit status that assertions read, the values, keys and elements of those variables, the escape sequences that `string_strip_ansi` and `output_strip_ansi` parse, and the state files of a background process, which name the process group to signal.
 - invariants:
   - I20 Each cleanup command is stored with shell quoting, so its arguments run as they were registered. Enforced: `src/cleanup.bash` `cleanup_register`.
   - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`.
@@ -119,7 +119,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I33 A process name can't leave the process directory of the test, which is created under umask 077. The directory is used only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/process.bash` `_process_dir`, `process_start`.
   - I35 A value under a number assertion enters Bash arithmetic only when it holds nothing but a sign, digits and 1 dot, so it's never evaluated as an expression. Enforced: `src/assert.number.bash` `_number_normalize`.
   - I36 Only the name of an array under an array assertion enters `eval`, after it is checked to be a plain identifier, so keys and elements never run as code. Enforced: `src/assert.variable.bash` `_variable_declaration`, `_array_load`.
-- sinks: `eval` in `cleanup_run`, `eval` in `_array_load`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
+- sinks: `eval` in `cleanup_run`, `eval` in `_array_load`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 
 ## Global invariants
 
