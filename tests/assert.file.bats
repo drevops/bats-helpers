@@ -916,3 +916,60 @@ case       : insensitive
   assert_output_contains 'directory       : ${BATS_TEST_TMPDIR}/t71'
   assert_output_contains 'other directory : ${BATS_TEST_TMPDIR}/t72'
 }
+
+@test "assert_dirs_equal compares symlinks by target" {
+  local first="${BATS_TEST_TMPDIR}/first"
+  local second="${BATS_TEST_TMPDIR}/second"
+  mkdir "${first}" "${second}"
+  echo "text" >"${first}/file.txt"
+  echo "text" >"${second}/file.txt"
+
+  ln -s "file.txt" "${first}/link"
+  run assert_dirs_equal "${first}" "${second}"
+  assert_failure
+  assert_output_contains "-- Directory holds a file the other directory does not --"
+  run assert_dirs_equal "${second}" "${first}"
+  assert_failure
+
+  ln -s "file.txt" "${second}/link"
+  assert_dirs_equal "${first}" "${second}"
+
+  # The contents are equal when the link is followed.
+  rm "${second}/link"
+  echo "text" >"${second}/link"
+  run assert_dirs_equal "${first}" "${second}"
+  assert_failure
+  assert_output_contains "-- Files are not both regular files or both symlinks --"
+
+  echo "text" >"${first}/other.txt"
+  echo "text" >"${second}/other.txt"
+  rm "${second}/link"
+  ln -s "other.txt" "${second}/link"
+  run assert_dirs_equal "${first}" "${second}"
+  assert_failure
+  assert_output_contains "-- Symlinks do not have the same target --"
+}
+
+@test "assert_dirs_equal rejects an entry that cannot be compared" {
+  mkdir "${BATS_TEST_TMPDIR}/first" "${BATS_TEST_TMPDIR}/second"
+  mkfifo "${BATS_TEST_TMPDIR}/first/entry"
+  echo "text" >"${BATS_TEST_TMPDIR}/second/entry"
+
+  run assert_dirs_equal "${BATS_TEST_TMPDIR}/first" "${BATS_TEST_TMPDIR}/second"
+  assert_failure
+  assert_output_contains "-- Files are not both regular files or both symlinks --"
+}
+
+@test "assert_dirs_equal when a directory cannot be read" {
+  skip_without_modes
+
+  mkdir -p "${BATS_TEST_TMPDIR}/first/sub" "${BATS_TEST_TMPDIR}/second/sub"
+  echo "text" >"${BATS_TEST_TMPDIR}/first/sub/file.txt"
+
+  chmod 000 "${BATS_TEST_TMPDIR}/first/sub"
+  run assert_dirs_equal "${BATS_TEST_TMPDIR}/first" "${BATS_TEST_TMPDIR}/second"
+  chmod 700 "${BATS_TEST_TMPDIR}/first/sub"
+
+  assert_failure
+  assert_output_contains "Unable to list the files of directory"
+}

@@ -950,6 +950,10 @@ assert_binary_files_not_equal() {
 ##
 # Asserts that two directories hold the same files with the same contents.
 #
+# Symlinks are compared by their target rather than followed. An entry that is
+# neither a regular file nor a symlink cannot be compared, so it fails the
+# assertion. Empty directories are not compared.
+#
 # Both directories are walked, so a file present in only one of them fails the
 # assertion regardless of which one holds it.
 #
@@ -971,7 +975,7 @@ assert_dirs_equal() {
 }
 
 ##
-# Asserts that every file of one directory has an equal counterpart in another.
+# Asserts that every entry of one directory has an equal counterpart in another.
 #
 # Arguments:
 #   1. dir: Directory to walk.
@@ -981,17 +985,41 @@ _file_dirs_equal_one_way() {
   local dir="${1}"
   local other="${2}"
 
+  local target
+  local other_target
   local file
+  # The walk runs in a process substitution, where its exit status is out of
+  # reach, so a failure is signalled in band with an empty record.
   while IFS= read -r -d '' file; do
+    if [ -z "${file}" ]; then
+      flunk "Unable to list the files of directory '${dir}'."
+      return 1
+    fi
+
     local counterpart="${other}/${file#"${dir}/"}"
 
-    if [ ! -e "${counterpart}" ]; then
+    if [ ! -e "${counterpart}" ] && [ ! -L "${counterpart}" ]; then
       format_error "Directory holds a file the other directory does not" "file" "${file}" "directory" "${dir}" "other directory" "${other}" | flunk
       return 1
     fi
 
+    if [ -L "${file}" ] && [ -L "${counterpart}" ]; then
+      target="$(readlink "${file}")"
+      other_target="$(readlink "${counterpart}")"
+
+      [ "${target}" = "${other_target}" ] && continue
+
+      format_error "Symlinks do not have the same target" "file" "${file}" "target" "${target}" "other file" "${counterpart}" "other target" "${other_target}" | flunk
+      return 1
+    fi
+
+    if [ -L "${file}" ] || [ -L "${counterpart}" ] || [ ! -f "${file}" ] || [ ! -f "${counterpart}" ]; then
+      format_error "Files are not both regular files or both symlinks" "file" "${file}" "other file" "${counterpart}" | flunk
+      return 1
+    fi
+
     assert_binary_files_equal "${file}" "${counterpart}" || return 1
-  done < <(find "${dir}/" -type f -print0)
+  done < <(find "${dir}/" ! -type d -print0 || printf '\0')
 
   return 0
 }

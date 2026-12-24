@@ -61,13 +61,16 @@ cleanup_register() {
     return 1
   fi
 
+  _cleanup_validate_registry "${registry}" || return 1
+
   # Quoting the arguments here snapshots them, so reassigning a variable after
   # the call cannot redirect the command that was registered. '%q' escapes a
   # newline as well, keeping one registration on one line.
   local line
   line="$(printf '%q ' "$@")"
 
-  printf '%s\n' "${line% }" >>"${registry}"
+  # The subshell scopes the mask that keeps the registry private.
+  (umask 077 && printf '%s\n' "${line% }" >>"${registry}")
 }
 
 ##
@@ -82,6 +85,8 @@ cleanup_register() {
 cleanup_run() {
   local registry
   registry="$(cleanup_registry_path)" || return 1
+
+  _cleanup_validate_registry "${registry}" || return 1
 
   if [ ! -f "${registry}" ]; then
     return 0
@@ -116,4 +121,21 @@ cleanup_run() {
   done
 
   return "${run_status}"
+}
+
+##
+# Validates that a registry was written by the current user.
+#
+# The lines of the registry are evaluated as shell code, so one planted by
+# another user in a shared directory must not be read.
+#
+# Arguments:
+#   1. registry: Path to the registry. One that does not exist is valid.
+##
+_cleanup_validate_registry() {
+  local registry="${1}"
+
+  _file_is_owned "${registry}" && return 0
+
+  flunk "Cleanup registry '${registry}' is a symlink or belongs to another user."
 }

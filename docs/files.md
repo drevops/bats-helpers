@@ -27,8 +27,20 @@ Set `BATS_HELPERS_FILE_BACKUP_DIR` to store them elsewhere. Only the default loc
 export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/backups"
 ```
 
+Only the current user can read the backups, so `file_restore` brings back a file that was deleted with access for that user alone. A file that still exists keeps its permissions. In a custom directory, `file_add_var` and `file_restore` fail when anything on the way to the backup is a symlink or belongs to another user. `file_add_var` also fails when the backup path is the file itself, as it would be with the backup directory set to `.` and a relative path.
+
 Use `file_backup_path` to resolve where a given file's backup is stored:
 
 ```bash
 assert_file_exists "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")"
+```
+
+## Reading an env file
+
+`file_read_env` sources `./.env`, so any command in that file runs in your test. Use it only on a file you trust.
+
+`file_add_var` writes the value exactly as you pass it. When a shell will read the file, quote a value that you don't control:
+
+```bash
+file_add_var "${BATS_TEST_TMPDIR}/.env" "TITLE" "$(printf '%q' "${title}")"
 ```

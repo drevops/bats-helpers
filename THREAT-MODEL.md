@@ -79,6 +79,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
   - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
   - I16 A mock sources only the side effect that the test author registered. Enforced: `src/mock.bash` `_mock_response_file`.
+  - I21 The mock directory is created with mode 700, and its creation fails when it already exists. Enforced: `src/mock.bash` `_mock_prepare_tmp`.
+  - I22 A mock writes the records of a call under umask 077. Enforced: `src/mock.bash` `_mock_write`.
 - sinks: `source` of side effect files, `source` of recorded environments in `mock_get_call_env`, `rm -rf` of the mock directory
 
 ### S4 Files and fixtures
@@ -90,6 +92,10 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I17 A fixture archive names only relative paths without `..`, `.` or empty components. Enforced: `src/fixture.bash` `_fixture_validate_path`.
   - I18 A fixture file is never written through a symlink below the fixture directory. Enforced: `src/fixture.bash` `_fixture_validate_target`.
   - I19 A backup path never contains a parent directory reference. Enforced: `src/file.bash` `file_backup_path`.
+  - I23 Every component of a backup path below the backup root is absent, or is owned by the current user and isn't a symlink. Enforced: `src/file.bash` `_file_validate_backup`.
+  - I24 Backups are created under umask 077. Enforced: `src/file.bash` `file_add_var`.
+  - I25 Git assertions run with the repository's file system monitor and hooks turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
+  - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
 - sinks: `rm -rf` in `fixture_prepare_dir`, file writes in `fixture_create_dir`, sourcing `./.env` and `eval` in `file_read_env`
 
 ### S5 Runners and cleanup
@@ -99,6 +105,9 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - input: P4 controls the commands to run, answers and test cases. P3 controls the output and exit status that assertions read.
 - invariants:
   - I20 Each cleanup command is stored with shell quoting, so its arguments run as they were registered. Enforced: `src/cleanup.bash` `cleanup_register`.
+  - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`.
+  - I28 The cleanup registry is created under umask 077. Enforced: `src/cleanup.bash` `cleanup_register`.
+  - I29 ASCII control characters other than newline and tab are made visible in report values and in messages passed to `flunk` as arguments. Enforced: `src/assert.base.bash` `_report_escape_control`.
 - sinks: `eval` in `cleanup_run`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec`
 
 ## Global invariants

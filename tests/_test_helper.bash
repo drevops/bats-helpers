@@ -37,6 +37,46 @@ teardown() {
 }
 
 ##
+# Skips the test where file modes are not enforced or not representable.
+##
+skip_without_modes() {
+  # LCOV_EXCL_START
+  if [ "$(id -u)" -eq 0 ]; then
+    skip "Test requires a non-root user."
+  fi
+
+  case "$(uname)" in
+    MINGW* | MSYS* | CYGWIN*) skip "POSIX modes are not representable on this filesystem." ;;
+  esac
+  # LCOV_EXCL_STOP
+}
+
+##
+# Asserts that a path has exactly the given permission bits.
+#
+# Unlike 'assert_file_mode', it compares the group and other write bits too.
+#
+# Arguments:
+#   1. path: Path to check.
+#   2. mode: Expected three-digit octal mode.
+##
+assert_exact_mode() {
+  local path="${1}"
+  local mode="${2}"
+  local actual
+
+  # LCOV_EXCL_START
+  if [ "$(uname)" = "Darwin" ]; then
+    actual="$(stat -f '%Lp' "${path}")"
+  else
+    actual="$(stat -c '%a' "${path}")"
+  fi
+  # LCOV_EXCL_STOP
+
+  assert_equal "${mode}" "${actual}"
+}
+
+##
 # Runs a command with shell tracing on and appends the trace to a file.
 #
 # Arguments:

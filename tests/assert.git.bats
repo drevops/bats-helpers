@@ -163,3 +163,60 @@ load _test_helper
   git --work-tree="${BATS_TEST_TMPDIR}/fixture/empty_repo" --git-dir="${BATS_TEST_TMPDIR}/fixture/empty_repo/.git" init >/dev/null
   GIT_DIR="${BATS_TEST_TMPDIR}/fixture/git_repo/.git" assert_git_file_not_tracked "1.txt" "${BATS_TEST_TMPDIR}/fixture/empty_repo"
 }
+
+@test "Git assertions do not run the commands a repository configures" {
+  local repo="${BATS_TEST_TMPDIR}/repo"
+  mkdir "${repo}"
+  git -C "${repo}" init >/dev/null
+  touch "${repo}/1.txt"
+  git -C "${repo}" add 1.txt
+
+  mkdir -p "${repo}/.git/hooks"
+  printf '#!/bin/sh\ntouch "%s"\n' "${BATS_TEST_TMPDIR}/hook.marker" >"${repo}/.git/hooks/post-index-change"
+  chmod +x "${repo}/.git/hooks/post-index-change"
+  printf '#!/bin/sh\ntouch "%s"\n' "${BATS_TEST_TMPDIR}/fsmonitor.marker" >"${BATS_TEST_TMPDIR}/fsmonitor.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/fsmonitor.sh"
+  git -C "${repo}" config core.fsmonitor "${BATS_TEST_TMPDIR}/fsmonitor.sh"
+
+  # A changed modification time makes git want to refresh its index.
+  touch -t 200001010000 "${repo}/1.txt"
+
+  assert_git_repo "${repo}"
+  assert_git_not_clean "${repo}"
+  run assert_git_clean "${repo}"
+  assert_failure
+  assert_git_file_tracked "1.txt" "${repo}"
+  assert_git_file_not_tracked "2.txt" "${repo}"
+
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/fsmonitor.marker"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/hook.marker"
+}
+
+@test "Git assertions are not decided by the name of a file" {
+  local repo="${BATS_TEST_TMPDIR}/repo"
+  mkdir "${repo}"
+  git -C "${repo}" init >/dev/null
+  touch "${repo}/nothing to commit" "${repo}/not a git repository"
+
+  assert_git_repo "${repo}"
+  assert_git_not_clean "${repo}"
+
+  run assert_git_clean "${repo}"
+  assert_failure
+  assert_output_contains "-- Repository has uncommitted changes --"
+}
+
+@test "assert_git_clean and assert_git_not_clean when the status cannot be read" {
+  local repo="${BATS_TEST_TMPDIR}/repo"
+  mkdir "${repo}"
+  git -C "${repo}" init >/dev/null
+  echo "not an index" >"${repo}/.git/index"
+
+  run assert_git_clean "${repo}"
+  assert_failure
+  assert_output_contains "Unable to read the status of repository"
+
+  run assert_git_not_clean "${repo}"
+  assert_failure
+  assert_output_contains "Unable to read the status of repository"
+}

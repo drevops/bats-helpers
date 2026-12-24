@@ -173,6 +173,54 @@ two"
   assert_file_exists "${BATS_TEST_TMPDIR}/marker"
 }
 
+@test "cleanup_register and cleanup_run reject a registry that is a symlink" {
+  export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir "${BATS_HELPERS_CLEANUP_DIR}"
+  printf 'touch %q\n' "${BATS_TEST_TMPDIR}/planted.marker" >"${BATS_TEST_TMPDIR}/planted"
+  ln -s "${BATS_TEST_TMPDIR}/planted" "$(cleanup_registry_path)"
+
+  run cleanup_register touch "${BATS_TEST_TMPDIR}/marker"
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_file_not_contains "${BATS_TEST_TMPDIR}/planted" "${BATS_TEST_TMPDIR}/marker"
+
+  run cleanup_run
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/planted.marker"
+
+  rm "$(cleanup_registry_path)"
+}
+
+@test "cleanup_run rejects a registry of another user" {
+  export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  cleanup_register touch "${BATS_TEST_TMPDIR}/marker"
+
+  # Only root can create a file of another user, so the check is replaced. The
+  # subshell of 'run' keeps the replacement out of the teardown.
+  # shellcheck disable=SC2329
+  cleanup_run_not_owned() {
+    _file_is_owned() { return 1; }
+    cleanup_run
+  }
+  run cleanup_run_not_owned
+
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/marker"
+
+  rm "$(cleanup_registry_path)"
+}
+
+@test "cleanup_register keeps the registry private" {
+  skip_without_modes
+
+  umask 022
+  cleanup_register true
+
+  assert_exact_mode "$(cleanup_registry_path)" 600
+}
+
 @test "cleanup_register when the registry directory cannot be created" {
   touch "${BATS_TEST_TMPDIR}/regular_file"
   export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/regular_file/custom"

@@ -199,3 +199,100 @@ load _test_helper
 
   assert_file_contains "${BATS_TEST_TMPDIR}/.env" "line1"
 }
+
+@test "file_add_var and file_restore reject a symlink on the backup path" {
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir "${BATS_HELPERS_FILE_BACKUP_DIR}" "${BATS_TEST_TMPDIR}/project" "${BATS_TEST_TMPDIR}/target"
+  cd "${BATS_TEST_TMPDIR}/project"
+  mkdir "config"
+  echo "line1" >"config/.env"
+  echo "planted" >"${BATS_TEST_TMPDIR}/target/.env"
+  ln -s "${BATS_TEST_TMPDIR}/target" "${BATS_HELPERS_FILE_BACKUP_DIR}/config"
+
+  run file_add_var "config/.env" "VAR" "value"
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_file_contains "${BATS_TEST_TMPDIR}/target/.env" "planted"
+  assert_file_not_contains "config/.env" "VAR=value"
+
+  run file_restore "config/.env"
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_file_contains "config/.env" "line1"
+}
+
+@test "file_add_var does not check the ownership of the backup root" {
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/link"
+  mkdir "${BATS_TEST_TMPDIR}/custom"
+  ln -s "${BATS_TEST_TMPDIR}/custom" "${BATS_HELPERS_FILE_BACKUP_DIR}"
+  cd "${BATS_TEST_TMPDIR}"
+  echo "line1" >".env"
+
+  file_add_var "./.env" "VAR" "value"
+  assert_file_contains "${BATS_TEST_TMPDIR}/custom/.env" "line1"
+
+  file_restore "./.env"
+  assert_file_not_contains ".env" "VAR=value"
+}
+
+@test "file_add_var keeps a file whose backup path is the file itself" {
+  cd "${BATS_TEST_TMPDIR}"
+  export BATS_HELPERS_FILE_BACKUP_DIR="."
+  echo "line1" >".env"
+
+  run file_add_var ".env" "VAR" "value"
+  assert_failure
+  assert_output_contains "is the same file as"
+  assert_file_contains ".env" "line1"
+  assert_file_not_contains ".env" "VAR=value"
+}
+
+@test "file_add_var keeps the previous backup when the file cannot be read" {
+  skip_without_modes
+
+  local file="${BATS_TEST_TMPDIR}/.env"
+  echo "line1" >"${file}"
+  file_add_var "${file}" "VAR" "value"
+
+  chmod 200 "${file}"
+  run file_add_var "${file}" "OTHER" "value"
+  assert_failure
+  chmod 600 "${file}"
+
+  file_restore "${file}"
+  assert_file_contains "${file}" "line1"
+  assert_file_not_contains "${file}" "VAR=value"
+}
+
+@test "file_add_var keeps the backup private" {
+  skip_without_modes
+
+  umask 022
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  echo "line1" >"${BATS_TEST_TMPDIR}/.env"
+  chmod 644 "${BATS_TEST_TMPDIR}/.env"
+
+  file_add_var "${BATS_TEST_TMPDIR}/.env" "VAR" "value"
+
+  assert_exact_mode "${BATS_HELPERS_FILE_BACKUP_DIR}" 700
+  assert_exact_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
+
+  chmod 644 "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")"
+  file_add_var "${BATS_TEST_TMPDIR}/.env" "VAR" "value"
+  assert_exact_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
+}
+
+@test "_file_is_owned" {
+  _file_is_owned "${BATS_TEST_TMPDIR}/absent"
+
+  touch "${BATS_TEST_TMPDIR}/file"
+  _file_is_owned "${BATS_TEST_TMPDIR}/file"
+
+  ln -s "file" "${BATS_TEST_TMPDIR}/link"
+  run _file_is_owned "${BATS_TEST_TMPDIR}/link"
+  assert_failure
+
+  ln -s "absent" "${BATS_TEST_TMPDIR}/dangling"
+  run _file_is_owned "${BATS_TEST_TMPDIR}/dangling"
+  assert_failure
+}

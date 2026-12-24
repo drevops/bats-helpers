@@ -8,7 +8,9 @@
 # Fails the test with a message.
 #
 # Arguments:
-#   1. message: Message to print. Optional, read from STDIN when omitted.
+#   1. message: Message to print, with its control characters made visible.
+#      Optional, read from STDIN when omitted. A message on STDIN is printed as
+#      it is, because a report carries the colour of its diff.
 #
 # Globals:
 #   BATS_TEST_SOURCE, BATS_TEST_FILENAME, BATS_ROOT: Read to resolve the frames
@@ -28,7 +30,7 @@ flunk() {
   if [ "$#" -eq 0 ]; then
     message="$(cat -)"
   else
-    message="$*"
+    message="$(_report_escape_control "$*")"
   fi
 
   local trace
@@ -83,18 +85,30 @@ format_error() {
   local multiline=0
   local expected_index=-1
   local actual_index=-1
+  local expected
+  local actual
+  local escaped
 
   while [ "$#" -gt 0 ]; do
     case "${1}" in
-      expected) expected_index="${#keys[@]}" ;;
-      actual) actual_index="${#keys[@]}" ;;
+      expected)
+        expected_index="${#keys[@]}"
+        expected="${2}"
+        ;;
+      actual)
+        actual_index="${#keys[@]}"
+        actual="${2}"
+        ;;
     esac
 
     [ "${#1}" -gt "${width}" ] && width="${#1}"
     case "${2}" in *$'\n'*) multiline=1 ;; esac
 
+    # The marker keeps the trailing newlines command substitution would strip.
+    escaped="$(_report_escape_control "${2}" && printf 'x')"
+
     keys+=("${1}")
-    values+=("${2}")
+    values+=("${escaped%$'\nx'}")
 
     shift 2
   done
@@ -122,7 +136,15 @@ format_error() {
     fi
 
     if [ "${diffable}" = "1" ] && [ "${i}" -eq "${expected_index}" ]; then
-      body="${body}$(_report_diff "${values[expected_index]}" "${values[actual_index]}")"$'\n'
+      case "${values[expected_index]}" in
+        "${values[actual_index]}")
+          # Two different values can be equal once escaped, so the diff is taken
+          # over the raw values. It has no colour, which would be escaped too.
+          body="${body}$(_report_escape_control "$(BATS_HELPERS_REPORT_COLOR=0 _report_diff "${expected}" "${actual}")")"$'\n'
+          ;;
+        *) body="${body}$(_report_diff "${values[expected_index]}" "${values[actual_index]}")"$'\n' ;;
+      esac
+
       continue
     fi
 
@@ -185,6 +207,43 @@ _report_decorate() {
   fi
 
   printf -- '--\n'
+}
+
+##
+# Replaces the control characters of a text with a visible notation.
+#
+# Captured output can hold sequences that move the cursor or rewrite the
+# screen, which would change how the terminal shows the failure. Every control
+# character except a newline and a tab becomes its caret notation, so an escape
+# reads '^['.
+#
+# Arguments:
+#   1. text: Text to rewrite.
+#
+# Outputs:
+#   STDOUT: The rewritten text.
+##
+_report_escape_control() {
+  local text="${1}"
+  local code
+  local octal
+  local char
+  local caret
+
+  for code in {1..8} {11..31} 127; do
+    printf -v octal '%03o' "${code}"
+    printf -v char '%b' "\\0${octal}"
+
+    case "${text}" in
+      *"${char}"*)
+        printf -v octal '%03o' "$((code ^ 64))"
+        printf -v caret '%b' "^\\0${octal}"
+        text="${text//"${char}"/${caret}}"
+        ;;
+    esac
+  done
+
+  printf '%s\n' "${text}"
 }
 
 ##

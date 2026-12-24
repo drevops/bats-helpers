@@ -188,6 +188,40 @@ second
   assert_trace_single_line "${trace}" '+ format_error '
 }
 
+@test "format_error shows control characters as visible text" {
+  run format_error "Strings are not equal" "string" $'a\033[2Jb\rc\177\td'
+  assert_success
+  assert_output $'-- Strings are not equal --\nstring : a^[[2Jb^Mc^?\td\n--'
+
+  run format_error "Strings are not equal" "string" $'a\034b\001\n'
+  assert_success
+  assert_output_contains 'a^\b^A'
+
+  run format_error "Strings are not equal" "expected" $'first\nsecond' "actual" $'first\n\033[1mchanged'
+  assert_success
+  assert_output_contains '+^[[1mchanged'
+  assert_output_not_contains $'\033'
+}
+
+@test "format_error keeps the difference of two values that are equal once escaped" {
+  BATS_HELPERS_REPORT_COLOR=1 run format_error "Strings are not equal" "expected" $'a\r\nb' "actual" $'a^M\nb'
+  assert_success
+  assert_output_contains $'-a^M\n+a^M\n b'
+  assert_output_not_contains $'\r'
+  assert_output_not_contains $'\033'
+}
+
+@test "flunk shows the control characters of its arguments as visible text" {
+  run flunk $'Name \033]0;title\a is unknown.'
+  assert_failure
+  assert_output_contains 'Name ^[]0;title^G is unknown.'
+
+  # A report on STDIN carries the colour of its diff.
+  run flunk <<<$'\033[31mred'
+  assert_failure
+  assert_output_contains $'\033[31mred'
+}
+
 @test "format_error rewrites the volatile paths" {
   run format_error "File does not exist" "file" "${BATS_TEST_TMPDIR}/some.txt"
   assert_success

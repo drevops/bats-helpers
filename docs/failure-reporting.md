@@ -76,6 +76,12 @@ context (4 lines):
 --
 ```
 
+## Control characters
+
+Captured output can hold escape sequences that move the cursor or clear the screen. Control characters in a reported value are shown in caret notation, so they stay visible and can't change how your terminal shows the failure: an escape reads `^[` and a carriage return reads `^M`. Newlines and tabs are kept as they are.
+
+`flunk` does the same for a message passed as an argument. A message piped to it is printed unchanged.
+
 ## Diffs
 
 A mismatch between an expected and an actual value is rendered as a unified diff rather than as two blobs:
