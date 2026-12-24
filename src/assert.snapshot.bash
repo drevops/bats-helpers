@@ -124,10 +124,9 @@ _snapshot_assert() {
   local path
   path="$(_snapshot_path "${name}")" || return 1
 
-  # Command substitution strips trailing newlines, and carriage returns on
-  # Windows. 'read' keeps both, and fails at the end of input without a NUL.
-  IFS= read -r -d '' value < <(_report_normalize_paths "${value}") || true
-  value="${value%$'\n'}"
+  local text="${value}"
+  _report_normalize_paths_in_place
+  value="${text}"
 
   local update=0
   [ "${BATS_HELPERS_SNAPSHOT_UPDATE-}" = "1" ] && update=1
@@ -494,9 +493,10 @@ _snapshot_read() {
             ;;
         esac
 
-        # Command substitution drops a carriage return on Windows.
-        IFS= read -r -d '' regex < <(string_format_to_regex "${snapshot_lines[index]}") || true
-        regex="${regex%$'\n'}"
+        # Command substitution on Windows drops a carriage return at the end of
+        # a line, so it is added back.
+        regex="$(string_format_to_regex "${snapshot_lines[index]%$'\r'}")"
+        case "${snapshot_lines[index]}" in *$'\r') regex="${regex}"$'\r' ;; esac
         ;;
     esac
 
