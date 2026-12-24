@@ -1467,6 +1467,283 @@ EOF
   assert_output_contains "Count 'two' is not a non-negative integer."
 }
 
+@test "mock_spec_env selects the response of calls with the same arguments" {
+  mock_deploy="$(mock_command "deploy")"
+
+  production="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_arg "${production}" 1 equals "start"
+  mock_spec_env "${production}" "APP_ENV" equals "production"
+  mock_spec_set_output "${production}" "to production"
+
+  empty="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${empty}" "APP_ENV" equals ""
+  mock_spec_set_output "${empty}" "to empty"
+
+  unset="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${unset}" "APP_ENV" not_present
+  mock_spec_set_output "${unset}" "to unset"
+
+  unset APP_ENV
+
+  APP_ENV="production" run deploy start
+  assert_success
+  assert_output "to production"
+
+  APP_ENV="" run deploy start
+  assert_success
+  assert_output "to empty"
+
+  run deploy start
+  assert_success
+  assert_output "to unset"
+
+  # The argument constraint of the first specification does not hold.
+  APP_ENV="production" run deploy stop
+  assert_failure
+}
+
+@test "mock_spec_env with every matcher" {
+  mock_deploy="$(mock_command "deploy")"
+  local env_file="${BATS_TEST_TMPDIR}/env"
+
+  # Matcher, needle, then whether 'Release-42', an empty value and an unset
+  # variable are accepted.
+  declare -a TEST_CASES=(
+    "equals" "Release-42" 1 0 0
+    "not_equals" "Release-42" 0 1 1
+    "equals" "release-42" 0 0 0
+    "starts_with" "release" 1 0 0
+    "not_starts_with" "release" 0 1 1
+    "starts_with_case" "release" 0 0 0
+    "not_starts_with_case" "release" 1 1 1
+    "ends_with" "-42" 1 0 0
+    "not_ends_with" "-42" 0 1 1
+    "ends_with_case" "-42" 1 0 0
+    "not_ends_with_case" "-42" 0 1 1
+    "contains" "LEASE" 1 0 0
+    "not_contains" "LEASE" 0 1 1
+    "contains_case" "LEASE" 0 0 0
+    "not_contains_case" "LEASE" 1 1 1
+    "matches" "^release-[0-9]+$" 1 0 0
+    "not_matches" "^release-[0-9]+$" 0 1 1
+    "matches_case" "^release-[0-9]+$" 0 0 0
+    "not_matches_case" "^release-[0-9]+$" 1 1 1
+    "present" "" 1 1 0
+    "not_present" "" 0 0 1
+  )
+
+  local i
+  local j
+  for ((i = 0; i < ${#TEST_CASES[@]}; i += 5)); do
+    local matcher="${TEST_CASES[i]}"
+    spec="$(mock_spec_add "${mock_deploy}")"
+
+    case "${matcher}" in
+      present | not_present) mock_spec_env "${spec}" "APP_TAG" "${matcher}" ;;
+      *) mock_spec_env "${spec}" "APP_TAG" "${matcher}" "${TEST_CASES[i + 1]}" ;;
+    esac
+
+    local -a records=('declare -x APP_TAG="Release-42"' 'declare -x APP_TAG=""' '')
+    for j in 0 1 2; do
+      printf '%s\n' "${records[j]}" >"${env_file}"
+
+      local accepted=0
+      _mock_spec_env_matches "${spec}" "${env_file}" && accepted=1
+      assert_equal "${matcher} ${j}: ${TEST_CASES[i + 2 + j]}" "${matcher} ${j}: ${accepted}"
+    done
+  done
+}
+
+@test "mock_spec_env requires every constraint" {
+  mock_deploy="$(mock_command "deploy")"
+
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${spec}" "APP_ENV" equals "production"
+  mock_spec_env "${spec}" "APP_REGION" starts_with "eu-"
+  mock_spec_set_output "${spec}" "matched"
+
+  APP_ENV="production" APP_REGION="eu-west-1" run deploy
+  assert_success
+  assert_output "matched"
+
+  APP_ENV="production" APP_REGION="us-east-1" run deploy
+  assert_failure
+
+  APP_REGION="eu-west-1" run deploy
+  assert_failure
+}
+
+@test "mock_spec_env with the names of the variables the mock uses" {
+  mock_deploy="$(mock_command "deploy")"
+
+  # Every name is a variable of the generated mock or of the functions that
+  # match the call.
+  local -a names=(mock call_num var name line spec spec_num env_file env_num i matcher value negate actual actuals position)
+  local variable
+
+  for variable in "${names[@]}"; do
+    spec="$(mock_spec_add "${mock_deploy}")"
+    mock_spec_arg "${spec}" 1 equals "${variable}"
+    mock_spec_env "${spec}" "${variable}" equals "from the caller"
+    mock_spec_set_output "${spec}" "matched"
+
+    spec="$(mock_spec_add "${mock_deploy}")"
+    mock_spec_arg "${spec}" 1 equals "${variable}"
+    mock_spec_env "${spec}" "${variable}" not_present
+    mock_spec_set_output "${spec}" "unset"
+  done
+
+  for variable in "${names[@]}"; do
+    run env "${variable}=from the caller" deploy "${variable}"
+    assert_success
+    assert_output "matched"
+
+    run env -u "${variable}" deploy "${variable}"
+    assert_success
+    assert_output "unset"
+  done
+}
+
+@test "mock_spec_env sees only exported variables" {
+  mock_deploy="$(mock_command "deploy")"
+
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${spec}" "APP_LOCAL" present
+  mock_spec_set_output "${spec}" "matched"
+
+  APP_LOCAL="value"
+  run deploy
+  assert_failure
+
+  export APP_LOCAL
+  run deploy
+  assert_success
+  assert_output "matched"
+}
+
+@test "mock_spec_env compares a value that spans lines" {
+  mock_deploy="$(mock_command "deploy")"
+
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${spec}" "APP_KEY" equals $'first\nsecond\n'
+  mock_spec_set_output "${spec}" "matched"
+
+  APP_KEY=$'first\nsecond\n' run deploy
+  assert_success
+  assert_output "matched"
+
+  APP_KEY=$'first\nsecond' run deploy
+  assert_failure
+
+  # A value that looks like a record does not declare a variable.
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${spec}" "APP_FAKE" present
+
+  APP_KEY=$'first\ndeclare -x APP_FAKE="1"' run deploy
+  assert_failure
+}
+
+@test "mock_spec_env with a mocked function" {
+  deploy() { echo "original"; }
+  mock_function "deploy" mock_deploy
+
+  # shellcheck disable=SC2154
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${spec}" "APP_ENV" equals "production"
+  mock_spec_set_output "${spec}" "matched"
+
+  APP_ENV="production" run deploy
+  assert_success
+  assert_output "matched"
+
+  APP_ENV="preview" run deploy
+  assert_failure
+}
+
+@test "mock_spec_env constraints are listed for a rejected call" {
+  mock_deploy="$(mock_command "deploy")"
+
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_arg "${spec}" 1 equals "start"
+  mock_spec_env "${spec}" "APP_ENV" equals "production"
+  mock_spec_env "${spec}" "APP_DEBUG" not_present
+
+  APP_ENV="secret" run deploy start
+  assert_failure
+  assert_output_contains "specification 1: argument 1 equals 'start', variable APP_ENV equals 'production', variable APP_DEBUG not_present"
+  assert_output_not_contains "secret"
+
+  run mock_verify
+  assert_failure
+  assert_output_contains "variable APP_ENV equals 'production', variable APP_DEBUG not_present"
+}
+
+@test "mock_spec_env with invalid input" {
+  mock_deploy="$(mock_command "deploy")"
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_env "${spec}" "APP_ENV" equals "production"
+
+  run mock_spec_env "${BATS_TEST_TMPDIR}/not_a_spec" "APP_ENV" present
+  assert_failure
+  assert_output_contains "Create it with 'mock_spec_add' first."
+
+  local name
+  for name in "" "1APP" "APP-ENV" "APP ENV" "APP[0]" $'APP\nENV'; do
+    run mock_spec_env "${spec}" "${name}" present
+    assert_failure
+    assert_output_contains "Variable name '${name}' is not valid."
+  done
+
+  run mock_spec_env "${spec}" "APP_TAG" startswith "v"
+  assert_failure
+  assert_output_contains "Matcher 'startswith' is not known."
+
+  run mock_spec_env "${spec}" "APP_TAG" present "value"
+  assert_failure
+  assert_output_contains "Matcher 'present' takes no value."
+
+  run mock_spec_env "${spec}" "APP_TAG" equals
+  assert_failure
+  assert_output_contains "Matcher 'equals' requires a value."
+
+  run mock_spec_env "${spec}" "APP_TAG" matches '['
+  assert_failure
+  assert_output_contains "Invalid regular expression '['."
+
+  run mock_spec_env "${spec}" "APP_ENV" contains "prod"
+  assert_failure
+  assert_output_contains "Variable 'APP_ENV' is already constrained by this specification."
+
+  # A rejected constraint leaves the specification unchanged.
+  assert_equal "variable APP_ENV equals 'production'" "$(_mock_spec_describe "${spec}")"
+}
+
+@test "mock_get_call_env returns the value the caller gave a variable the mock uses" {
+  mock_curl="$(mock_command "curl")"
+
+  mock="first" call_num="second" var="third" curl example.com
+
+  assert_equal "first" "$(mock_get_call_env "${mock_curl}" "mock")"
+  assert_equal "second" "$(mock_get_call_env "${mock_curl}" "call_num")"
+  assert_equal "third" "$(mock_get_call_env "${mock_curl}" "var")"
+}
+
+@test "_mock_env_read" {
+  local env_file="${BATS_TEST_TMPDIR}/env"
+  printf '%s\n' 'declare -x APP_ENV="production"' 'declare -x APP_BARE' 'declare -rx SHELLOPTS="braceexpand"' >"${env_file}"
+
+  run _mock_env_read "${env_file}" "APP_ENV"
+  assert_success
+  assert_output "production."
+
+  # Exported without a value.
+  run _mock_env_read "${env_file}" "APP_BARE"
+  assert_failure
+
+  run _mock_env_read "${env_file}" "APP_MISSING"
+  assert_failure
+}
+
 @test "_mock_match_value with an unknown matcher" {
   run _mock_match_value "value" "unknown" "needle"
   assert_failure
@@ -1487,9 +1764,9 @@ EOF
   assert_success
   assert_output "broad"
 
-  assert_equal "1" "$(_mock_match_index "${mock_git}" "status")"
+  assert_equal "1" "$(_mock_match_index "${mock_git}" 1 "status")"
 
-  run _mock_match_index "${mock_git}" "log"
+  run _mock_match_index "${mock_git}" 1 "log"
   assert_failure
 }
 

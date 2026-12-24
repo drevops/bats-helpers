@@ -29,6 +29,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_set_record_stdin` | Records what the mock receives on STDIN                    | `mock`, `[enabled]`              | None      |
 | `mock_spec_add`         | Adds an argument specification to the mock                 | `mock`                           | Spec      |
 | `mock_spec_arg`         | Constrains one argument position of a specification        | `spec`, `position`, `matcher`, `[value]` | None |
+| `mock_spec_env`         | Constrains one environment variable of a specification     | `spec`, `name`, `matcher`, `[value]` | None  |
 | `mock_spec_count`       | Pins the number of arguments a specification accepts       | `spec`, `count`                  | None      |
 | `mock_spec_set_output`  | Sets the output a specification responds with              | `spec`, `output`                 | None      |
 | `mock_spec_set_stderr`  | Sets the text a specification writes to STDERR             | `spec`, `text`                   | None      |
@@ -322,6 +323,42 @@ mock_spec_set_output "${spec}" "OK"
 
 The real command is found by searching `PATH` without the mock directory. A forwarded call is recorded in the call log like any other, and forwarding takes precedence over the response set without a call index.
 
+### Environment constraints
+
+Some commands read their settings from environment variables, so 2 calls with the same arguments can mean different things. `mock_spec_env` constrains a variable in the environment of the call:
+
+```bash
+mock_deploy="$(mock_command "deploy")"
+
+production="$(mock_spec_add "${mock_deploy}")"
+mock_spec_arg "${production}" 1 equals "start"
+mock_spec_env "${production}" "APP_ENV" equals "production"
+mock_spec_set_output "${production}" "Deploying to production"
+
+preview="$(mock_spec_add "${mock_deploy}")"
+mock_spec_arg "${preview}" 1 equals "start"
+mock_spec_env "${preview}" "APP_ENV" not_present
+mock_spec_set_output "${preview}" "Deploying a preview"
+
+APP_ENV="production" deploy start
+deploy start
+```
+
+A specification accepts a call only when all its argument and environment constraints hold.
+
+The matchers are the ones `mock_spec_arg` takes, with the same `not_` and `_case` forms. An unset variable and an empty one are different:
+
+| Constraint     | Unset    | Empty    |
+|----------------|----------|----------|
+| `present`      | Rejected | Accepted |
+| `not_present`  | Accepted | Rejected |
+| `equals ""`    | Rejected | Accepted |
+| `not_equals ""`| Accepted | Rejected |
+
+Every `not_` matcher except `not_present` accepts an unset variable whatever its value argument is. To require a variable that is set to something else, use a second specification with `not_present` before it.
+
+The mock runs in its own process, so it sees only exported variables. A variable that isn't exported counts as unset. You can constrain each variable once per specification.
+
 ## Strictness
 
 > [!IMPORTANT]
@@ -345,7 +382,7 @@ When the mock carries argument specifications, the diagnostic lists what each of
 ```text
 Mock 'git' received a call that no expectation covers: git 'log' '--oneline'
   specification 1: argument 1 equals 'status'
-  specification 2: argument 1 equals 'push', some argument not_equals '--force'
+  specification 2: argument 1 equals 'push', some argument not_equals '--force', variable GIT_DIR present
 ```
 
 A response set *without* a call index is a catch-all that answers everything, so it exempts the mock from strictness. That is the per-mock escape hatch, `mock_set_strict "${mock_git}" 0` is the explicit one, and `BATS_HELPERS_MOCK_STRICT` is the suite-wide one:
