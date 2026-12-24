@@ -686,8 +686,8 @@ _script_read_commands() {
     fi
 
     # A number or a name in braces before a redirection is a file descriptor.
-    case "${rest}" in
-      [\<\>]*) [[ ! ${word} =~ ^([0-9]+|\{[a-zA-Z0-9_]+\})$ ]] || continue ;;
+    case "${is_quoted}:${rest}" in
+      0:[\<\>]*) [[ ! ${word} =~ ^([0-9]+|\{[a-zA-Z0-9_]+\})$ ]] || continue ;;
     esac
 
     if [ -n "${prefix}" ]; then
@@ -794,11 +794,17 @@ _script_add_command() {
 # Globals:
 #   lines, index, rest: Position in the code.
 #   word: Word to handle.
-#   prefix: Builtin that the word follows. Emptied when no command name can
-#     follow.
+#   prefix: Builtin that the word follows, with '--' appended after the end of
+#     its options. Emptied when no command name can follow.
 ##
 _script_read_prefixed() {
   case "${prefix}:${word}" in
+    # The word after '--' is the command, even when it starts with a dash.
+    *--:*)
+      _script_add_command "${prefix%--}"
+      prefix=""
+      ;;
+    *:--) prefix="${prefix}--" ;;
     # 'command -v' looks a command up without running it.
     command:-*[vV]*) prefix="" ;;
     exec:-*a)
@@ -1174,6 +1180,10 @@ _script_read_word() {
         value="${value}${text}"
         has_quotes=1
         ;;
+      '$' | '$'[!a-zA-Z0-9_@*#?\$!\(\{\[-]*)
+        value="${value}\$"
+        rest="${rest:1}"
+        ;;
       '$'*)
         _script_read_expansion 0 || return 1
         value="${value}${marker}"
@@ -1378,6 +1388,10 @@ _script_read_double() {
       '`'*)
         _script_read_backticks 1 || return 1
         value="${value}${marker}"
+        ;;
+      '$' | '$'[!a-zA-Z0-9_@*#?\$!\(\{\[-]*)
+        value="${value}\$"
+        rest="${rest:1}"
         ;;
       *)
         _script_read_expansion "${context}" || return 1

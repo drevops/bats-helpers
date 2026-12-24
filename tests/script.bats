@@ -589,6 +589,7 @@ date'
 @test "script_list_commands reads redirections" {
   assert_commands '>no a 2>&1 &>no &>>no >>no >|no <no <>no >&2 <&-; 2>no b; {fd}>no c; <<<no d' 'a b c d '
   assert_commands '{ a; } >no 2>&1 | b' 'a b '
+  assert_commands '"2">no no; "{fd}">no no; \3>no no' '2 {fd} 3 '
 }
 
 @test "script_list_commands leaves out builtins and functions of the script" {
@@ -599,12 +600,14 @@ date'
 @test "script_list_commands reads the command after 'command' and 'exec'" {
   assert_commands 'git() { command git "$@"; }; git x' 'git '
   assert_commands 'command -p a no; command -v no; command -V no; command echo no; command $x no' 'a '
+  assert_commands 'command -- -a no; command -p -- b no; exec -- -c no; command -- echo no; exec -- echo' '-a b -c echo '
   assert_commands 'exec a no; exec -a no b; exec -cl echo; exec 3>no; exec' 'a b echo '
 }
 
 @test "script_list_commands lists a name as the script spells it" {
   assert_commands './a.sh; /usr/bin/b; ~/c; "d"; e'"'f'"'; \g; "h i"' './a.sh /usr/bin/b ~/c d ef g h i '
   assert_commands "'./a\$b'; ./c\\\$d; \"./e\\f\\\\g\\\$h\"; \$'\\x69'; \$'no\\t'; \$'no\\cx'; \$\"j\"" './a$b ./c$d ./e\f\g$h i j '
+  assert_commands './a$; "./b$"; ./c$/d; "./e$ f"; $$ no; $? no; "$" no; ./no$1' './a$ ./b$ ./c$/d ./e$ f $ '
   assert_commands '$x no; "${x}/no" y; $(a) no; `b`; "" no; ./*.sh; {no,no}' 'a b '
 }
 
