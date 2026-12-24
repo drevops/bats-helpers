@@ -82,6 +82,8 @@ skip_fixture_run() {
   tool_function() { :; }
   local mock_path=""
   mock_function tool_function mock_path
+  mock_set_output "${mock_path}" "mocked"
+  assert_equal "mocked" "$(tool_function)"
 
   run skip_capture skip_unless_command tool_function
   assert_output "Skipped: Command 'tool_function' is not available."
