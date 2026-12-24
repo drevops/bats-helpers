@@ -72,7 +72,10 @@ _template_assert() {
   local template
 
   if [ "$#" -eq 2 ]; then
-    template="$(cat -)"
+    if ! template="$(cat -)"; then
+      flunk "Unable to read the template from STDIN."
+      return 1
+    fi
   elif [ "$#" -eq 3 ]; then
     template="${3}"
   else
@@ -124,7 +127,8 @@ _template_assert() {
 #   template_lines: Array the caller declares, filled with the lines as written.
 #   template_modes: Array the caller declares, filled with 'literal' or 'regex'.
 #   template_texts: Array the caller declares, filled with the text or the
-#     anchored expression each line is matched with.
+#     expression each line is matched with. An expression leaves out the
+#     carriage return at the end of its line.
 #   template_quantifiers: Array the caller declares, filled with '?', '+', '*'
 #     or an empty string.
 ##
@@ -162,7 +166,8 @@ _template_parse() {
           return 1
         fi
 
-        text="^$(string_format_to_regex "${text}")${carriage_return}\$"
+        # The anchors keep the expression of an empty format from being empty.
+        text="^$(string_format_to_regex "${text}")\$"
         mode="regex"
         ;;
       regex)
@@ -179,8 +184,6 @@ _template_parse() {
           flunk "Invalid regular expression '${text}' on line $((index + 1)) of the template."
           return 1
         fi
-
-        text="^(${text})${carriage_return}\$"
         ;;
       *)
         text="${text}${carriage_return}"
@@ -486,7 +489,7 @@ _template_add_actual() {
 #   2. actual_index: Index of the line of the value.
 #
 # Globals:
-#   template_modes, template_texts: See '_template_parse'.
+#   template_lines, template_modes, template_texts: See '_template_parse'.
 #   actual_lines: Lines of the value.
 #
 # Returns:
@@ -497,10 +500,21 @@ _template_line_matches() {
     return 1
   fi
 
-  if [ "${template_modes[${1}]}" = "regex" ]; then
-    _string_line_matches "${actual_lines[${2}]}" "${template_texts[${1}]}"
+  local line="${actual_lines[${2}]}"
+
+  if [ "${template_modes[${1}]}" != "regex" ]; then
+    [ "${template_texts[${1}]}" = "${line}" ]
     return
   fi
 
-  [ "${template_texts[${1}]}" = "${actual_lines[${2}]}" ]
+  case "${template_lines[${1}]}" in
+    *$'\r')
+      case "${line}" in
+        *$'\r') line="${line%$'\r'}" ;;
+        *) return 1 ;;
+      esac
+      ;;
+  esac
+
+  _string_line_matches "${line}" "${template_texts[${1}]}"
 }

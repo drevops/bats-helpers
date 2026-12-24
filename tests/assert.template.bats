@@ -46,6 +46,15 @@ TEMPLATE
   assert_failure
   assert_output_contains_case "Output does not equal template"
 
+  # An unreadable STDIN is not an empty template.
+  output=""
+  # shellcheck disable=SC2329
+  cat() { return 1; }
+  run assert_output_equals_template
+  unset -f cat
+  assert_failure
+  assert_output_contains_case "Unable to read the template from STDIN."
+
   run assert_output_equals_template "one" "two"
   assert_failure
   assert_output_contains_case "A single template is required."
@@ -109,6 +118,9 @@ actual   : took long
     "ab" "a|b (regex)" "different"
     "b" "a|b (regex)" "equal"
     "ABC" "a.c (regex)" "different"
+    "ab" "a|ab (regex)" "equal"
+    "abc" "^a.c$ (regex)" "equal"
+    "ba" "a* (regex)" "different"
 
     # An optional line can be missing.
     $'a\nb\nc' $'a\nb (literal?)\nc' "equal"
@@ -134,6 +146,7 @@ actual   : took long
     "" $'a (literal?)\nb (literal*)' "equal"
     "" $'a (literal?)\nb (literal+)' "different"
     "" ".* (regex)" "equal"
+    "" " (format)" "equal"
     $'\n' "a (literal?)" "different"
   )
 
@@ -281,9 +294,24 @@ actual   : took %d ms (format) (literal)"
   verdicts="$(template_verdict "VALUE" "value")"
   verdicts="${verdicts} $(template_verdict "USER x" "user %s (format)")"
   verdicts="${verdicts} $(template_verdict "a (REGEX)" "a (REGEX)")"
+  verdicts="${verdicts} $(template_verdict "7" "%D (format)")"
   shopt -u nocasematch
 
-  assert_equal "different different equal" "${verdicts}"
+  assert_string_starts_with_case "${verdicts}" "different different equal "
+  assert_string_contains_case "${verdicts}" "Unknown format placeholder in '%D' on line 1 of the template."
+}
+
+@test "Template keeps the numbers of back-references" {
+  # POSIX leaves back-references in extended expressions to the platform.
+  if ! string_match "abb" '^(a)(b)\2$' "regex" 1 "anywhere" || string_match "aba" '^(a)(b)\2$' "regex" 1 "anywhere"; then
+    skip "The platform has no back-references in extended regular expressions."
+  fi
+
+  assert_string_equals_template "abb" '(a)(b)\2 (regex)'
+  assert_string_equals_template "bb" '(a|b)\1 (regex)'
+
+  run assert_string_equals_template "aba" '(a)(b)\2 (regex)'
+  assert_failure
 }
 
 @test "Template failure above the alignment limit" {

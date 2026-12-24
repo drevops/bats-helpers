@@ -481,15 +481,26 @@ string_format_to_regex() {
 #   0 when every placeholder is known, 1 when any is not.
 ##
 _string_format_is_valid() {
-  local rest="${1//'%%'/}"
+  local rest="${1}"
+  local placeholder
 
-  case "${rest//'%'[dfs]/}" in *%*) return 1 ;; esac
+  while true; do
+    case "${rest}" in *%*) ;; *) return 0 ;; esac
 
-  return 0
+    rest="${rest#*%}"
+    placeholder="${rest:0:1}"
+    rest="${rest:1}"
+
+    # 'case' and pattern substitution would follow the 'nocasematch' option of
+    # the consumer's shell.
+    if [ "${placeholder}" != "d" ] && [ "${placeholder}" != "f" ] && [ "${placeholder}" != "s" ] && [ "${placeholder}" != "%" ]; then
+      return 1
+    fi
+  done
 }
 
 ##
-# Reports whether a single line matches a regular expression, case-sensitively.
+# Reports whether a regular expression matches a whole line, case-sensitively.
 #
 # Unlike 'string_match', a carriage return at the end of the line is part of the
 # text.
@@ -508,7 +519,12 @@ _string_line_matches() {
       ;;
   esac
 
-  string_match "${1}" "${2}" "regex" 1 "anywhere"
+  string_match "${1}" "${2}" "regex" 1 "anywhere" || return 1
+
+  # A match is the leftmost and longest one, so it covers the whole line when
+  # any match does. Anchoring the expression would need a group around it, which
+  # shifts the numbers of its back-references.
+  [ "${BASH_REMATCH[0]}" = "${1}" ]
 }
 
 ##
