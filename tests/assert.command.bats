@@ -130,6 +130,83 @@ bats_require_minimum_version 1.13.0
   assert_output_contains "Exit status 'two' is not an integer between 0 and 255."
 }
 
+@test "assert_failure_clean" {
+  status=1
+  output=""
+  assert_failure_clean
+
+  status=2
+  output="some output"
+  assert_failure_clean "some output"
+
+  # High statuses that stand for no signal are the program's own.
+  status=128
+  assert_failure_clean
+
+  status=255
+  assert_failure_clean
+
+  status=1
+  output="some output"
+  run assert_failure_clean "other output"
+  assert_failure
+  assert_output_contains "-- Output does not equal string --"
+
+  status=1
+  output="some output"
+  run assert_failure_clean ""
+  assert_failure
+  assert_output_contains "-- Output does not equal string --"
+
+  status=0
+  output=""
+  run assert_failure_clean
+  assert_failure
+  assert_output_contains "-- Command succeeded, but should have failed --"
+
+  status=139
+  output=""
+  run assert_failure_clean
+  assert_failure
+  assert_output_contains "-- Command did not fail cleanly --"
+  assert_output_contains "status : 139 (killed by SIGSEGV)"
+  assert_output_not_contains "output :"
+  assert_output_not_contains "stderr :"
+
+  # The status is reported even when the output does not match either.
+  status=137
+  output="captured output"
+  stderr="stderr needle"
+  run assert_failure_clean "other output"
+  assert_failure
+  assert_output_contains "status : 137 (killed by SIGKILL)"
+  assert_output_contains "output : captured output"
+  assert_output_contains "stderr : stderr needle"
+  assert_output_not_contains "Output does not equal string"
+  unset stderr
+}
+
+@test "assert_failure_clean with real commands" {
+  run bash -c 'exit 3'
+  assert_failure_clean
+
+  run -127 this-command-does-not-exist
+  run assert_failure_clean
+  assert_failure
+  assert_output_contains "status : 127 (command not found)"
+
+  # Windows ignores the mode of a file, but no platform executes a directory.
+  run -126 "${BATS_TEST_TMPDIR}"
+  run assert_failure_clean
+  assert_failure
+  assert_output_contains "status : 126 (command not executable)"
+
+  run bash -c 'kill -KILL $$'
+  run assert_failure_clean
+  assert_failure
+  assert_output_contains "status : 137 (killed by SIGKILL)"
+}
+
 @test "assert_status" {
   status=0
   assert_status 0
@@ -219,6 +296,10 @@ bats_require_minimum_version 1.13.0
   run _command_describe_status 3
   assert_success
   assert_output "3"
+
+  run _command_describe_status 126
+  assert_success
+  assert_output "126 (command not executable)"
 
   run _command_describe_status 127
   assert_success

@@ -28,6 +28,7 @@ The six `contains`, `matches` and `matches_format` assertions each have a `_case
 |-----------------------------------|---------------------------------------------------------|
 | `assert_status`                   | Asserts that a command exits with an exact status       |
 | `assert_failure_status`           | Asserts that a command fails with an exact status       |
+| `assert_failure_clean`            | Asserts that a command fails on its own, not because it was missing or killed |
 | `assert_status_general_error`     | Asserts that a command exits with status `1`            |
 | `assert_status_command_not_found` | Asserts that a command exits with status `127`          |
 
@@ -50,7 +51,7 @@ assert_failure_status 2 "Usage: script.sh [--verbose] <path>"
 
 ### Statuses that mean more than a failure
 
-Two statuses mean something other than the code under test deciding to fail, and both satisfy a bare `assert_failure` exactly as well as the intended error path does. Every report that prints a status names them:
+Some statuses mean something other than the code under test deciding to fail, and all of them satisfy a bare `assert_failure` exactly as well as the intended error path does. Every report that prints a status names them:
 
 ```text
 -- Command exited with an unexpected status --
@@ -65,7 +66,7 @@ status : 137 (killed by SIGKILL)
 --
 ```
 
-A status of `127` is what a shell returns for a command it could not find, so a test that passes because the binary under test is missing is caught rather than counted. A status above `128` is how a shell reports a process a signal killed, and the signal is named from the running platform's own table. A program is free to exit with such a status of its own accord, so the name says which signal the number stands for, not that a signal was necessarily involved.
+A status of `126` is what a shell returns for a command it found but could not execute, and is named `command not executable`. A status of `127` is what it returns for a command it could not find, so a test that passes because the binary under test is missing is caught rather than counted. A status above `128` is how a shell reports a process a signal killed, and the signal is named from the running platform's own table. A program is free to exit with such a status of its own accord, so the name says which signal the number stands for, not that a signal was necessarily involved.
 
 Where a missing command *is* the expected outcome, assert it as such:
 
@@ -76,6 +77,27 @@ run -127 ./wrapper.sh
 
 assert_status_command_not_found
 ```
+
+### Clean failures
+
+`assert_failure` passes on every status above, and a passing assertion prints no report. Use `assert_failure_clean` when the test expects the code under test to report an error on purpose:
+
+```bash
+run ./script.sh --nonsense
+
+assert_failure_clean
+assert_failure_clean "Unknown option: --nonsense"
+```
+
+It takes the same optional output as `assert_failure`, and fails on `0`, `126`, `127` and any status that stands for a signal on the running platform:
+
+```text
+-- Command did not fail cleanly --
+status : 127 (command not found)
+--
+```
+
+Prefer it over `assert_failure` for error-path tests, where a missing dependency or a crash would otherwise pass as the expected error. Keep `assert_failure` when any non-zero status is acceptable. A high status that matches no signal, such as `255`, passes. When the code under test exits with one of the rejected statuses on purpose, name it with `assert_failure_status`.
 
 ## Standard error
 
