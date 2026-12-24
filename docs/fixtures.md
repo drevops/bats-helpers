@@ -163,16 +163,7 @@ git -C "${clone}" push --quiet
 
 ### Isolating git from the machine
 
-Both functions ignore the git configuration of the machine they run on, along with any `GIT_DIR` and similar variables a git hook exports. That covers the commands they run themselves. The `git` your test or the code under test runs still reads the global configuration, so a developer's hooks, default branch or URL rewrites can still fail a test on 1 machine only. Turn that configuration off for the whole file in `setup`:
-
-```bash
-setup() {
-  export GIT_CONFIG_GLOBAL=/dev/null
-  export GIT_CONFIG_NOSYSTEM=1
-}
-```
-
-`GIT_CONFIG_GLOBAL` needs git `2.32` or newer; an older version ignores it and reads the global configuration.
+Both functions ignore the git configuration of the machine they run on, along with any `GIT_DIR` and similar variables a git hook exports. That covers the commands they run themselves. The `git` your test or the code under test runs still reads the global configuration, so a developer's hooks, default branch or URL rewrites can still fail a test on 1 machine only. Call [`env_isolate`](environment.md#git) in `setup` to turn that configuration off for the whole file.
 
 Both functions refuse a directory whose `.git` leads to a repository somewhere else, such as a symlink or a linked worktree. `fixture_create_commit` doesn't run hooks, so a hook your script installs only affects the commits made outside it.
 
