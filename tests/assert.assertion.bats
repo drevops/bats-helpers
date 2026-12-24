@@ -42,6 +42,10 @@ assert_custom_two_reports() {
   format_error "Cluster is down" | flunk
 }
 
+assert_custom_trace_in_value() {
+  format_error "Log is wrong" "log" $'before\n-- stack trace --\nafter' | flunk
+}
+
 assert_custom_diff() {
   format_error "Values differ" "expected" $'a\nb' "actual" $'a\nc' | flunk
 }
@@ -112,6 +116,11 @@ assert_custom_reads_result() {
   run assert_assertion_fails_with_title "server is not running" assert_custom_reports
   assert_failure
 
+  run assert_assertion_fails_with_title "Server" assert_custom_silent
+  assert_failure
+  assert_output_contains_case "expected  : Server"
+  assert_output_contains_case "actual    : no title"
+
   # The title is compared as text, so a pattern does not match.
   run assert_assertion_fails_with_title "Server*" assert_custom_reports
   assert_failure
@@ -168,6 +177,9 @@ assert_custom_reads_result() {
 
   # Text that follows a stack trace belongs to the message again.
   assert_assertion_fails_contains "Cluster is down" assert_custom_two_reports
+
+  # A reported value can hold the title of a stack trace.
+  assert_assertion_fails_contains "after" assert_custom_trace_in_value
 }
 
 @test "Assertion checks report the stack trace of the inner assertion" {

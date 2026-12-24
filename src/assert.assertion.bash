@@ -79,7 +79,10 @@ assert_assertion_fails_with_title() {
     case "${title}" in "${1}") return 0 ;; esac
   done
 
-  format_error "Assertion failed without the expected title" "assertion" "${2}" "title" "${1}" "report" "${report}" | flunk
+  local -a rows=("assertion" "${2}" "expected" "${1}" "actual" "$(printf '%s\n' "${titles[@]-no title}")")
+  [ -z "${report}" ] || rows+=("report" "${report}")
+
+  format_error "Assertion failed without the expected title" "${rows[@]}" | flunk
 }
 
 ##
@@ -242,7 +245,7 @@ _assertion_parse_output() {
   local -a report_lines=()
   local -a message_lines=()
   local is_first=0
-  local is_trace=0
+  local trace_start=-1
   local line
   local title
 
@@ -252,9 +255,20 @@ _assertion_parse_output() {
     case "${line}" in
       "${banner[1]}")
         is_first=1
+        trace_start=-1
         continue
         ;;
-      "${banner[0]}" | "${banner[5]}") continue ;;
+      "${banner[5]}")
+        # The last trace before the closing banner is the one 'flunk' added. An
+        # earlier one is text of the report.
+        if [ "${trace_start}" -ge 0 ]; then
+          message_lines=("${message_lines[@]:0:trace_start}")
+          trace_start=-1
+        fi
+
+        continue
+        ;;
+      "${banner[0]}") continue ;;
     esac
 
     report_lines+=("${line}")
@@ -270,14 +284,8 @@ _assertion_parse_output() {
       esac
     fi
 
-    if [ "${is_trace}" = "1" ]; then
-      [ "${line}" != "--" ] || is_trace=0
-      continue
-    fi
-
     if [ "${line}" = "-- stack trace --" ]; then
-      is_trace=1
-      continue
+      trace_start="${#message_lines[@]}"
     fi
 
     message_lines+=("${line}")
