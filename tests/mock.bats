@@ -3282,6 +3282,18 @@ EXPECTED
   assert_equal "${expected}" "${output}"
 }
 
+@test "_mock_suggest_step_args" {
+  assert_equal 'a b\#c' "$(_mock_suggest_step_args "a" "b#c")"
+  assert_equal "" "$(_mock_suggest_step_args)"
+
+  local value
+  for value in '*' ' a' 'a ' 'a  b' $'a\nb' $'a\rb' '__ESCAPED_HASH__'; do
+    run _mock_suggest_step_args "${value}"
+    assert_failure
+    assert_output ""
+  done
+}
+
 @test "mock_log_suggest calls" {
   mock_command "git" >/dev/null
 

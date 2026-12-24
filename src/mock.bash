@@ -2639,9 +2639,10 @@ _mock_suggest_step_args() {
   local joined="$*"
 
   # The step runner collapses spaces, reads one line, takes a lone '*' as a
-  # wildcard and holds the place of an escaped '#' with '__ESCAPED_HASH__'.
+  # wildcard and holds the place of an escaped '#' with '__ESCAPED_HASH__'. On
+  # Windows it also drops a carriage return.
   case "${joined}" in
-    '*' | ' '* | *' ' | *'  '* | *$'\n'* | *__ESCAPED_HASH*) return 1 ;;
+    '*' | ' '* | *' ' | *'  '* | *$'\n'* | *$'\r'* | *__ESCAPED_HASH*) return 1 ;;
   esac
 
   printf '%s' "${joined//\#/\\#}"
