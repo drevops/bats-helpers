@@ -23,7 +23,7 @@ Deprecated functions, variables and arguments are not documented here. They live
 
 | Page                                       | Source                                                 | Covers                                                        |
 |--------------------------------------------|--------------------------------------------------------|---------------------------------------------------------------|
-| [Mocking](mocking.md)                      | [`src/mock.bash`](../src/mock.bash)                    | Command mocking, the call log, argument specifications, strictness and sandbox mode |
+| [Mocking](mocking.md)                      | [`src/mock.bash`](../src/mock.bash)                    | Command and function mocking, the call log, argument specifications, strictness and sandbox mode |
 | [Step runner](steps.md)                    | [`src/steps.bash`](../src/steps.bash)                  | Sequences of mocked calls and output assertions               |
 | [Data provider](dataprovider.md)           | [`src/dataprovider.bash`](../src/dataprovider.bash)    | Running one function over many test cases                     |
 | [Interactive scripts](tui.md)              | [`src/tui.bash`](../src/tui.bash)                      | Driving a script that asks questions                          |

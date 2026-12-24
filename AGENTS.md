@@ -16,7 +16,7 @@ This is a BATS (Bash Automated Testing System) helpers library that provides ass
   - `cleanup.bash`: Deferred cleanup that runs once the current test has finished
   - `retry.bash`: Retry runner for conditions that become true shortly
   - `file.bash`: File utilities for creating, trimming, backing up and restoring files
-  - `mock.bash`: Command mocking - the mock directory, mock creation, responses, argument specifications, strictness, sandbox mode, the ordered call log and its assertions
+  - `mock.bash`: Command and function mocking - the mock directory, mock creation, function replacement and restoring, responses, argument specifications, strictness, sandbox mode, the ordered call log and its assertions
   - `steps.bash`: Step runner for sequential command and string assertions
   - `dataprovider.bash`: Data provider utilities for parameterized tests
   - `fixture.bash`: Test fixture management

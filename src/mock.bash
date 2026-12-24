@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ##
 # @file
-# Command mocking.
+# Command and function mocking.
 #
 # A mock is a generated Bash script that sits first on PATH under the name of
 # the command it stands in for. Every call it receives is recorded, appended to
@@ -350,6 +350,232 @@ source "\$(_mock_response_file "\${mock}" 'side_effect' "\${call_num}" "\${spec}
 
 exit "\$(cat "\$(_mock_response_file "\${mock}" 'status' "\${call_num}" "\${spec}")")"
 EOF
+}
+
+##
+## Functions.
+##
+## Bash looks a function up before it searches PATH, so a function is replaced
+## by a wrapper that runs the mock. The wrapper exists in the calling shell, so
+## these helpers have no effect from a command substitution or under 'run'.
+##
+
+##
+# Replaces a function with a mock.
+#
+# Arguments:
+#   1. name: Name of the function to stand in for.
+#   2. variable: Name of the variable that receives the path to the mock.
+##
+mock_function() {
+  # A local with the name of the caller's variable would receive the path in its
+  # place, so the only local here carries a prefix.
+  : "${1?'Mocked function must be specified'}" "${2?'Variable name must be specified'}"
+
+  case "${2}" in
+    '' | [!a-zA-Z_]* | *[!a-zA-Z0-9_]*)
+      flunk "Variable name '${2}' is not valid."
+      return 1
+      ;;
+  esac
+
+  # The function must stay in place when the path cannot be handed over. An
+  # attribute such as uppercase changes the value on assignment.
+  if [ "${2}" = "_mock_function_path" ] || ! (printf -v "${2}" '%s' '/Mock' && [ "${!2}" = '/Mock' ]) 2>/dev/null; then
+    flunk "Variable '${2}' cannot be assigned."
+    return 1
+  fi
+
+  _mock_function_validate "${1}" || return 1
+
+  local _mock_function_path
+  _mock_function_path="$(mock_create)" || return 1
+
+  _mock_function_replace "${1}" "${_mock_function_path}" || return 1
+
+  printf -v "${2}" '%s' "${_mock_function_path}"
+}
+
+##
+# Restores a function that 'mock_function' replaced.
+#
+# The mock keeps its records, so its calls can still be asserted.
+#
+# Arguments:
+#   1. name: Name of the function.
+##
+mock_function_restore() {
+  local name="${1?'Mocked function must be specified'}"
+
+  local index
+  if ! index="$(_mock_function_index "${name}")"; then
+    flunk "Function '${name}' is not mocked. Mock it with 'mock_function' first."
+    return 1
+  fi
+
+  unset -f "${name}" || return 1
+
+  # The definition may hold extended patterns, which do not parse while
+  # 'extglob' is off. An alias would replace words of the definition.
+  local settings
+  settings="$(shopt -p extglob expand_aliases)" || true
+  shopt -s extglob
+  shopt -u expand_aliases
+
+  # 'eval' would record this file as the source of the function, and
+  # '_mock_function_is_required' would then take it for a library function.
+  # shellcheck disable=SC1091 # The code comes from the here-string.
+  source /dev/stdin <<<"${_BATS_HELPERS_MOCK_FUNCTION_DEFINITIONS[index]}"
+
+  eval "${settings}"
+
+  unset "_BATS_HELPERS_MOCK_FUNCTION_NAMES[index]"
+  unset "_BATS_HELPERS_MOCK_FUNCTION_DEFINITIONS[index]"
+}
+
+##
+# Validates that a function can be replaced with a mock.
+#
+# Arguments:
+#   1. name: Name of the function.
+##
+_mock_function_validate() {
+  local name="${1}"
+
+  # Bash cannot export a function whose name holds a slash or an equals sign,
+  # and the name becomes part of the code that defines the wrapper.
+  case "${name}" in
+    '' | [!a-zA-Z0-9_]* | *[!a-zA-Z0-9_.:@%+,-]*)
+      flunk "Function name '${name}' is not supported."
+      return 1
+      ;;
+  esac
+
+  if ! declare -F "${name}" >/dev/null; then
+    flunk "Function '${name}' is not defined. Define it before mocking it, or mock a command with 'mock_command'."
+    return 1
+  fi
+
+  if _mock_function_index "${name}" >/dev/null; then
+    flunk "Function '${name}' is already mocked. Restore it with 'mock_function_restore' first."
+    return 1
+  fi
+
+  if _mock_function_is_required "${name}"; then
+    flunk "Function '${name}' cannot be mocked: the library or BATS needs it, or the command or builtin of that name."
+    return 1
+  fi
+
+  if ! (unset -f "${name}") 2>/dev/null; then
+    flunk "Function '${name}' cannot be mocked: it is read-only."
+    return 1
+  fi
+}
+
+##
+# Reports whether the library or BATS needs a function name.
+#
+# The mock runs as a Bash process that inherits the exported wrapper, so a
+# wrapper named after a command or a builtin that the mock runs would call the
+# mock again without end.
+#
+# Arguments:
+#   1. name: Name of a defined function.
+##
+_mock_function_is_required() {
+  local name="${1}"
+
+  case "${name}" in
+    bats_*) return 0 ;;
+    # Scripts often define 'help', and neither the library nor BATS runs the
+    # builtin.
+    help) ;;
+    *)
+      case "$(unset -f "${name}" 2>/dev/null && type -t "${name}")" in
+        builtin | keyword) return 0 ;;
+      esac
+      ;;
+  esac
+
+  case " $(_mock_sandbox_base_commands) " in
+    *" ${name} "*) return 0 ;;
+  esac
+
+  # Bash prints the file that defines a function only under 'extdebug', where a
+  # failing DEBUG trap also skips commands. The subshell contains both.
+  local source_file
+  source_file="$(
+    trap - DEBUG
+    shopt -s extdebug
+    declare -F "${name}"
+  )"
+  source_file="${source_file#* }"
+  source_file="${source_file#* }"
+
+  case "${source_file}" in
+    "${BASH_SOURCE[0]%/*}"/*) return 0 ;;
+    "${BATS_ROOT-}/${BATS_LIBDIR:-lib}/bats-core"/*) return 0 ;;
+    "${BATS_ROOT-}/libexec/bats-core"/*) return 0 ;;
+  esac
+
+  return 1
+}
+
+##
+# Saves a function and defines the wrapper that runs its mock.
+#
+# Arguments:
+#   1. name: Name of the function.
+#   2. mock: Path to the mock.
+##
+_mock_function_replace() {
+  local name="${1}"
+  local mock="${2}"
+
+  # The call log and the name-based assertions read the function name here.
+  printf '%s' "${name}" >"${mock}.name"
+  echo -n '' >"${mock}.function"
+
+  # '-p' adds the attributes, such as export, after the definition.
+  _BATS_HELPERS_MOCK_FUNCTION_NAMES+=("${name}")
+  _BATS_HELPERS_MOCK_FUNCTION_DEFINITIONS+=("$(declare -pf "${name}")")
+
+  # Redefining a function keeps its attributes, so it is removed first.
+  unset -f "${name}"
+
+  local mock_quoted
+  printf -v mock_quoted '%q' "${mock}"
+  eval "function ${name} { ${mock_quoted} \"\$@\"; }"
+
+  # Child Bash processes inherit the wrapper through the environment.
+  # shellcheck disable=SC2163 # The variable holds the name to export.
+  export -f "${name}"
+}
+
+##
+# Finds the saved definition of a mocked function.
+#
+# Arguments:
+#   1. name: Name of the function.
+#
+# Outputs:
+#   STDOUT: Index of the function in the arrays that hold the saved functions.
+#
+# Returns:
+#   0 when the function is mocked, 1 when it is not.
+##
+_mock_function_index() {
+  local name="${1}"
+
+  local i
+  for i in "${!_BATS_HELPERS_MOCK_FUNCTION_NAMES[@]}"; do
+    if [ "${_BATS_HELPERS_MOCK_FUNCTION_NAMES[i]}" = "${name}" ]; then
+      printf '%s\n' "${i}"
+      return 0
+    fi
+  done
+
+  return 1
 }
 
 ##
@@ -754,6 +980,12 @@ mock_set_forward() {
 
   if [ "${enabled}" != "0" ] && [ "${enabled}" != "1" ]; then
     flunk "Forwarding must be '0' or '1', got '${enabled}'."
+    return 1
+  fi
+
+  # Forwarding searches PATH, which never holds the original function.
+  if [ "${enabled}" = "1" ] && [ -e "${mock}.function" ]; then
+    flunk "Mock '$(cat "${mock}.name")' stands in for a function, so it cannot forward calls."
     return 1
   fi
 

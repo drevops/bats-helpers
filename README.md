@@ -37,6 +37,7 @@
 - Assertions for command output, its individual lines, exit status, standard error, strings, files, directories, git repositories and JSON documents.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
+- Mocking of shell functions through the same API, with the original function restored on request.
 - Opt-in recording of what a mock receives on standard input, asserted for each call.
 - An ordered log of every mocked call, asserted as a sequence and reported as a unified diff.
 - Mock expectations that fail the test when they go unused or when an unanticipated call arrives.
@@ -107,7 +108,7 @@ Each page documents one module of the library, and names the variables that modu
 | [JSON assertions](docs/assertions-json.md)        | [`src/assert.json.bash`](src/assert.json.bash)          | JSON documents and the values at their paths                         |
 | [Match modes](docs/match-modes.md)                | [`src/assert.string.bash`](src/assert.string.bash)      | How a needle is read, and whether case matters                       |
 | [Failure reporting](docs/failure-reporting.md)    | [`src/assert.base.bash`](src/assert.base.bash)          | The shape of every failure report, and how to raise one              |
-| [Mocking](docs/mocking.md)                        | [`src/mock.bash`](src/mock.bash)                        | Command mocking, the call log, argument specifications, strictness and sandbox mode |
+| [Mocking](docs/mocking.md)                        | [`src/mock.bash`](src/mock.bash)                        | Command and function mocking, the call log, argument specifications, strictness and sandbox mode |
 | [Step runner](docs/steps.md)                      | [`src/steps.bash`](src/steps.bash)                      | Sequences of mocked calls and output assertions                      |
 | [Data provider](docs/dataprovider.md)             | [`src/dataprovider.bash`](src/dataprovider.bash)        | Running one function over many test cases                            |
 | [Interactive scripts](docs/tui.md)                | [`src/tui.bash`](src/tui.bash)                          | Driving a script that asks questions                                 |
@@ -297,6 +298,8 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_setup` | [mock.bash](src/mock.bash) | Sets mocking up. Call from `setup()` | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_create` | [mock.bash](src/mock.bash) | Creates a mock program that can be tracked | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_command` | [mock.bash](src/mock.bash) | Mocks the provided command | [Setup functions](docs/mocking.md#setup-functions) |
+| `mock_function` | [mock.bash](src/mock.bash) | Replaces a shell function with a mock | [Mocking functions](docs/mocking.md#mocking-functions) |
+| `mock_function_restore` | [mock.bash](src/mock.bash) | Restores a function that `mock_function` replaced | [Mocking functions](docs/mocking.md#mocking-functions) |
 | `mock_set_output` | [mock.bash](src/mock.bash) | Sets the output of the mock | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_set_status` | [mock.bash](src/mock.bash) | Sets the exit status of the mock | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_set_side_effect` | [mock.bash](src/mock.bash) | Sets shell code to run when the mock executes | [Setup functions](docs/mocking.md#setup-functions) |

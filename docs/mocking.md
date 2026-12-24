@@ -1,8 +1,8 @@
 # Mocking
 
-This Bats helper library provides command mocking functionality for BATS.
+This Bats helper library provides command and function mocking functionality for BATS.
 
-It allows to mock commands and check how they were called.
+It allows to mock commands and shell functions and check how they were called.
 
 This is a very powerful feature that allows to test complex scenarios as unit tests.
 
@@ -18,6 +18,8 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_setup`            | Sets mocking up. Call from `setup()`                       | None                             | None      |
 | `mock_create`           | Creates a mock program that can be tracked                 | None                             | Mock path |
 | `mock_command`          | Mocks the provided command                                 | `command_name`                   | Mock path |
+| `mock_function`         | Replaces a shell function with a mock                      | `function_name`, `variable_name` | Mock path, in the named variable |
+| `mock_function_restore` | Restores a function that `mock_function` replaced          | `function_name`                  | None      |
 | `mock_set_output`       | Sets the output of the mock                                | `mock`, `output`, `[call_index]` | None      |
 | `mock_set_status`       | Sets the exit status of the mock                           | `mock`, `status`, `[call_index]` | None      |
 | `mock_set_side_effect`  | Sets shell code to run when the mock executes              | `mock`, `code`, `[call_index]`   | None      |
@@ -78,6 +80,42 @@ Every mocked call records its arguments and the whole exported environment, incl
 ```bash
 export BATS_HELPERS_MOCK_USER="deploy"
 ```
+
+## Mocking functions
+
+Bash looks a function up before it searches `PATH`, so `mock_command` can't stand in for a function: the function always wins. `mock_function` replaces the function itself, and the result is a mock like any other. Its calls go to the [call log](#call-log), and responses, [argument specifications](#argument-specifications), [strictness](#strictness) and [recorded input](#recorded-input) work the same way:
+
+```bash
+source ./deploy.sh
+
+local mock_notify
+mock_function "notify" mock_notify
+mock_set_output "${mock_notify}" "sent"
+
+deploy "production"
+
+mock_assert_calls "notify 'production'"
+```
+
+The second argument names the variable that receives the mock path. Call `mock_function` directly, never inside `$(...)` or under `run`: both use a subshell, where replacing the function has no effect on the test.
+
+`mock_function_restore` brings the original function back during the test. The recorded calls stay available:
+
+```bash
+mock_function_restore "notify"
+```
+
+You don't need to restore anything at the end of a test, because BATS runs each test in its own process.
+
+A script that the test runs as a child Bash process calls the mock too. If that script defines a function of the same name itself, its own function wins.
+
+A few things differ from the original function:
+
+- The mock runs in its own process, so a [side effect](#setup-functions) can't change variables in the calling shell. It can read only the exported ones.
+- `mock_set_forward` isn't available, because the mock's process can't reach the original function.
+- Inside a restored function, `BASH_SOURCE` no longer names the file that first defined it. Restore a function that locates files this way by sourcing its file again.
+
+`mock_function` refuses a function that isn't defined, is read-only or is already mocked. It also refuses the names that the library or BATS needs: their own functions, shell builtins other than `help`, and the commands listed under [sandbox mode](#allowing-a-command-to-run-for-real).
 
 ## Recorded input
 
