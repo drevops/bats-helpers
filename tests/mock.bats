@@ -60,6 +60,132 @@ bats_require_minimum_version 1.13.0
   assert_output 'first\nsecond'
 }
 
+@test "mock_set_stderr writes to STDERR on every call" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_stderr "${mock_curl}" "connection refused"
+
+  run --separate-stderr curl example.com
+  assert_success
+  assert_output ""
+  assert_stderr "connection refused"
+
+  run --separate-stderr curl example.org
+  assert_success
+  assert_output ""
+  assert_stderr "connection refused"
+}
+
+@test "mock_set_stderr combines with the output and the exit status" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_output "${mock_curl}" "partial body" 1
+  mock_set_stderr "${mock_curl}" "transfer closed" 1
+  mock_set_status "${mock_curl}" 18 1
+
+  run --separate-stderr curl example.com
+  assert_failure_status 18
+  assert_output "partial body"
+  assert_stderr "transfer closed"
+}
+
+@test "mock_set_stderr for a call index overrides the default" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_stderr "${mock_curl}" "default"
+  mock_set_stderr "${mock_curl}" "second" 2
+
+  run --separate-stderr curl example.com
+  assert_stderr "default"
+
+  run --separate-stderr curl example.com
+  assert_stderr "second"
+}
+
+@test "mock_set_stderr for a call index is an expectation" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_stderr "${mock_curl}" "refused" 1
+
+  run mock_verify
+  assert_failure
+  assert_output_contains "Mock 'curl' has a response configured for call 1, but was called 0 time(s)"
+
+  run --separate-stderr curl example.com
+  assert_success
+  assert_stderr "refused"
+
+  mock_verify
+
+  run --separate-stderr curl example.org
+  assert_failure
+  assert_stderr_contains "Mock 'curl' received a call that no expectation covers: curl 'example.org'"
+}
+
+@test "mock_set_stderr writes the value literally" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_stderr "${mock_curl}" "-n" 1
+  mock_set_stderr "${mock_curl}" 'first\nsecond' 2
+  mock_set_stderr "${mock_curl}" - 3 <<<$'from\nstdin'
+
+  run --separate-stderr curl example.com
+  assert_stderr "-n"
+
+  run --separate-stderr curl example.com
+  assert_stderr 'first\nsecond'
+
+  run --separate-stderr curl example.com
+  assert_stderr $'from\nstdin'
+}
+
+@test "mock_spec_set_stderr" {
+  mock_git="$(mock_command "git")"
+
+  push="$(mock_spec_add "${mock_git}")"
+  mock_spec_arg "${push}" 1 equals "push"
+  mock_spec_set_output "${push}" "Pushing"
+  mock_spec_set_stderr "${push}" "rejected"
+  mock_spec_set_status "${push}" 3
+
+  log="$(mock_spec_add "${mock_git}")"
+  mock_spec_arg "${log}" 1 equals "log"
+  mock_spec_set_stderr "${log}" - <<<"from stdin"
+
+  run --separate-stderr git push
+  assert_failure_status 3
+  assert_output "Pushing"
+  assert_stderr "rejected"
+
+  run mock_verify
+  assert_failure
+  assert_output_contains "Mock 'git' argument specification 2 never accepted a call"
+
+  run --separate-stderr git log
+  assert_success
+  assert_output ""
+  assert_stderr "from stdin"
+
+  mock_verify
+
+  run --separate-stderr git status
+  assert_failure
+  assert_stderr_contains "Mock 'git' received a call that no expectation covers: git 'status'"
+
+  run mock_spec_set_stderr "${BATS_TEST_TMPDIR}/not_a_spec" "value"
+  assert_failure
+  assert_output_contains "Create it with 'mock_spec_add' first."
+}
+
+@test "A mock without a STDERR response writes nothing to STDERR" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_output "${mock_curl}" "body"
+
+  run --separate-stderr curl example.com
+  assert_success
+  assert_output "body"
+  assert_stderr_empty
+
+  # A write to the closed descriptor would fail the mock.
+  assert_equal "body" "$(curl example.com 2>&-)"
+  curl example.com 2>&-
+}
+
 @test "mock_set_status sets the exit status" {
   mock_curl="$(mock_command "curl")"
   mock_set_status "${mock_curl}" 1 1
@@ -1413,9 +1539,13 @@ EOF
 
   trace_run "${trace}" mock_set_output "${mock_git}" $'first\nsecond'
   trace_run "${trace}" mock_spec_set_output "${spec}" $'first\nsecond'
+  trace_run "${trace}" mock_set_stderr "${mock_git}" $'first\nsecond'
+  trace_run "${trace}" mock_spec_set_stderr "${spec}" $'first\nsecond'
 
   assert_trace_single_line "${trace}" '+ mock_set_output '
   assert_trace_single_line "${trace}" '+ mock_spec_set_output '
+  assert_trace_single_line "${trace}" '+ mock_set_stderr '
+  assert_trace_single_line "${trace}" '+ mock_spec_set_stderr '
 }
 
 @test "_mock_spec_set_property writes the value literally" {

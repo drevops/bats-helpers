@@ -301,6 +301,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_function` | [mock.bash](src/mock.bash) | Replaces a shell function with a mock | [Mocking functions](docs/mocking.md#mocking-functions) |
 | `mock_function_restore` | [mock.bash](src/mock.bash) | Restores a function that `mock_function` replaced | [Mocking functions](docs/mocking.md#mocking-functions) |
 | `mock_set_output` | [mock.bash](src/mock.bash) | Sets the output of the mock | [Setup functions](docs/mocking.md#setup-functions) |
+| `mock_set_stderr` | [mock.bash](src/mock.bash) | Sets the text the mock writes to STDERR | [Error output](docs/mocking.md#error-output) |
 | `mock_set_status` | [mock.bash](src/mock.bash) | Sets the exit status of the mock | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_set_side_effect` | [mock.bash](src/mock.bash) | Sets shell code to run when the mock executes | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_set_strict` | [mock.bash](src/mock.bash) | Rejects the calls the mock's expectations do not cover | [Strictness](docs/mocking.md#strictness) |
@@ -310,6 +311,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_spec_arg` | [mock.bash](src/mock.bash) | Constrains one argument position of a specification | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_count` | [mock.bash](src/mock.bash) | Pins the number of arguments a specification accepts | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_set_output` | [mock.bash](src/mock.bash) | Sets the output a specification responds with | [Argument specifications](docs/mocking.md#argument-specifications) |
+| `mock_spec_set_stderr` | [mock.bash](src/mock.bash) | Sets the text a specification writes to STDERR | [Error output](docs/mocking.md#error-output) |
 | `mock_spec_set_status` | [mock.bash](src/mock.bash) | Sets the exit status a specification responds with | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_set_side_effect` | [mock.bash](src/mock.bash) | Sets shell code a specification runs | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_log_exclude` | [mock.bash](src/mock.bash) | Excludes commands from sequence comparisons | [Call log](docs/mocking.md#call-log) |
