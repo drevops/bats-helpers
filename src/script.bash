@@ -362,7 +362,9 @@ _script_parse() {
   warnings="$(
     # A trace that goes to STDERR would be read as a warning.
     [ -n "${BASH_XTRACEFD-}" ] || { set +x; } 2>/dev/null
-    eval "set -n"$'\n'"${code}" 2>&1
+    # Older Bash loses the status of the 'eval' when 'set -n' is still on at
+    # the end of the substitution, so the option stays in a subshell.
+    (eval "set -n"$'\n'"${code}") 2>&1
   )" || return 1
 
   [ -z "${warnings}" ] || return 2
