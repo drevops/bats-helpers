@@ -62,6 +62,7 @@ SCRIPT
 
   script_load_functions "${script}" remember fail_with
 
+  remembered=""
   remember "value"
   assert_equal "value" "${remembered}"
 
@@ -409,6 +410,7 @@ SCRIPT
 
   # A subshell keeps the read-only function out of the BATS teardown.
   load_locked() {
+    # shellcheck disable=SC2329 # Defined to be read-only, not to be called.
     locked() { echo "test"; }
     readonly -f locked
     script_load_functions "${script}" first locked || true

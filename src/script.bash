@@ -315,16 +315,17 @@ _script_read_redirections() {
   local status
 
   while true; do
-    # A backslash at the end of the line continues the redirections.
-    if [ "${rest}" = "\\" ] && [ "$((index + 1))" -lt "${#lines[@]}" ]; then
-      index=$((index + 1))
-      seen="${seen}${rest}"$'\n'
-      rest="${lines[index]}"
-      continue
-    fi
-
     case "${rest}" in
       '&>'*) ;;
+      # A backslash at the end of the line continues the redirections.
+      \\)
+        index=$((index + 1))
+        [ "${index}" -lt "${#lines[@]}" ] || return 1
+
+        seen="${seen}${rest}"$'\n'
+        rest="${lines[index]}"
+        continue
+        ;;
       # An escaped separator is part of a word.
       \\?*)
         seen="${seen}${rest:0:2}"
