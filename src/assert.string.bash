@@ -706,6 +706,101 @@ string_random() {
 }
 
 ##
+# Prints a string without ANSI escape sequences.
+#
+# Removes control sequences such as colours and cursor movement, control
+# strings such as window titles and hyperlinks, and short escapes such as
+# a character set selection. An incomplete sequence is kept.
+#
+# Arguments:
+#   1. string: String to strip. Optional, read from STDIN when omitted.
+#
+# Outputs:
+#   STDOUT: The string without escape sequences.
+##
+string_strip_ansi() {
+  local value
+
+  if [ "$#" -gt 0 ]; then
+    value="${1}"
+  else
+    value="$(cat -)"
+  fi
+
+  # The ECMA-48 byte classes are listed in full, because the characters a range
+  # covers depend on the locale.
+  local letters='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  local parameters='0123456789:;<=>?'
+  local intermediates=" !\"#\$%&'()*+,./-"
+  local sequence_finals="${letters}"'@[\]^_`{|}~'
+  local escape_finals="${sequence_finals}${parameters}"
+
+  local -a segments
+  mapfile -d $'\033' -t segments <<<"${value}"
+
+  # The here-string appends a newline to the last segment.
+  segments[-1]="${segments[-1]%$'\n'}"
+
+  local ret="${segments[0]}"
+  local pending=""
+  local segment
+  local rest
+  local finals
+
+  for segment in "${segments[@]:1}"; do
+    # A control string ends with 'ESC \', so its end opens the next segment.
+    if [ -n "${pending}" ]; then
+      case "${segment}" in
+        \\*)
+          pending=""
+          ret+="${segment:1}"
+          continue
+          ;;
+      esac
+
+      ret+="${pending}"
+      pending=""
+    fi
+
+    case "${segment}" in
+      # xterm also accepts BEL as the end of an operating system command.
+      ']'*$'\a'*)
+        ret+="${segment#*$'\a'}"
+        continue
+        ;;
+      # 'ESC k' is the window title string of screen and tmux.
+      ']'* | 'P'* | 'X'* | '^'* | '_'* | 'k'*)
+        pending=$'\033'"${segment}"
+        continue
+        ;;
+      '['*)
+        rest="${segment:1}"
+        rest="${rest#"${rest%%[!${parameters}]*}"}"
+        finals="${sequence_finals}"
+        ;;
+      *)
+        rest="${segment}"
+        finals="${escape_finals}"
+        ;;
+    esac
+
+    rest="${rest#"${rest%%[!${intermediates}]*}"}"
+
+    if [ -z "${rest}" ]; then
+      ret+=$'\033'"${segment}"
+      continue
+    fi
+
+    case "${finals}" in
+      *"${rest:0:1}"*) ret+="${rest:1}" ;;
+      *) ret+=$'\033'"${segment}" ;;
+    esac
+  done
+
+  printf '%s\n' "${ret}${pending}"
+}
+
+##
 ## Deprecated aliases, removed in v2.1.
 ##
 

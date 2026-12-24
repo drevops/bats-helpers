@@ -812,3 +812,111 @@ actual   : some error
 stderr : some error
 --"
 }
+
+@test "output_strip_ansi" {
+  run printf '\033[31mfirst\033[0m\n\033]8;;https://example.com\033\\second\033]8;;\033\\ ✓\n'
+  output_strip_ansi
+  assert_success
+  assert_output $'first\nsecond ✓'
+  assert_equal 2 "${#lines[@]}"
+  assert_equal "first" "${lines[0]}"
+  assert_equal "second ✓" "${lines[1]}"
+
+  # A second call finds nothing to remove.
+  output_strip_ansi
+  assert_output $'first\nsecond ✓'
+  assert_equal 2 "${#lines[@]}"
+
+  # The exit status is not touched.
+  run bash -c 'printf "\033[31mfailed\033[0m"; exit 3'
+  output_strip_ansi
+  assert_failure_status 3 "failed"
+
+  run true
+  output_strip_ansi
+  assert_output ""
+  assert_equal 0 "${#lines[@]}"
+
+  unset output
+  run output_strip_ansi
+  # 'run' assigns 'output' only after the command has finished.
+  assert_failure
+  assert_output_contains "Output was not captured. Run the command with 'run'."
+}
+
+@test "output_strip_ansi drops the lines that held only sequences" {
+  run printf '\033[31m\nfirst\n\033[1m\033[0m\nsecond\n\033[0m'
+  assert_equal 5 "${#lines[@]}"
+
+  output_strip_ansi
+  assert_output $'\nfirst\n\nsecond'
+  assert_equal 2 "${#lines[@]}"
+  assert_equal "first" "${lines[0]}"
+  assert_equal "second" "${lines[1]}"
+}
+
+@test "output_strip_ansi keeps empty lines that 'run' kept" {
+  run --keep-empty-lines printf '\033[31mfirst\033[0m\n\n\033[0m\nsecond\n'
+  output_strip_ansi
+  assert_output $'first\n\n\nsecond\n'
+  assert_equal 4 "${#lines[@]}"
+  assert_equal "first" "${lines[0]}"
+  assert_empty "${lines[1]}"
+  assert_empty "${lines[2]}"
+  assert_equal "second" "${lines[3]}"
+
+  # An empty line reveals the mode when the output has no trailing newline.
+  run --keep-empty-lines printf 'first\n\n\033[31msecond'
+  output_strip_ansi
+  assert_output $'first\n\nsecond'
+  assert_equal 3 "${#lines[@]}"
+
+  run --keep-empty-lines --separate-stderr bash -c 'printf "first\n"; printf "\033[31m" >&2'
+  output_strip_ansi
+  assert_equal 1 "${#lines[@]}"
+  assert_stderr_empty
+  assert_equal 0 "${#stderr_lines[@]}"
+}
+
+@test "output_strip_ansi strips a captured STDERR" {
+  run --separate-stderr bash -c 'printf "\033[32mresult\033[0m\n"; printf "\033[33mfirst\033[0m\n\033[1msecond\n\033[0m" >&2'
+  output_strip_ansi
+  assert_output "result"
+  assert_equal 1 "${#lines[@]}"
+  assert_stderr $'first\nsecond'
+  assert_equal 2 "${#stderr_lines[@]}"
+  assert_equal "first" "${stderr_lines[0]}"
+  assert_equal "second" "${stderr_lines[1]}"
+
+  # A stream that was not captured stays reported as such.
+  run printf '\033[31mred'
+  output_strip_ansi
+  assert_output "red"
+  run assert_stderr_empty
+  assert_failure
+}
+
+@test "Escape sequences are asserted on unless 'output_strip_ansi' is called" {
+  run --separate-stderr bash -c 'printf "\033[31mred\033[0m text"; printf "\033[31mred\033[0m text" >&2'
+  assert_output $'\033[31mred\033[0m text'
+  assert_output_not_contains "red text"
+  assert_output_contains $'\033[31mred'
+  assert_line 0 $'\033[31mred\033[0m text'
+  assert_stderr $'\033[31mred\033[0m text'
+  assert_stderr_not_contains "red text"
+  assert_string_not_contains "${output}" "red text"
+
+  output_strip_ansi
+  assert_output "red text"
+  assert_line 0 "red text"
+  assert_stderr "red text"
+}
+
+@test "output_strip_ansi keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  run --separate-stderr bash -c 'printf "\033[31mfirst\nsecond"; printf "\033[31mfirst\nsecond" >&2'
+  trace_run "${trace}" output_strip_ansi
+
+  assert_trace_single_line "${trace}" '+ output_strip_ansi'
+}

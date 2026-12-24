@@ -36,6 +36,7 @@
 
 - Assertions for command output, its individual lines, exit status, standard error, strings, numbers, files, directories, git repositories and JSON documents.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
+- Explicit removal of colours and other ANSI escape sequences, so coloured output can be asserted on as plain text.
 - Snapshot assertions that keep long expected values in files beside the test, with placeholders and an update mode.
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
 - Mocking of shell functions through the same API, with the original function restored on request.
@@ -158,6 +159,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `string_match` | [assert.string.bash](src/assert.string.bash) | Reports whether a needle matches a haystack, without asserting on it | [String utilities](docs/assertions-string.md#string-utilities) |
 | `string_format_to_regex` | [assert.string.bash](src/assert.string.bash) | Translates a format string into an extended regular expression | [String utilities](docs/assertions-string.md#string-utilities) |
 | `string_random` | [assert.string.bash](src/assert.string.bash) | Generates a random alphanumeric string, 8 characters long by default | [String utilities](docs/assertions-string.md#string-utilities) |
+| `string_strip_ansi` | [assert.string.bash](src/assert.string.bash) | Prints a string without ANSI escape sequences | [String utilities](docs/assertions-string.md#string-utilities) |
 | `assert_number_greater_than` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is greater than a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
 | `assert_number_greater_than_or_equal` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is greater than or equal to a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
 | `assert_number_less_than` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is less than a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
@@ -199,6 +201,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_stderr_matches_format_case` | [assert.command.bash](src/assert.command.bash) | Asserts that STDERR matches a format string, case-sensitively | [Standard error](docs/assertions-command.md#standard-error) |
 | `assert_stderr_not_matches_format` | [assert.command.bash](src/assert.command.bash) | Asserts that STDERR does not match a format string | [Standard error](docs/assertions-command.md#standard-error) |
 | `assert_stderr_not_matches_format_case` | [assert.command.bash](src/assert.command.bash) | Asserts that STDERR does not match a format string, case-sensitively | [Standard error](docs/assertions-command.md#standard-error) |
+| `output_strip_ansi` | [assert.command.bash](src/assert.command.bash) | Removes ANSI escape sequences from the result of the last `run` | [Escape sequences](docs/assertions-command.md#escape-sequences) |
 | `assert_line` | [assert.line.bash](src/assert.line.bash) | Asserts that the line at an index equals a string | [Line assertions](docs/assertions-line.md#by-index) |
 | `assert_line_not` | [assert.line.bash](src/assert.line.bash) | Asserts that the line at an index does not equal a string | [Line assertions](docs/assertions-line.md#by-index) |
 | `assert_line_contains` | [assert.line.bash](src/assert.line.bash) | Asserts that the line at an index contains a string | [Line assertions](docs/assertions-line.md#by-index) |

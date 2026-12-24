@@ -409,6 +409,77 @@ load _test_helper
   assert_output_contains "Unknown format placeholder '%'."
 }
 
+@test "string_strip_ansi" {
+  local esc=$'\033'
+  local bel=$'\a'
+  local st=$'\033\\'
+
+  declare -a TEST_CASES=(
+    # Text without sequences.
+    "" ""
+    "plain [31m text" "plain [31m text"
+    $'first\n\n  second\t\\n\r\n' $'first\n\n  second\t\\n\r\n'
+    # Colours.
+    "${esc}[31mred${esc}[0m" "red"
+    "a${esc}[mb${esc}[1;38;5;208mc${esc}[38:2::255:100:0md" "abcd"
+    "a${esc}[31m${esc}[1m${esc}[4mb" "ab"
+    $'\033[31mfirst\nsecond\033[0m\n' $'first\nsecond\n'
+    # Cursor movement, erasing and modes.
+    "a${esc}[2Jb${esc}[10;20Hc${esc}[Kd${esc}[?25le" "abcde"
+    "a${esc}[1 qb${esc}[!pc${esc}[200~d${esc}[3@e" "abcde"
+    # Window titles.
+    "a${esc}]0;My title${bel}b${esc}]2;My title${st}c" "abc"
+    "a${esc}kMy title${st}b" "ab"
+    # Hyperlinks.
+    "a ${esc}]8;;https://example.com/?a=1&b=[2]${st}link${esc}]8;;${st} b" "a link b"
+    "a ${esc}]8;id=1;https://example.com${bel}link${esc}]8;;${bel} b" "a link b"
+    # Other control strings, where BEL is data.
+    "a${esc}P1\$r0m${bel}x${st}b${esc}_data${st}c${esc}^data${st}d${esc}Xdata${st}e" "abcde"
+    # Short escapes.
+    "a${esc}(Bb${esc}7c${esc}8d${esc}=e${esc}cf${esc}#8g${st}h" "abcdefgh"
+    # Multi-byte characters.
+    "${esc}[32m✓${esc}[0m café ${esc}[1m日本語${esc}[0m 🎉" "✓ café 日本語 🎉"
+    "é${esc}]0;título 日本${bel}ü" "éü"
+    # Incomplete sequences.
+    "a${esc}" "a${esc}"
+    "a${esc}[" "a${esc}["
+    "a${esc}[31" "a${esc}[31"
+    "a${esc}[31é" "a${esc}[31é"
+    "a${esc}(" "a${esc}("
+    "a${esc}éb" "a${esc}éb"
+    "a${esc}]0;title" "a${esc}]0;title"
+    "a${esc}]0;title${esc}[31mb" "a${esc}]0;titleb"
+    "a${esc}${esc}[31mb" "a${esc}b"
+  )
+
+  local i
+  local actual
+
+  for ((i = 0; i < ${#TEST_CASES[@]}; i += 2)); do
+    # The marker keeps trailing newlines out of reach of the substitution.
+    actual="$(string_strip_ansi "${TEST_CASES[i]}" && printf 'x')"
+    assert_equal "${TEST_CASES[i + 1]}"$'\n'"x" "${actual}"
+  done
+}
+
+@test "string_strip_ansi reads STDIN when no string is given" {
+  run string_strip_ansi <<<$'\033[31mred\033[0m\ntext'
+  assert_success
+  assert_equal $'red\ntext' "${output}"
+
+  run string_strip_ansi "" <<<"unread"
+  assert_success
+  assert_empty "${output}"
+}
+
+@test "string_strip_ansi keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  trace_run "${trace}" string_strip_ansi $'\033[31mfirst\nsecond\033]0;a\nb\033\\third\nfourth\033' >/dev/null
+
+  assert_trace_single_line "${trace}" '+ string_strip_ansi '
+}
+
 @test "_string_assert_match" {
   # A needle spelled like an option is just a needle.
   assert_string_contains "the --regex option" "--regex"
