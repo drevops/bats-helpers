@@ -34,7 +34,7 @@
 
 ## ✨ Features
 
-- Assertions for command output, its individual lines, exit status, standard error, strings, files, directories, git repositories and JSON documents.
+- Assertions for command output, its individual lines, exit status, standard error, strings, numbers, files, directories, git repositories and JSON documents.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Snapshot assertions that keep long expected values in files beside the test, with placeholders and an update mode.
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
@@ -106,6 +106,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Command assertions](docs/assertions-command.md)  | [`src/assert.command.bash`](src/assert.command.bash)    | Output, exit statuses and standard error of a command run with `run` |
 | [Line assertions](docs/assertions-line.md)        | [`src/assert.line.bash`](src/assert.line.bash)          | Individual lines of a captured stream, by index, by any line and by count |
 | [String assertions](docs/assertions-string.md)    | [`src/assert.string.bash`](src/assert.string.bash)      | Plain strings, and the string utilities behind the assertions        |
+| [Number assertions](docs/assertions-number.md)    | [`src/assert.number.bash`](src/assert.number.bash)      | Comparisons of integers and decimals with a bound, a range or a tolerance |
 | [File assertions](docs/assertions-file.md)        | [`src/assert.file.bash`](src/assert.file.bash)          | Files, directories and symbolic links                                |
 | [Git assertions](docs/assertions-git.md)          | [`src/assert.git.bash`](src/assert.git.bash)            | Git repositories and the files they track                            |
 | [JSON assertions](docs/assertions-json.md)        | [`src/assert.json.bash`](src/assert.json.bash)          | JSON documents and the values at their paths                         |
@@ -157,6 +158,12 @@ Every public function, the file that defines it, and the page that documents it.
 | `string_match` | [assert.string.bash](src/assert.string.bash) | Reports whether a needle matches a haystack, without asserting on it | [String utilities](docs/assertions-string.md#string-utilities) |
 | `string_format_to_regex` | [assert.string.bash](src/assert.string.bash) | Translates a format string into an extended regular expression | [String utilities](docs/assertions-string.md#string-utilities) |
 | `string_random` | [assert.string.bash](src/assert.string.bash) | Generates a random alphanumeric string, 8 characters long by default | [String utilities](docs/assertions-string.md#string-utilities) |
+| `assert_number_greater_than` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is greater than a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
+| `assert_number_greater_than_or_equal` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is greater than or equal to a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
+| `assert_number_less_than` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is less than a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
+| `assert_number_less_than_or_equal` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is less than or equal to a bound | [Number assertions](docs/assertions-number.md#number-assertions) |
+| `assert_number_between` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is between 2 bounds, inclusive | [Number assertions](docs/assertions-number.md#number-assertions) |
+| `assert_number_within` | [assert.number.bash](src/assert.number.bash) | Asserts that a number is within a tolerance of an expected number, inclusive | [Number assertions](docs/assertions-number.md#number-assertions) |
 | `assert_success` | [assert.command.bash](src/assert.command.bash) | Asserts that a command succeeds | [Command assertions](docs/assertions-command.md#output) |
 | `assert_failure` | [assert.command.bash](src/assert.command.bash) | Asserts that a command fails | [Command assertions](docs/assertions-command.md#output) |
 | `assert_output` | [assert.command.bash](src/assert.command.bash) | Asserts that a command outputs an exact string | [Command assertions](docs/assertions-command.md#output) |
