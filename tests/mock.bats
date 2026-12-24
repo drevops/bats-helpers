@@ -374,6 +374,313 @@ bats_require_minimum_version 1.13.0
 }
 
 ##
+## Functions.
+##
+
+@test "mock_function records the calls in the shared log" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_command "curl" >/dev/null
+
+  deploy "first arg" ""
+  curl example.com
+  deploy
+
+  mock_assert_calls "deploy 'first arg' ''" "curl 'example.com'" "deploy"
+  mock_assert_called "deploy"
+  assert_equal 2 "$(mock_get_call_num "${mock_deploy}")"
+  assert_equal "first arg " "$(mock_get_call_args "${mock_deploy}" 1)"
+}
+
+@test "mock_function responds as a command mock does" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_set_output "${mock_deploy}" "one" 1
+  mock_set_status "${mock_deploy}" 3 2
+  mock_set_side_effect "${mock_deploy}" "echo effect; changed=1" 2
+
+  local changed=0
+  run deploy
+  assert_success
+  assert_output "one"
+
+  deploy >"${BATS_TEST_TMPDIR}/output" || assert_equal 3 "$?"
+  assert_file_contains "${BATS_TEST_TMPDIR}/output" "effect"
+
+  # The side effect runs in the mock's own process.
+  assert_equal 0 "${changed}"
+}
+
+@test "mock_function with argument specifications and strictness" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+
+  local spec
+  spec="$(mock_spec_add "${mock_deploy}")"
+  mock_spec_arg "${spec}" 1 equals "production"
+  mock_spec_set_output "${spec}" "matched"
+
+  run deploy production
+  assert_success
+  assert_output "matched"
+  mock_verify
+
+  run deploy staging
+  assert_failure
+  assert_output_contains "Mock 'deploy' received a call that no expectation covers: deploy 'staging'"
+
+  run mock_verify
+  assert_failure
+}
+
+@test "mock_function records the input" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_set_record_stdin "${mock_deploy}"
+
+  echo "body" | deploy
+
+  mock_assert_call_stdin "${mock_deploy}" $'body\n'
+}
+
+@test "mock_function assigns the path to a variable called 'mock'" {
+  deploy() { echo "original"; }
+  local mock="" name="kept"
+  mock_function "deploy" mock
+
+  assert_file_exists "${mock}"
+  assert_equal "kept" "${name}"
+}
+
+@test "mock_function reaches a child Bash process" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_set_output "${mock_deploy}" "mocked"
+
+  printf '#!/usr/bin/env bash\ndeploy "from script"\n' >"${BATS_TEST_TMPDIR}/script.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/script.sh"
+
+  run "${BATS_TEST_TMPDIR}/script.sh"
+  assert_success
+  assert_output "mocked"
+  mock_assert_calls "deploy 'from script'"
+
+  mock_function_restore "deploy"
+  run -127 "${BATS_TEST_TMPDIR}/script.sh"
+}
+
+@test "mock_function inside the sandbox" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_sandbox_enable
+
+  deploy one
+  bash -c 'deploy two'
+
+  mock_assert_calls "deploy 'one'" "deploy 'two'"
+}
+
+@test "mock_function with shell metacharacters in the temporary directory" {
+  export BATS_HELPERS_MOCK_TMPDIR="${BATS_TEST_TMPDIR}/\$(touch pwned) mock"
+  mkdir -p "${BATS_HELPERS_MOCK_TMPDIR}"
+  cd "${BATS_TEST_TMPDIR}"
+
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  deploy one
+
+  mock_assert_calls "deploy 'one'"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/pwned"
+}
+
+@test "mock_function_restore brings back the function unchanged" {
+  deploy() {
+    local text="two
+lines"
+    counter=$((counter + 1))
+    cat <<EOF
+${text} ${1-}
+EOF
+    return 4
+  }
+  local before
+  before="$(declare -pf deploy)"
+  local counter=0
+  local mock_deploy
+
+  # A second cycle covers mocking a function that was already restored.
+  local cycle
+  for cycle in 1 2; do
+    mock_function "deploy" mock_deploy
+    deploy
+    assert_equal 0 "${counter}"
+    mock_function_restore "deploy"
+    assert_equal "${before}" "$(declare -pf deploy)"
+  done
+
+  deploy "end" >"${BATS_TEST_TMPDIR}/output" || assert_equal 4 "$?"
+  assert_equal 1 "${counter}"
+  assert_equal $'two\nlines end' "$(cat "${BATS_TEST_TMPDIR}/output")"
+
+  # The records outlive the function.
+  assert_equal 1 "$(mock_get_call_num "${mock_deploy}")"
+}
+
+@test "mock_function_restore keeps the export attribute" {
+  deploy() { echo "original"; }
+  export -f deploy
+  local before
+  before="$(declare -pf deploy)"
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_function_restore "deploy"
+
+  assert_equal "${before}" "$(declare -pf deploy)"
+  assert_equal "original" "$(bash -c deploy)"
+}
+
+@test "mock_function_restore with an extended pattern in the function" {
+  shopt -s extglob
+  source /dev/stdin <<<'deploy() { case "${1}" in +(a)) echo "matched" ;; esac; }'
+  shopt -u extglob
+
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_function_restore "deploy"
+
+  run shopt -q extglob
+  assert_failure
+  shopt -s extglob
+  assert_equal "matched" "$(deploy aaa)"
+
+  mock_function "deploy" mock_deploy
+  mock_function_restore "deploy"
+  shopt -q extglob
+}
+
+@test "mock_function_restore restores one of several functions" {
+  deploy() { echo "original deploy"; }
+  ns::build-all() { echo "original build"; }
+  local mock_deploy mock_build
+  mock_function "deploy" mock_deploy
+  mock_function "ns::build-all" mock_build
+  mock_set_output "${mock_build}" "mocked build"
+
+  mock_function_restore "deploy"
+
+  assert_equal "original deploy" "$(deploy)"
+  assert_equal "mocked build" "$(ns::build-all)"
+
+  mock_function_restore "ns::build-all"
+  assert_equal "original build" "$(ns::build-all)"
+}
+
+@test "mock_function_restore when the function is not mocked" {
+  deploy() { echo "original"; }
+
+  run mock_function_restore "deploy"
+  assert_failure
+  assert_output_contains "Function 'deploy' is not mocked. Mock it with 'mock_function' first."
+}
+
+@test "mock_function_restore when the function became read-only" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  readonly -f deploy
+
+  run mock_function_restore "deploy"
+  assert_failure
+}
+
+@test "mock_function refuses the functions the library and BATS need" {
+  cat() { command cat "$@"; }
+  cd() { builtin cd "$@"; }
+  function time { :; }
+
+  local name
+  for name in flunk mock_command _mock_log_quote assert_equal run bats_readlinkf cat cd time; do
+    run mock_function "${name}" mock_refused
+    assert_failure
+    assert_output_contains "Function '${name}' cannot be mocked: the library or BATS needs it"
+  done
+
+  unset -f cat cd time
+}
+
+@test "mock_function accepts a function called 'help'" {
+  help() { echo "original"; }
+  local mock_help
+  mock_function "help" mock_help
+  mock_set_output "${mock_help}" "mocked"
+
+  assert_equal "mocked" "$(help)"
+}
+
+@test "mock_function with invalid input" {
+  deploy() { echo "original"; }
+  frozen() { echo "original"; }
+  readonly -f frozen
+
+  run mock_function
+  assert_failure
+  assert_output_contains "Mocked function must be specified"
+
+  run mock_function "deploy"
+  assert_failure
+  assert_output_contains "Variable name must be specified"
+
+  run mock_function "deploy" 'a[$(id)]'
+  assert_failure
+  assert_output_contains "Variable name 'a[\$(id)]' is not valid."
+
+  run mock_function "a/b" mock_deploy
+  assert_failure
+  assert_output_contains "Function name 'a/b' is not supported."
+
+  run mock_function "missing" mock_missing
+  assert_failure
+  assert_output_contains "Function 'missing' is not defined."
+
+  run mock_function "frozen" mock_frozen
+  assert_failure
+  assert_output_contains "Function 'frozen' cannot be mocked: it is read-only."
+
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  run mock_function "deploy" mock_again
+  assert_failure
+  assert_output_contains "Function 'deploy' is already mocked. Restore it with 'mock_function_restore' first."
+}
+
+@test "mock_function without a sandbox" {
+  deploy() { echo "original"; }
+
+  BATS_HELPERS_MOCK_TMPDIR="" BATS_TEST_TMPDIR="" run mock_function "deploy" mock_deploy
+  assert_failure
+  assert_output_contains "Mock directory cannot be resolved"
+}
+
+@test "mock_set_forward with a mocked function" {
+  deploy() { echo "original"; }
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+
+  run mock_set_forward "${mock_deploy}"
+  assert_failure
+  assert_output_contains "Mock 'deploy' stands in for a function, so it cannot forward calls."
+
+  mock_set_forward "${mock_deploy}" 0
+}
+
+##
 ## Recorded input.
 ##
 
