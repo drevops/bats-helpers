@@ -268,7 +268,7 @@ _script_read_body_line() {
       esac
 
       case "${rest}" in
-        '' | [[:space:]\;\&\|\(\)\<\>]*) ;;
+        '' | \\ | [[:space:]\;\&\|\(\)\<\>]*) ;;
         *) continue ;;
       esac
     fi
@@ -313,10 +313,17 @@ _script_read_redirections() {
       index=$((index + 1))
       seen="${seen}${rest}"$'\n'
       rest="${lines[index]}"
+      continue
     fi
 
     case "${rest}" in
       '&>'*) ;;
+      # An escaped separator is part of a word.
+      \\?*)
+        seen="${seen}${rest:0:2}"
+        rest="${rest:2}"
+        continue
+        ;;
       '' | [\;\&\|\)]* | [[:space:]]'#'* | [[:space:]]'}'*)
         status=0
         _script_parse "${code}${seen}" || status="$?"

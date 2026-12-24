@@ -165,6 +165,9 @@ end'
   test_trailing "target() { echo 'x'; } 2>&1; ${ran}"
   test_trailing "target() {"$'\n'"  echo 'x'"$'\n'"}; if true; then ${ran}"$'\n'"fi"
   test_trailing "target() { cat <<EOF; }; ${ran}"$'\n'"x"$'\n'"EOF"
+  test_trailing "target() { echo 'x'; }\\"$'\n'"; ${ran}; { :; }"
+  test_trailing "target() { echo 'x'; } \\"$'\n'"\\"$'\n'"; ${ran}; { :; }"
+  test_trailing "target() { echo 'x'; } <<A\\;B"$'\n'"; ${ran}"$'\n'"A"$'\n'"A;B"
   test_trailing "target() { echo 'x'; }; other() {"$'\n'"  ${ran}"$'\n'"}; other"
 }
 
