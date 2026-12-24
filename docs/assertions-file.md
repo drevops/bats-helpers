@@ -22,7 +22,7 @@ Source: [`src/assert.file.bash`](../src/assert.file.bash)
 | `assert_files_not_equal_ignore_spaces` | Asserts that two files are not equal, ignoring blank lines and whitespace changes |
 | `assert_binary_files_equal`      | Asserts that two binary files are equal                |
 | `assert_binary_files_not_equal`  | Asserts that two binary files are not equal            |
-| `assert_file_mode`               | Asserts the file permission mode                       |
+| `assert_file_mode`               | Asserts the exact file permission mode                 |
 | `assert_file_executable`         | Asserts that a file is executable                      |
 | `assert_file_not_executable`     | Asserts that a file is not executable                  |
 | `assert_file_empty`              | Asserts that a file is empty                           |
@@ -83,6 +83,25 @@ An owner is a user name or a numeric user ID. Use the ID in a container where th
 ```bash
 assert_file_owner "${dir}/config.yml" 1000
 ```
+
+## File modes
+
+`assert_file_mode` compares the exact permission mode of a file or a directory, so a `666` file fails for `644`. Write the mode as 3 octal digits. Add a leading digit only when the setuid, setgid or sticky bit is set:
+
+```bash
+assert_file_mode "${dir}/config.yml" 644
+assert_file_mode "${dir}/bin/helper" 4755
+```
+
+The mode of a new file depends on the umask. Set the umask before the code under test creates the file, so the assertion gets the same mode on every machine:
+
+```bash
+umask 022
+touch "${dir}/config.yml"
+assert_file_mode "${dir}/config.yml" 644
+```
+
+For a symlink, `assert_file_mode` reads the mode of the link itself, which differs between Linux and macOS. Pass the path of the target instead.
 
 ## Symlink targets
 

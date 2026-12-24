@@ -274,12 +274,12 @@ load _test_helper
 
   file_add_var "${BATS_TEST_TMPDIR}/.env" "VAR" "value"
 
-  assert_exact_mode "${BATS_HELPERS_FILE_BACKUP_DIR}" 700
-  assert_exact_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
+  assert_file_mode "${BATS_HELPERS_FILE_BACKUP_DIR}" 700
+  assert_file_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
 
   chmod 644 "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")"
   file_add_var "${BATS_TEST_TMPDIR}/.env" "VAR" "value"
-  assert_exact_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
+  assert_file_mode "$(file_backup_path "${BATS_TEST_TMPDIR}/.env")" 600
 }
 
 @test "_file_is_owned" {

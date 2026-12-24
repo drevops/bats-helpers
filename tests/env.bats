@@ -66,10 +66,10 @@ print_env() {
   umask 022
   env_isolate
 
-  assert_exact_mode "${BATS_TEST_TMPDIR}/bats-helpers-env" "700"
-  assert_exact_mode "${HOME}" "700"
-  assert_exact_mode "${TMPDIR}" "700"
-  assert_exact_mode "${XDG_RUNTIME_DIR}" "700"
+  assert_file_mode "${BATS_TEST_TMPDIR}/bats-helpers-env" "700"
+  assert_file_mode "${HOME}" "700"
+  assert_file_mode "${TMPDIR}" "700"
+  assert_file_mode "${XDG_RUNTIME_DIR}" "700"
   assert_equal "0022" "$(umask)"
 }
 

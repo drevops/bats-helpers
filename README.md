@@ -264,7 +264,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_files_not_equal_ignore_spaces` | [assert.file.bash](src/assert.file.bash) | Asserts that two files are not equal, ignoring blank lines and whitespace changes | [File assertions](docs/assertions-file.md#comparing-files) |
 | `assert_binary_files_equal` | [assert.file.bash](src/assert.file.bash) | Asserts that two binary files are equal | [File assertions](docs/assertions-file.md#files) |
 | `assert_binary_files_not_equal` | [assert.file.bash](src/assert.file.bash) | Asserts that two binary files are not equal | [File assertions](docs/assertions-file.md#files) |
-| `assert_file_mode` | [assert.file.bash](src/assert.file.bash) | Asserts the file permission mode | [File assertions](docs/assertions-file.md#files) |
+| `assert_file_mode` | [assert.file.bash](src/assert.file.bash) | Asserts the exact file permission mode | [File modes](docs/assertions-file.md#file-modes) |
 | `assert_file_executable` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is executable | [File attributes](docs/assertions-file.md#file-attributes) |
 | `assert_file_not_executable` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is not executable | [File attributes](docs/assertions-file.md#file-attributes) |
 | `assert_file_empty` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is empty | [File attributes](docs/assertions-file.md#file-attributes) |

@@ -363,22 +363,22 @@ bats_require_minimum_version 1.13.0
   skip_without_modes
 
   umask 022
-  assert_exact_mode "${BATS_HELPERS_MOCK_TMPDIR}" 700
+  assert_file_mode "${BATS_HELPERS_MOCK_TMPDIR}" 700
 
   mock_curl="$(mock_command "curl")"
   mock_set_side_effect "${mock_curl}" "touch '${BATS_TEST_TMPDIR}/side_effect'"
   curl example.com
 
-  assert_exact_mode "${mock_curl}.env.1" 600
-  assert_exact_mode "${mock_curl}.args.1" 600
-  assert_exact_mode "${BATS_HELPERS_MOCK_TMPDIR}/mock.log" 600
-  assert_exact_mode "${BATS_TEST_TMPDIR}/side_effect" 644
+  assert_file_mode "${mock_curl}.env.1" 600
+  assert_file_mode "${mock_curl}.args.1" 600
+  assert_file_mode "${BATS_HELPERS_MOCK_TMPDIR}/mock.log" 600
+  assert_file_mode "${BATS_TEST_TMPDIR}/side_effect" 644
 
   mock_touch="$(mock_command "touch")"
   mock_set_forward "${mock_touch}"
   touch "${BATS_TEST_TMPDIR}/forwarded"
 
-  assert_exact_mode "${BATS_TEST_TMPDIR}/forwarded" 644
+  assert_file_mode "${BATS_TEST_TMPDIR}/forwarded" 644
 }
 
 @test "A mock keeps the 'mask' variable of its caller" {
@@ -932,7 +932,7 @@ EOF
 
   echo "secret" | curl example.com
 
-  assert_exact_mode "${mock_curl}.stdin.1" 600
+  assert_file_mode "${mock_curl}.stdin.1" 600
 }
 
 @test "A mock without recording leaves STDIN to the caller" {

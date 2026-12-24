@@ -101,8 +101,8 @@ assert_pid_not_running() {
   process_start job touch "${BATS_TEST_TMPDIR}/created"
   retry_run 50 0.1 process_status job
 
-  assert_exact_mode "${BATS_TEST_TMPDIR}/created" 644
-  assert_exact_mode "${BATS_TEST_TMPDIR}/bats-helpers-process/job" 700
+  assert_file_mode "${BATS_TEST_TMPDIR}/created" 644
+  assert_file_mode "${BATS_TEST_TMPDIR}/bats-helpers-process/job" 700
 }
 
 @test "process_start with a name in use" {
