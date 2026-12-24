@@ -83,7 +83,7 @@ assert_output_contains $'\r'
 assert_output_not_contains $'\r'
 ```
 
-The equality assertions compare bytes, so a CRLF value does not equal its LF counterpart. That covers `assert_equal`, `assert_output`, `assert_stderr`, `assert_line`, `assert_any_line`, the file and directory equality assertions, and the `equals` mock matcher.
+The equality assertions compare bytes, so a CRLF value does not equal its LF counterpart. That covers `assert_equal`, `assert_output`, `assert_stderr`, `assert_line`, `assert_any_line`, the file and directory equality assertions, the snapshot and template assertions, and the `equals` mock matcher.
 
 ## Failures
 

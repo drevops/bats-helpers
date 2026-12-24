@@ -472,6 +472,62 @@ string_format_to_regex() {
 }
 
 ##
+# Reports whether every placeholder of a format string is known.
+#
+# Arguments:
+#   1. format: Format string, see 'string_format_to_regex'.
+#
+# Returns:
+#   0 when every placeholder is known, 1 when any is not.
+##
+_string_format_is_valid() {
+  local rest="${1}"
+  local placeholder
+
+  while true; do
+    case "${rest}" in *%*) ;; *) return 0 ;; esac
+
+    rest="${rest#*%}"
+    placeholder="${rest:0:1}"
+    rest="${rest:1}"
+
+    # 'case' and pattern substitution would follow the 'nocasematch' option of
+    # the consumer's shell.
+    if [ "${placeholder}" != "d" ] && [ "${placeholder}" != "f" ] && [ "${placeholder}" != "s" ] && [ "${placeholder}" != "%" ]; then
+      return 1
+    fi
+  done
+}
+
+##
+# Reports whether a regular expression matches a whole line, case-sensitively.
+#
+# Unlike 'string_match', a carriage return at the end of the line is part of the
+# text.
+#
+# Arguments:
+#   1. line: Line to match.
+#   2. regex: Extended regular expression.
+#
+# Returns:
+#   0 when the line matches, 1 when it does not.
+##
+_string_line_matches() {
+  case "${1}" in
+    *$'\r')
+      case "${2}" in *$'\r'*) ;; *) return 1 ;; esac
+      ;;
+  esac
+
+  string_match "${1}" "${2}" "regex" 1 "anywhere" || return 1
+
+  # A match is the leftmost and longest one, so it covers the whole line when
+  # any match does. Anchoring the expression would need a group around it, which
+  # shifts the numbers of its back-references.
+  [ "${BASH_REMATCH[0]}" = "${1}" ]
+}
+
+##
 # Asserts that a needle matches a haystack, reporting how on failure.
 #
 # Arguments:
