@@ -535,8 +535,8 @@ _file_assert_regular() {
 # Writes an attribute of a file.
 #
 # GNU and BusyBox 'stat' take a format with '-c', and BSD 'stat' takes one with
-# '-f'. The option is probed, because macOS can have GNU 'stat' on PATH. '-c'
-# is the one probed, because GNU 'stat' accepts '-f' with another meaning.
+# '-f'. The option is probed, because macOS can have GNU 'stat' on PATH. The
+# probe uses '-c', because GNU 'stat' accepts '-f' with another meaning.
 #
 # Arguments:
 #   1. format: Format for GNU and BusyBox 'stat'.
@@ -566,9 +566,8 @@ _file_stat() {
 # Asserts that a needle matches the contents of a file.
 #
 # A negated assertion passes for a file that does not exist, which cannot hold
-# the needle; a positive one asserts that the file exists first. Only a regular
-# file has contents to read, so a directory or a glob is rejected rather than
-# handed to 'cat'.
+# the needle. A positive one asserts that the file exists first. Only a regular
+# file has contents to read, so a directory or a glob is rejected.
 #
 # Arguments:
 #   1. subject: What the haystack is reported as - 'file'.
@@ -853,9 +852,8 @@ _file_dir_match_files() {
 # Asserts that a needle matches the contents of the files of a directory.
 #
 # A negated assertion passes for a directory that does not exist, which cannot
-# hold the needle; a positive one asserts that the directory exists first. The
-# files the needle matched are reported on the negated polarity, where they are
-# the evidence.
+# hold the needle. A positive one asserts that the directory exists first. A
+# failed negated assertion reports the files the needle matched.
 #
 # Arguments:
 #   1. negate: '1' to assert that the needle matches no file.
@@ -886,9 +884,8 @@ _file_assert_dir_match() {
     assert_dir_exists "${dir}" || return 1
   fi
 
-  # An expression that does not compile is an error rather than a mismatch, and
-  # is checked up front so that it cannot pass silently over a tree with no
-  # file to fail against.
+  # An expression that does not compile is an error, not a mismatch. It is
+  # checked first, because a tree without files would never compile it.
   if [ "${mode}" = "regex" ]; then
     local needle_status=0
     string_match "" "${needle}" "regex" "${case_sensitive}" "anywhere" || needle_status=$?
@@ -930,8 +927,8 @@ _file_assert_dir_match() {
     title="Directory does not ${verb} ${noun}"
   fi
 
-  # The setting that was in force is only worth naming when the other one would
-  # have decided the assertion the other way.
+  # The case setting is reported only when the opposite one would change the
+  # outcome.
   local opposite_case=$((1 - case_sensitive))
   local opposite_files
   opposite_files="$(_file_dir_match_files "${mode}" "${opposite_case}" "${dir}" "${needle}")"
@@ -1119,9 +1116,9 @@ assert_dir_not_matches_case() {
 ##
 # Raises the error a comparison command reported instead of comparing files.
 #
-# 'diff' and 'cmp' both answer "the files differ" with status 1 and report a
-# failure of their own with a higher one. Reading the two the same way would let
-# an unreadable file satisfy an assertion that the files differ.
+# 'diff' and 'cmp' exit with status 1 when the files differ and with a higher
+# one when they fail. Treating both alike would let an unreadable file satisfy
+# an assertion that the files differ.
 #
 # Arguments:
 #   1. status: Status the comparison command exited with.
@@ -1241,8 +1238,8 @@ _file_assert_equal() {
     *$'\n'"diff: "*) compare_status=2 ;;
   esac
 
-  # A comparison that could not run is checked before the outcome, so that its
-  # status is never read as a difference between the files.
+  # A comparison that could not run is checked first, so its status is not read
+  # as a difference between the files.
   _file_compare_failed "${compare_status}" "${difference}" || return 1
 
   if [ "${negate}" = 1 ]; then
@@ -1351,8 +1348,8 @@ _file_dirs_equal_one_way() {
   local target
   local other_target
   local file
-  # The walk runs in a process substitution, where its exit status is out of
-  # reach, so a failure is signalled in band with an empty record.
+  # The exit status of a process substitution is not available, so the walk
+  # reports a failure as an empty record.
   while IFS= read -r -d '' file; do
     if [ -z "${file}" ]; then
       flunk "Unable to list the files of directory '${dir}'."

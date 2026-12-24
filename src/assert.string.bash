@@ -627,8 +627,8 @@ _string_assert_match() {
     title="${subject_noun} does not ${verb} ${noun}"
   fi
 
-  # The setting that was in force is only worth naming when the other one would
-  # have decided the assertion the other way.
+  # The case setting is reported only when the opposite one would change the
+  # outcome.
   local opposite_case=$((1 - case_sensitive))
   local opposite_status=0
   string_match "${haystack}" "${pattern}" "${pattern_mode}" "${opposite_case}" "${anchor}" || opposite_status=$?

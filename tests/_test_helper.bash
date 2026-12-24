@@ -4,7 +4,6 @@
 # Common setup for the library's own tests.
 #
 
-# Load library.
 load '../load.bash'
 
 setup() {
@@ -17,14 +16,12 @@ setup() {
   esac
   # LCOV_EXCL_STOP
 
-  # Setup command mocking.
   mock_setup
 
-  # Assertions on the rendered reports compare plain text, so the tests that
-  # cover the colour decision itself opt back in rather than out.
+  # Assertions on the rendered reports compare plain text. The tests of the
+  # colour decision turn colour on themselves.
   export BATS_HELPERS_REPORT_COLOR=0
 
-  # Print debug information if "--verbose-run" is passed.
   # LCOV_EXCL_START
   if [ "${BATS_VERBOSE_RUN-}" = "1" ]; then
     echo "BATS_TEST_TMPDIR: ${BATS_TEST_TMPDIR}" >&3

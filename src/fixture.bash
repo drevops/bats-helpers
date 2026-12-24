@@ -207,9 +207,8 @@ fixture_assert_dir() {
     expected="${expected}${path}"$'\n'
     target="${dir}/${path}"
 
-    # The listing decides what the directory holds, so a symlink standing where
-    # the archive names a regular file is a difference rather than something to
-    # read through.
+    # Only the listing is checked, so a symlink in place of a regular file is a
+    # difference and is not followed.
     if ! _fixture_list_holds "${actual}" "${path}"; then
       if [ -L "${target}" ]; then
         summary="${summary}not a regular file: ${path}"$'\n'
@@ -589,9 +588,8 @@ _fixture_list_files() {
   local -a files=()
   local file
 
-  # The walk runs in a process substitution, where its exit status is out of
-  # reach, so a failure is signalled in band with an empty record - a shape no
-  # path printed below '.' can take.
+  # The exit status of a process substitution is not available, so the walk
+  # reports a failure as an empty record. A path below '.' is never empty.
   while IFS= read -r -d '' file; do
     if [ -z "${file}" ]; then
       flunk "Unable to list the files of fixture directory '${dir}'."
@@ -656,9 +654,9 @@ _fixture_validate_path() {
 ##
 # Validates that no component of a path below a directory is a symlink.
 #
-# A path is validated against what is already on disk, rather than against the
-# archive, because a symlink left by an earlier fixture or by the code under
-# test would send the write outside the directory.
+# The path is validated against the files on disk, because a symlink left by an
+# earlier fixture or by the code under test would send the write outside the
+# directory.
 #
 # Arguments:
 #   1. dir: Directory the path is relative to.
@@ -695,8 +693,8 @@ _fixture_validate_target() {
 ##
 # Reports whether a newline-delimited list holds a path.
 #
-# The list is matched as text rather than held as an array, so that a path of
-# '@' or '*' stays an ordinary value instead of becoming a subscript.
+# The list is matched as text, because a path of '@' or '*' would act as a
+# subscript of an array.
 #
 # Arguments:
 #   1. list: Newline-delimited list, opened and closed by a newline.

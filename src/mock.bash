@@ -64,9 +64,8 @@ _mock_resolve_tmp() {
     dir="${BATS_TEST_TMPDIR-}"
   fi
 
-  # The message is written directly rather than through 'flunk', because this is
-  # the one failure that fires when the sandbox path is empty, which is exactly
-  # what 'flunk' substitutes on.
+  # The message is written directly, because the path rewriting of 'flunk' needs
+  # the non-empty BATS_TEST_TMPDIR that is missing here.
   if [ -z "${dir}" ]; then
     echo "Mock directory cannot be resolved: 'BATS_TEST_TMPDIR' is not set. Set BATS_HELPERS_MOCK_TMPDIR to a writable directory." >&2
     return 1
@@ -111,9 +110,8 @@ _mock_path_record() {
 ##
 # Warns when PATH changed after the mocks were put on it.
 #
-# Code under test that rewrites PATH disables the mocking silently: the test
-# then passes while exercising the real system, which is the failure this
-# reports.
+# Code under test that rewrites PATH disables the mocking silently, so the test
+# can pass while it runs the real commands.
 #
 # Globals:
 #   PATH: Compared against the record.
@@ -285,9 +283,8 @@ _mock_write() {
   local src_dir="${2}"
   local log="${3}"
 
-  # Every path is quoted for the shell rather than interpolated raw: the
-  # directory holding it is consumer-supplied through BATS_HELPERS_MOCK_TMPDIR,
-  # so a name carrying shell syntax would otherwise run when the mock does.
+  # The directory comes from the consumer through BATS_HELPERS_MOCK_TMPDIR, so
+  # shell syntax in an unquoted path would run with the mock.
   local mock_quoted
   local src_dir_quoted
   local log_quoted
@@ -752,8 +749,7 @@ _mock_set_property() {
     '-') property_value="$(cat -)" ;;
   esac
 
-  # The value is written with 'printf' because 'echo' would read a value of
-  # '-n', '-e' or '-E' as one of its own flags and swallow it.
+  # 'echo' would read a value of '-n', '-e' or '-E' as an option.
   if [ -z "${n}" ]; then
     printf '%s\n' "${property_value}" >"${mock}.${property_name}"
 
@@ -849,8 +845,8 @@ mock_spec_arg() {
   local arg_num
   arg_num="$(cat "${spec}.arg_num")"
 
-  # A numeric position constrained twice would make the specification depend on
-  # which of the two constraints was consulted first.
+  # With 2 constraints on 1 position, the result would depend on which one is
+  # checked first.
   if [ "${position}" != "*" ]; then
     local i
     for ((i = 1; i <= arg_num; i++)); do
@@ -1074,8 +1070,7 @@ _mock_spec_set_property() {
     '-') property_value="$(cat -)" ;;
   esac
 
-  # The value is written with 'printf' because 'echo' would read a value of
-  # '-n', '-e' or '-E' as one of its own flags and swallow it.
+  # 'echo' would read a value of '-n', '-e' or '-E' as an option.
   printf '%s\n' "${property_value}" >"${spec}.${property_name}"
 }
 
@@ -2058,10 +2053,9 @@ mock_sandbox_enable() {
   BATS_HELPERS_MOCK_SANDBOX_REPORT="${sandbox}/report"
   export BATS_HELPERS_MOCK_SANDBOX_REPORT
 
-  # Bash consults this on every failed lookup. It is defined here rather than at
-  # file scope so that loading the library leaves the shell's lookups alone, and
-  # exported so that a Bash script under test reports the same way the test
-  # shell does.
+  # Bash calls this on every failed lookup. A definition at file scope would
+  # change the lookups of every shell that loads the library. The export applies
+  # it to the Bash scripts under test too.
   # shellcheck disable=SC2329 # Bash calls this itself on a failed lookup.
   command_not_found_handle() { _mock_sandbox_deny "$@"; }
   export -f _mock_sandbox_deny
@@ -2103,8 +2097,8 @@ mock_sandbox_allow() {
   local name
   local real
   for name in "$@"; do
-    # 'type -P' searches PATH even when a builtin or a function carries the same
-    # name, which is what the shim needs: a file to hand the call to.
+    # The shim needs a file to run, and 'type -P' searches PATH even when a
+    # builtin or a function has the same name.
     real="$(PATH="${real_path}" type -P "${name}")" || real=""
 
     case "${real}" in
@@ -2250,8 +2244,7 @@ _mock_sandbox_deny() {
 # and fixture helpers, the retry and TUI runners, the generated mocks and
 # 'run' itself keep working there. A test that needs one of them denied mocks
 # it: the mock directory comes first on PATH and shadows the link. 'git',
-# 'jq' and 'tar' are left out, because a mode that allows them by default
-# answers none of the questions it exists to answer.
+# 'jq' and 'tar' are left out, because the sandbox exists to report such calls.
 #
 # Outputs:
 #   STDOUT: The command names, separated by spaces.
@@ -2297,8 +2290,7 @@ _mock_sandbox_link_base() {
     [[ ${real} == /* ]] || continue
 
     if [ "${wrap}" = "1" ]; then
-      # The path comes from the consumer's PATH, so it is quoted for the shell
-      # rather than interpolated raw.
+      # The path comes from the consumer's PATH and can hold shell syntax.
       printf -v real_quoted '%q' "${real}"
       printf '#!/bin/bash\nexec %s "$@"\n' "${real_quoted}" >"${bin}/${name}"
       chmod +x "${bin}/${name}"
@@ -2351,9 +2343,8 @@ _mock_sandbox_write_shim() {
   local real="${3}"
   local report="${4}"
 
-  # Every value is quoted for the shell rather than interpolated raw, for the
-  # same reason '_mock_write' quotes: the directory holding them is
-  # consumer-supplied through BATS_HELPERS_MOCK_TMPDIR.
+  # The directory comes from the consumer through BATS_HELPERS_MOCK_TMPDIR, so
+  # shell syntax in an unquoted path would run with the shim.
   local name_quoted
   local real_quoted
   local report_quoted
@@ -3258,8 +3249,8 @@ _mock_names() {
 mock_assert_calls() {
   local expected=""
 
-  # The captured log carries no trailing newline, so the expectations are joined
-  # without one either and the two are comparable as they stand.
+  # The captured log has no trailing newline, so the expectations end without
+  # one too.
   if [ "$#" -gt 0 ]; then
     printf -v expected '%s\n' "$@"
     expected="${expected%$'\n'}"
@@ -3445,8 +3436,8 @@ _mock_assert_count() {
 ##
 # Asserts that every expectation of every mock was met.
 #
-# The sandbox is a property of the test rather than of one mock, so its report
-# is covered whichever mocks are named.
+# The sandbox belongs to the test and not to a mock, so its report is always
+# checked, whichever mocks are named.
 #
 # Arguments:
 #   1+. Mocks to verify. Optional, defaults to every mock of the test.
@@ -3483,8 +3474,8 @@ mock_verify() {
 
   mock_path_check
 
-  # A denied command is a hole in the test, so it fails the verification. An
-  # allowed one ran as the test asked it to and only has to stay visible.
+  # A denied command fails the verification. An allowed one ran on request, so
+  # it is only printed.
   while IFS= read -r problem; do
     problems+=("${problem}")
   done < <(mock_sandbox_report 'denied')

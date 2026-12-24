@@ -10,9 +10,8 @@
 # Each answer is submitted followed by a newline. An empty answer submits a
 # blank line, so a prompt can be left at its default.
 #
-# The script is given a deadline, so one that keeps asking after its answers are
-# spent is terminated and reported with everything it printed, rather than
-# blocking until the suite is killed.
+# A script that is still running at the deadline, such as one that keeps asking
+# after its last answer, is terminated and reported with everything it printed.
 #
 # Arguments:
 #   1+. answers: Answers to submit, one per argument, in the order the script
@@ -385,10 +384,9 @@ _tui_exec_pty() {
 # library supports. Both background jobs redirect their own streams and close
 # file descriptor 3, so neither can hold open the capture that 'run' reads from.
 #
-# Monitor mode gives the script a process group of its own, so that the deadline
-# reaches whatever the script started rather than only the script itself. The
-# group is signalled alongside the script rather than instead of it, so a shell
-# that did not honour the request still leaves a bounded run.
+# Monitor mode gives the script a process group of its own, so the deadline also
+# ends the processes the script started. The script is signalled as well as the
+# group, because a shell may not honour monitor mode.
 #
 # Arguments:
 #   1. script_path: Script to run.
@@ -423,8 +421,8 @@ _tui_exec() {
   local script_pid="$!"
   set +m
 
-  # The wait is broken into short sleeps so that killing the watchdog leaves at
-  # most a fraction of a second of it behind.
+  # Killing the watchdog leaves its current 'sleep' running, so each one is
+  # short.
   (
     while [ "$((SECONDS - start))" -lt "${timeout}" ]; do
       sleep 0.1
@@ -436,7 +434,7 @@ _tui_exec() {
     kill -TERM -- -"${script_pid}" 2>/dev/null || true
     kill -TERM "${script_pid}" 2>/dev/null || true
 
-    # A script that traps the first signal is not given the choice twice.
+    # A script can trap SIGTERM but not SIGKILL.
     sleep 1
     kill -KILL -- -"${script_pid}" 2>/dev/null || true
     kill -KILL "${script_pid}" 2>/dev/null || true
@@ -485,20 +483,17 @@ tui_assert_prompts_case() {
 ##
 # Asserts that the captured output holds the prompts in order.
 #
-# Each prompt is searched for in what is left of the output after the prompt
-# before it matched, so a sequence that appears in another order is reported
-# rather than passing. The number of prompts must match the number of answers
-# the last run submitted, which is what catches an answer landing against the
-# wrong prompt.
+# Each prompt is searched for in the output that follows the previous match, so
+# prompts in another order fail the assertion. The number of prompts must match
+# the number of answers the last run submitted, so an answer given to the wrong
+# prompt is detected.
 #
-# Nothing in the output marks a prompt as one, so a script that echoes its
-# answers back can satisfy a prompt with an answer holding the same text. Prompt
-# text an answer cannot contain is what keeps the assertion honest.
+# The output does not mark prompts, so a script that echoes its answers can
+# satisfy a prompt with an answer that holds the same text. Use prompt text that
+# no answer contains.
 #
-# A sensitive match is a subset of an insensitive one and there is no negated
-# form, so the failure note naming the case setting as decisive can only fire
-# for a case-sensitive search: a prompt an insensitive search misses is absent
-# under either setting.
+# A prompt that an insensitive search misses is absent under either setting, so
+# only a case-sensitive search can report the case setting as decisive.
 #
 # Arguments:
 #   1. case_sensitive: '1' to match case-sensitively, '0' to ignore case.
@@ -545,9 +540,8 @@ _tui_prompts_assert_match() {
     haystack="${remaining}"
     needle="${prompt}"
 
-    # Folding both sides is what makes the position of the match, rather than
-    # only its presence, available for an insensitive comparison: prefix removal
-    # does not honour 'nocasematch'.
+    # Prefix removal gives the position of the match but does not honour
+    # 'nocasematch', so both sides are folded.
     if [ "${case_sensitive}" != "1" ]; then
       haystack="${haystack,,}"
       needle="${needle,,}"
@@ -558,8 +552,8 @@ _tui_prompts_assert_match() {
     prefix="${haystack%%"${needle}"*}"
 
     if [ "${#prefix}" -eq "${#haystack}" ]; then
-      # The setting that was in force is only worth naming when the other one
-      # would have found the prompt.
+      # The case setting is reported only when the opposite one would find the
+      # prompt.
       local opposite_case=$((1 - case_sensitive))
       local case_decided=0
       string_match "${remaining}" "${prompt}" "literal" "${opposite_case}" "anywhere" && case_decided=1

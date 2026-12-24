@@ -108,9 +108,8 @@ cleanup_run() {
   local i
   for ((i = ${#commands[@]} - 1; i >= 0; i--)); do
     command_status=0
-    # 'eval' undoes the quoting 'cleanup_register' applied, turning the line
-    # back into the argument vector it was registered with. Running the line
-    # unevaluated would look for one command named after the whole of it.
+    # 'eval' undoes the quoting that 'cleanup_register' applied. Without it,
+    # Bash would look for 1 command named after the whole line.
     eval "${commands[i]}" || command_status="$?"
 
     if [ "${command_status}" -ne 0 ]; then

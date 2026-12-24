@@ -116,8 +116,8 @@ steps_run() {
 
       _steps_debug_sub "PARSE: STARTED"
 
-      # A step is split with 'read', which stops at the first newline, so a step
-      # holding one would lose its status, output and side effect in silence.
+      # 'read' stops at the first newline, so a step that holds one would lose
+      # its status, output and side effect without an error.
       case "${item}" in
         *$'\n'*)
           flunk "A command step must be a single line. Continue a long step with '\\' and write a newline in the output as '\\n'."

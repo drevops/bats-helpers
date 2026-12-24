@@ -76,8 +76,7 @@ report_trace_wrapper() {
   assert_output_contains ': report_trace_assert'
   assert_output_contains '${PWD}/tests/assert.base.bats'
 
-  # The library reaches its own report through several frames, none of which
-  # tell the reader anything about their own code.
+  # The frames of the library are left out of the stack trace.
   assert_output_not_contains ": flunk"
   assert_output_not_contains ": format_error"
   assert_output_not_contains "bats-exec-test"

@@ -488,7 +488,7 @@ load _test_helper
 }
 
 @test "_string_assert_match" {
-  # A needle spelled like an option is just a needle.
+  # A needle spelled like an option is matched as text.
   assert_string_contains "the --regex option" "--regex"
   assert_string_contains "some -- text" "--"
 
@@ -515,8 +515,8 @@ load _test_helper
 }
 
 # A report carries the string it was given, so each case clears the capture the
-# previous 'run' left behind. Without that, an assertion below could be
-# satisfied by the text of an earlier failure rather than by the one it names.
+# previous 'run' left behind. Otherwise the text of an earlier failure could
+# satisfy a later assertion.
 @test "Failure report names the match mode and the case sensitivity" {
   output=""
   run assert_string_contains_case "some text" "SOME"

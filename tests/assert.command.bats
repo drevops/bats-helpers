@@ -10,8 +10,8 @@ load _test_helper
 bats_require_minimum_version 1.13.0
 
 # A report carries the captured output, so each case clears the capture the
-# previous 'run' left behind. Without that, an assertion below could be
-# satisfied by the text of an earlier failure rather than by the one it names.
+# previous 'run' left behind. Otherwise the text of an earlier failure could
+# satisfy a later assertion.
 @test "assert_success" {
   status=0
   assert_success
@@ -214,8 +214,7 @@ bats_require_minimum_version 1.13.0
   status=2
   assert_status 2
 
-  # A real signal death, so that the 128 offset is asserted end to end and not
-  # only against a status the test wrote itself.
+  # A real signal checks the 128 offset against the status that Bash sets.
   run bash -c 'kill -KILL $$'
   assert_status 137
 

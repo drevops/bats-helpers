@@ -2526,8 +2526,8 @@ strict_stop_run() {
 
   curl --version
 
-  # 'diff', 'cat' and 'sed' back these three, so passing here is what proves the
-  # commands the library itself runs stayed available.
+  # These assertions run 'diff', 'cat' and 'sed', so they pass only when the
+  # commands of the library stay available.
   mock_assert_calls "curl '--version'"
   mock_verify
 
