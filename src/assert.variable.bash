@@ -370,7 +370,7 @@ _array_assert_has() {
     _array_title="Array has the ${_array_subject}, but should not"
   fi
 
-  format_error "${_array_title}" "array" "${1}" "${_array_subject}" "$(_array_list "${2}")" "elements" "$(_array_list_keyed)" | flunk
+  format_error "${_array_title}" "array" "${1}" "${_array_subject}" "${2}" "elements" "$(_array_list_keyed)" | flunk
 }
 
 ##

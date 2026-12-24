@@ -227,7 +227,7 @@ load _test_helper
 
   run assert_array_has_element map "first"
   assert_failure
-  assert_output_contains_case "element  : 'first'"
+  assert_output_contains_case "element  : first"
   assert_output_contains_case "elements : ['first'] 'x y'"
 }
 
@@ -278,7 +278,7 @@ load _test_helper
   run assert_array_not_has_key map "name"
   assert_failure
   assert_output_contains_case "-- Array has the key, but should not --"
-  assert_output_contains_case "key      : 'name'"
+  assert_output_contains_case "key      : name"
 }
 
 @test "assert_array_has_length" {

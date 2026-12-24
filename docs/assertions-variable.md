@@ -71,14 +71,14 @@ Elements and keys compare 1 by 1 and exactly, so `("a b")` and `("a" "b")` are d
 
 `assert_array_equal` ignores the indexes of an indexed array, so gaps between them don't matter. Bash keeps no order for an associative array, so its elements are compared in the byte order of their keys: `db` comes before `web` in the example above.
 
-A failure lists 1 element per line. Each one is in single quotes, with a line break shown as `\n` and a tab as `\t`:
+A failure lists the elements of the array 1 per line. Each one is in single quotes, with a line break shown as `\n` and a tab as `\t`:
 
 ```text
 -- Array does not have the element --
 array (1 line):
 hosts
 element (1 line):
-'web 3'
+web 3
 elements (2 lines):
 [0] 'web 1'
 [1] 'web 2'
