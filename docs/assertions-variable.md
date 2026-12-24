@@ -122,7 +122,7 @@ When the function sets some variables on purpose, list them in the first argumen
 assert_function_not_leaks_except "APP_ENV hosts" load_config "app.conf"
 ```
 
-The assertion calls the function in the shell of the test, so the variables it sets and its other effects stay in place for the rest of the test.
+The assertion calls the function in the shell of the test, so everything the function changes stays changed for the rest of the test.
 
 The assertion also fails when the function fails, because a function that stops early might not reach the leak. To check a function that is meant to fail, wrap it:
 
@@ -138,10 +138,10 @@ The assertions ignore these variables:
 
 - Variables Bash changes by itself, such as `RANDOM`, `SECONDS`, `LINENO`, `PIPESTATUS` and `BASH_*`.
 - `PWD`, `OLDPWD` and `DIRSTACK`, which follow the current directory, and `LINES` and `COLUMNS`, which follow the size of the terminal.
-- `SHELLOPTS` and `BASHOPTS`, so a shell option that the function changes isn't reported.
+- `SHELLOPTS` and `BASHOPTS`, which list the shell options. A function can change an option and still pass.
 - Names that start with `BATS_`, which covers bats-core and this library.
 
-The assertions report the variables that some commands set, so the function has to make them local: `getopts` sets `OPTIND` and `OPTARG`, and `read` without a name sets `REPLY`. They also report `output`, `status` and `lines`, because a function that leaks one of them overwrites the result of `run` in your test.
+Every other variable is reported. That includes `OPTIND` and `OPTARG`, which `getopts` sets, and `REPLY`, which `read` sets when it gets no name. Declare them with `local` in a function that uses these commands. It also includes `output`, `status` and `lines`, because a function that leaks one of them overwrites the result of `run` in your test.
 
 ## Errors
 
@@ -150,7 +150,7 @@ These fail every assertion that meets them, including the `not_` ones:
 - A name that isn't a valid variable name, such as `hosts[0]`.
 - A name reference made with `declare -n`, for the assertions that take a variable or an array. Pass the name of the variable it refers to.
 - A variable that isn't set or isn't an array, for the array assertions.
-- A name that isn't a function, for the leak assertions. A command such as `ls` runs in its own process and can't leak.
+- A name that isn't a function, such as `ls`, for the leak assertions.
 
 ## Variable names
 
