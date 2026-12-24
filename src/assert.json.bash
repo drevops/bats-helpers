@@ -256,6 +256,8 @@ _json_path_query() {
   # Reading a missing key returns 'null', so each step of the path is checked
   # for existence instead.
   # shellcheck disable=SC2016 # The variables belong to jq.
+  # kcov counts each line of a multi-line string as a line of code.
+  # LCOV_EXCL_START
   local program='
     reduce $keys[] as $key ({found: true, value: .};
       .value as $value
@@ -269,6 +271,7 @@ _json_path_query() {
     )
     | if .found then true, .value else false end
   '
+  # LCOV_EXCL_STOP
 
   local result
   result="$(_json_run "${json}" --sort-keys "(null | path(${path})) as \$keys | ${program}")" || result="error: ${result}"
