@@ -46,6 +46,11 @@ assert_custom_trace_in_value() {
   format_error "Log is wrong" "log" $'before\n-- stack trace --\nafter' | flunk
 }
 
+assert_custom_banner() {
+  _report_banner $'-- Some title --\nfirst\nsecond'
+  return 1
+}
+
 assert_custom_diff() {
   format_error "Values differ" "expected" $'a\nb' "actual" $'a\nc' | flunk
 }
@@ -343,9 +348,8 @@ assert_custom_reads_result() {
 @test "Assertion checks trace each conditional on one line" {
   local trace="${BATS_TEST_TMPDIR}/trace"
 
-  trace_run "${trace}" assert_assertion_fails_with_title $'Two\nlines' assert_custom_diff
-  trace_run "${trace}" assert_assertion_fails_contains $'two\nlines' assert_custom_diff
-  trace_run "${trace}" assert_assertion_passes assert_custom_diff
+  trace_run "${trace}" assert_assertion_fails_with_title "Some title" assert_custom_banner
+  trace_run "${trace}" assert_assertion_fails_contains $'first\nsecond' assert_custom_banner
 
   assert_trace_single_line "${trace}" "_assertion_parse_output"
 }

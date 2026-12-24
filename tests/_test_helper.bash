@@ -64,6 +64,9 @@ trace_run() {
 
   # The subshell keeps the outer trace descriptor, which kcov reads, open.
   (
+    # The debug trap of bats-core would add its own commands to the trace for
+    # every command, and kcov holds all of it in memory.
+    trap - DEBUG
     exec 3>>"${trace}"
     BASH_XTRACEFD=3
     PS4='+ '
