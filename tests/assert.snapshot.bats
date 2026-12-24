@@ -413,6 +413,14 @@ snapshot_update() {
   run assert_string_equals_snapshot "value"
   assert_failure
   assert_output_contains_case "leads through the symlink"
+
+  rm "${snapshot_dir}"
+  ln -s "${outside}/record" "${BATS_TEST_TMPDIR}/bats-helpers-snapshots"
+  run assert_string_equals_snapshot "value"
+  assert_failure
+  assert_output_contains_case "is a symlink or belongs to another user."
+  assert_file_not_exists "${outside}/record"
+  assert_file_not_exists "${snapshot_file}"
 }
 
 @test "Snapshot files of a real test file" {

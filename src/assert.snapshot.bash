@@ -124,6 +124,11 @@ _snapshot_assert() {
   local update=0
   [ "${BATS_HELPERS_SNAPSHOT_UPDATE-}" = "1" ] && update=1
 
+  if [ "${update}" = "1" ] && ! _file_is_owned "${BATS_TEST_TMPDIR}/bats-helpers-snapshots"; then
+    flunk "Snapshot record '${BATS_TEST_TMPDIR}/bats-helpers-snapshots' is a symlink or belongs to another user."
+    return 1
+  fi
+
   local noun
   noun="$(_string_subject_noun "${subject}")"
 
