@@ -35,6 +35,7 @@
 ## ✨ Features
 
 - Assertions for command output, its individual lines, exit status, standard error, strings, numbers, variables, arrays, files, directories, git repositories and JSON documents.
+- Detection of the variables that a function leaks because of a missing `local`.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Explicit removal of colours and other ANSI escape sequences, so coloured output can be asserted on as plain text.
 - Snapshot assertions that keep long expected values in files beside the test, with placeholders and an update mode.
@@ -109,7 +110,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Line assertions](docs/assertions-line.md)        | [`src/assert.line.bash`](src/assert.line.bash)          | Individual lines of a captured stream, by index, by any line and by count |
 | [String assertions](docs/assertions-string.md)    | [`src/assert.string.bash`](src/assert.string.bash)      | Plain strings, and the string utilities behind the assertions        |
 | [Number assertions](docs/assertions-number.md)    | [`src/assert.number.bash`](src/assert.number.bash)      | Comparisons of integers and decimals with a bound, a range or a tolerance |
-| [Variable assertions](docs/assertions-variable.md) | [`src/assert.variable.bash`](src/assert.variable.bash) | Variables and arrays of the test shell, taken by name |
+| [Variable assertions](docs/assertions-variable.md) | [`src/assert.variable.bash`](src/assert.variable.bash) | Variables and arrays of the test shell, taken by name, and the variables a function leaks |
 | [File assertions](docs/assertions-file.md)        | [`src/assert.file.bash`](src/assert.file.bash)          | Files, directories and symbolic links                                |
 | [Git assertions](docs/assertions-git.md)          | [`src/assert.git.bash`](src/assert.git.bash)            | Git repositories and the files they track                            |
 | [JSON assertions](docs/assertions-json.md)        | [`src/assert.json.bash`](src/assert.json.bash)          | JSON documents and the values at their paths                         |
@@ -183,6 +184,8 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_array_not_has_key` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array does not have a key | [Arrays](docs/assertions-variable.md#arrays) |
 | `assert_array_has_length` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array has a number of elements | [Arrays](docs/assertions-variable.md#arrays) |
 | `assert_array_not_has_length` | [assert.variable.bash](src/assert.variable.bash) | Asserts that an array does not have a number of elements | [Arrays](docs/assertions-variable.md#arrays) |
+| `assert_function_not_leaks` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a function does not add, change or remove a variable outside it | [Leaked variables](docs/assertions-variable.md#leaked-variables) |
+| `assert_function_not_leaks_except` | [assert.variable.bash](src/assert.variable.bash) | Asserts that a function adds, changes or removes only the listed variables | [Leaked variables](docs/assertions-variable.md#leaked-variables) |
 | `assert_success` | [assert.command.bash](src/assert.command.bash) | Asserts that a command succeeds | [Command assertions](docs/assertions-command.md#output) |
 | `assert_failure` | [assert.command.bash](src/assert.command.bash) | Asserts that a command fails | [Command assertions](docs/assertions-command.md#output) |
 | `assert_output` | [assert.command.bash](src/assert.command.bash) | Asserts that a command outputs an exact string | [Command assertions](docs/assertions-command.md#output) |

@@ -1,6 +1,6 @@
 # Variable assertions
 
-Assertions for shell variables and arrays, taken by name.
+Assertions for shell variables and arrays, taken by name, and for the variables a function leaks.
 
 Source: [`src/assert.variable.bash`](../src/assert.variable.bash)
 
@@ -87,16 +87,73 @@ elements (2 lines):
 
 `assert_array_equal` shows a diff of the 2 lists instead.
 
+## Leaked variables
+
+| Function Name                       | Description                                                                   | Arguments                        |
+|-------------------------------------|-------------------------------------------------------------------------------|----------------------------------|
+| `assert_function_not_leaks`         | Asserts that a function does not add, change or remove a variable outside it  | `function`, `[args...]`          |
+| `assert_function_not_leaks_except`  | Asserts that a function adds, changes or removes only the listed variables    | `names`, `function`, `[args...]` |
+
+A function that forgets `local` changes the variables of its caller. Pass the function and its arguments to check that it doesn't:
+
+```bash
+version_bump() {
+  part="${1##*.}"
+  echo "${1%.*}.$((part + 1))"
+}
+
+assert_function_not_leaks version_bump "1.2.3"
+```
+
+This fails, because `part` needs a `local`. The report shows the declaration of each variable:
+
+```text
+-- Function leaks variables, but should not --
+function : version_bump
+added    : declare -- part="3"
+--
+```
+
+The report lists a changed variable under `changed`, with its declarations before and after the call under `expected` and `actual`. It lists an unset variable under `removed`. Exporting a variable counts as a change too.
+
+When the function sets some variables on purpose, list them in the first argument, separated by spaces. A listed variable can also stay the same:
+
+```bash
+assert_function_not_leaks_except "APP_ENV hosts" load_config "app.conf"
+```
+
+The assertion calls the function in the shell of the test, so everything the function changes stays changed for the rest of the test.
+
+The assertion also fails when the function fails, because a function that stops early might not reach the leak. To check a function that is meant to fail, wrap it:
+
+```bash
+deploy_fails() { ! deploy "missing"; }
+
+assert_function_not_leaks deploy_fails
+```
+
+### Ignored variables
+
+The assertions ignore these variables:
+
+- Variables Bash changes by itself, such as `RANDOM`, `SECONDS`, `LINENO`, `PIPESTATUS` and `BASH_*`.
+- `PWD`, `OLDPWD` and `DIRSTACK`, which follow the current directory, and `LINES` and `COLUMNS`, which follow the size of the terminal.
+- `SHELLOPTS` and `BASHOPTS`, which list the shell options. A function can change an option and still pass.
+- Names that start with `BATS_`, which covers bats-core and this library.
+
+Every other variable is reported. That includes `OPTIND` and `OPTARG`, which `getopts` sets, and `REPLY`, which `read` sets when it gets no name. Declare them with `local` in a function that uses these commands. It also includes `output`, `status` and `lines`, because a function that leaks one of them overwrites the result of `run` in your test.
+
 ## Errors
 
 These fail every assertion that meets them, including the `not_` ones:
 
 - A name that isn't a valid variable name, such as `hosts[0]`.
-- A name reference made with `declare -n`. Pass the name of the variable it refers to.
+- A name reference made with `declare -n`, for the assertions that take a variable or an array. Pass the name of the variable it refers to.
 - A variable that isn't set or isn't an array, for the array assertions.
+- A name that isn't a function, such as `ls`, for the leak assertions.
 
 ## Variable names
 
-Any name works, except names that start with `_variable_` or `_array_`. The assertions use those for their own variables.
+Any name works, except names that start with `_variable_` or `_array_`. The assertions use those for their own variables, and the leak assertions ignore them.
 
 Read-only global variables have 1 limit. When an assertion fails and a read-only global is called `title`, `message`, `text` or another name the [failure reporting](failure-reporting.md) uses, the test still fails, but Bash prints `readonly variable` errors in place of the report.
