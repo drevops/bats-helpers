@@ -195,10 +195,8 @@ bats_require_minimum_version 1.13.0
   assert_failure
   assert_output_contains "status : 127 (command not found)"
 
-  local script="${BATS_TEST_TMPDIR}/not-executable.sh"
-  touch "${script}"
-  chmod 644 "${script}"
-  run -126 "${script}"
+  # Windows ignores the mode of a file, but no platform executes a directory.
+  run -126 "${BATS_TEST_TMPDIR}"
   run assert_failure_clean
   assert_failure
   assert_output_contains "status : 126 (command not executable)"
