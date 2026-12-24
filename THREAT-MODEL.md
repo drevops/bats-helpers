@@ -87,7 +87,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 ### S4 Files and fixtures
 
-- paths: `src/fixture.bash`, `src/file.bash`, `src/assert.file.bash`, `src/assert.git.bash`, `src/assert.snapshot.bash`
+- paths: `src/fixture.bash`, `src/file.bash`, `src/env.bash`, `src/assert.file.bash`, `src/assert.git.bash`, `src/assert.snapshot.bash`
 - reached by: P3, P4
 - input: P4 controls directory names, archives, `path=content` pairs, expressions, snapshot names and update mode. P3 controls the values compared with snapshots, and the files and symlinks already in a directory.
 - invariants:

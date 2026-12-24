@@ -416,13 +416,7 @@ _fixture_git() {
     unset GIT_TEMPLATE_DIR GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 
     export GIT_CONFIG_GLOBAL=/dev/null
-    export GIT_CONFIG_NOSYSTEM=1
-    export GIT_ATTR_NOSYSTEM=1
-
-    # Git before 2.32 ignores 'GIT_CONFIG_GLOBAL' and reads the global
-    # configuration from the home directory.
-    export HOME=/dev/null
-    export XDG_CONFIG_HOME=/dev/null
+    _env_isolate_git "" /dev/null
 
     # Git reads the ignore and attributes files of the user from their default
     # locations even without a global configuration.
