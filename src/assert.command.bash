@@ -174,7 +174,7 @@ assert_status_command_not_found() {
 #   1. expected: Value to validate.
 ##
 _command_validate_status() {
-  if ! [[ ${1-} =~ ^[0-9]+$ ]] || [ "${1}" -gt 255 ]; then
+  if ! [[ ${1-} =~ ^0*[0-9]{1,3}$ ]] || [ "${1}" -gt 255 ]; then
     flunk "Exit status '${1-}' is not an integer between 0 and 255."
     return 1
   fi

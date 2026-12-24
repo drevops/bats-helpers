@@ -525,7 +525,7 @@ provide_matrix_triples() {
     assert_any_line "Error: Failed for set 0: malformed case"
 
     local invalid_status
-    for invalid_status in "" "abc" "-1" "256"; do
+    for invalid_status in "" "abc" "-1" "256" "99999999999999999999"; do
       malformed_args=("bad" "${invalid_status}" "42" "Valid: [42]")
       run dataprovider_run_cases "validate_number" "${cases_func}"
       assert_failure
