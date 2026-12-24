@@ -256,8 +256,9 @@ actual   : took %d ms (format) (literal)"
 
   run assert_string_equals_template $'a\nb (regex)\r' $'a\nb (regex)\r'
   assert_failure
-  assert_output_contains_case "-b (regex)^M
-+b (regex) (literal)^M"
+  # Git Bash drops the carriage returns from the report.
+  assert_output_contains_case "-b (regex)"
+  assert_output_contains_case "+b (regex) (literal)"
 }
 
 @test "Template line endings" {
