@@ -111,7 +111,7 @@ A script that the test runs as a child Bash process calls the mock too. If that 
 
 A few things differ from the original function:
 
-- The mock runs in its own process, so a [side effect](#setup-functions) can't change variables in the calling shell, and it sees only exported ones.
+- The mock runs in its own process, so a [side effect](#setup-functions) can't change variables in the calling shell. It can read only the exported ones.
 - `mock_set_forward` isn't available, because the mock's process can't reach the original function.
 - Inside a restored function, `BASH_SOURCE` no longer names the file that first defined it. Restore a function that locates files this way by sourcing its file again.
 
