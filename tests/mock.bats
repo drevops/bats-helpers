@@ -2212,6 +2212,244 @@ EOF
 }
 
 ##
+## Stopping on a rejected call.
+##
+
+##
+# Mocks 'git' so that it rejects 'log', and runs a script that calls it.
+#
+# Arguments:
+#   1. code: Code of the script.
+#   2. stop: '1' to stop the script on a rejected call. Optional, defaults
+#      to '1'.
+##
+strict_stop_run() {
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  mock_set_strict_stop "${mock_git}" "${2:-1}"
+
+  printf '#!/usr/bin/env bash\ngit status\n%s\necho "after"\n' "${1}" >"${BATS_TEST_TMPDIR}/script.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/script.sh"
+
+  run "${BATS_TEST_TMPDIR}/script.sh"
+}
+
+@test "mock_set_strict_stop stops the script at the rejected call" {
+  local -a scripts=(
+    'git log || echo "fallback"'
+    'if ! git log; then echo "fallback"; fi'
+    'git log | cat || echo "fallback"'
+    'echo "input" | git log || echo "fallback"'
+    'value="$(git log)" || echo "fallback"'
+    'value="$(git log | cat)"; echo "fallback"'
+    '(git log || echo "fallback")'
+    '( (git log; echo "fallback") | cat; echo "fallback")'
+    'bash -c "git log || echo fallback; echo fallback"'
+    'call() { git log || echo "fallback"; }; call'
+  )
+
+  local script
+  for script in "${scripts[@]}"; do
+    strict_stop_run "${script}"
+    assert_equal 143 "${status}"
+    assert_output_contains "Mock 'git' received a call that no expectation covers: git 'log'"
+    assert_output_not_contains "fallback"
+    assert_output_not_contains "after"
+    assert_equal 2 "$(mock_get_call_num "${mock_git}")"
+
+    run mock_verify "${mock_git}"
+    assert_failure
+    assert_output_contains "Mock 'git' received a call that no expectation covers: git 'log'"
+  done
+}
+
+@test "A rejected call does not stop the script by default" {
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  git status
+
+  run bash -c 'git log || echo "fallback"'
+  assert_success
+  assert_output_contains "received a call that no expectation covers"
+  assert_output_contains "fallback"
+
+  strict_stop_run 'git log || echo "fallback"' 0
+  assert_success
+  assert_output_contains "fallback"
+  assert_output_contains "after"
+}
+
+@test "BATS_HELPERS_MOCK_STRICT_STOP" {
+  export BATS_HELPERS_MOCK_STRICT_STOP=1
+
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  git status
+
+  run bash -c 'git log || echo "fallback"'
+  assert_equal 143 "${status}"
+  assert_output_not_contains "fallback"
+
+  mock_set_strict_stop "${mock_git}" 0
+
+  run bash -c 'git log || echo "fallback"'
+  assert_success
+  assert_output_contains "fallback"
+}
+
+@test "mock_set_strict_stop has no effect on a permissive mock" {
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  mock_set_strict "${mock_git}" 0
+  mock_set_strict_stop "${mock_git}"
+
+  run bash -c 'git status; git log; echo "after"'
+  assert_success
+  assert_output "after"
+}
+
+@test "mock_set_strict_stop with invalid arguments" {
+  mock_git="$(mock_command "git")"
+
+  run mock_set_strict_stop "${mock_git}" "yes"
+  assert_failure
+  assert_output_contains "Stopping on a rejected call must be '0' or '1', got 'yes'."
+
+  run mock_set_strict_stop "${BATS_TEST_TMPDIR}/not_a_mock"
+  assert_failure
+  assert_output_contains "does not exist. Create it with 'mock_command' first."
+
+  run _mock_strict_stop_enabled "${BATS_TEST_TMPDIR}/not_a_mock"
+  assert_failure
+}
+
+@test "mock_set_strict_stop runs the traps of the script" {
+  strict_stop_run 'trap "echo cleaned" EXIT; git log || echo "fallback"'
+  assert_equal 143 "${status}"
+  assert_output_contains "cleaned"
+  assert_output_not_contains "fallback"
+
+  strict_stop_run 'trap "exit 3" TERM; git log || echo "fallback"'
+  assert_equal 3 "${status}"
+  assert_output_not_contains "fallback"
+
+  # A script that handles the signal without exiting carries on.
+  strict_stop_run 'trap "echo handled" TERM; git log || echo "fallback"'
+  assert_success
+  assert_output_contains "handled"
+  assert_output_contains "fallback"
+}
+
+@test "mock_set_strict_stop does not signal BATS" {
+  run "${BATS_ROOT}/bin/bats" --tap "${BATS_TEST_DIRNAME}/fixtures/mock_strict_stop.bats"
+  assert_failure
+  assert_output_contains_case "not ok 1 direct call"
+  assert_output_contains_case "Mock 'git' received a call that no expectation covers: git 'log'"
+  assert_output_contains_case "still running"
+  assert_output_contains_case "ok 3 call under run"
+  assert_output_not_contains_case "not ok 3"
+  assert_output_contains_case "ok 4 call from a script"
+  assert_output_not_contains_case "not ok 4"
+  assert_output_contains_case "ok 5 last test"
+}
+
+@test "mock_set_strict_stop with a mocked function" {
+  local mock_notify
+  notify() { :; }
+  mock_function "notify" mock_notify
+  mock_set_status "${mock_notify}" 0 1
+  mock_set_strict_stop "${mock_notify}"
+
+  notify
+
+  # The caller is a subshell of the test, which is a BATS process.
+  run notify "again"
+  assert_equal 1 "${status}"
+
+  run bash -c 'notify "again" || echo "fallback"'
+  assert_equal 143 "${status}"
+  assert_output_not_contains "fallback"
+}
+
+@test "mock_set_strict_stop in sandbox mode with a mocked 'ps'" {
+  mock_ps="$(mock_command "ps")"
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  mock_set_strict_stop "${mock_git}"
+  mock_sandbox_enable
+
+  run bash -c 'git status; git log || echo "fallback"'
+  mock_sandbox_disable
+
+  assert_equal 143 "${status}"
+  assert_output_not_contains "fallback"
+  assert_equal 0 "$(mock_get_call_num "${mock_ps}")"
+}
+
+@test "mock_set_strict_stop with a background process" {
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  mock_set_strict_stop "${mock_git}"
+
+  process_start job bash -c 'git status; git log || echo "fallback"'
+  retry_run 100 0.1 process_status job
+
+  run process_status job
+  assert_output 143
+
+  run process_output job
+  assert_output_contains "received a call that no expectation covers"
+  assert_output_not_contains "fallback"
+}
+
+@test "mock_set_strict_stop with a caller that outlived the script" {
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  mock_set_strict_stop "${mock_git}"
+  git status
+
+  # BATS is not an ancestor of the call, so nothing is signalled.
+  bash -c '(sleep 0.5; git log; touch "${1}") >/dev/null 2>&1 3>&- &' _ "${BATS_TEST_TMPDIR}/fallback"
+  retry_run 100 0.1 test -e "${BATS_TEST_TMPDIR}/fallback"
+  assert_equal 2 "$(mock_get_call_num "${mock_git}")"
+}
+
+@test "mock_set_strict_stop with a pseudo-terminal" {
+  # LCOV_EXCL_START
+  case "$(uname)" in
+    MINGW* | MSYS* | CYGWIN*) skip "Pseudo-terminals are not available on this platform." ;;
+  esac
+  # LCOV_EXCL_STOP
+
+  strict_stop_run 'git log || echo "fallback"'
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/script.sh"
+
+  tui_run_pty
+  assert_equal 143 "${status}"
+  assert_output_contains "received a call that no expectation covers"
+  assert_output_not_contains "fallback"
+}
+
+@test "_mock_process_parent" {
+  assert_equal "${PPID}" "$(_mock_process_parent "$$")"
+
+  run _mock_process_parent 99999999
+  assert_success
+  assert_output ""
+}
+
+@test "_mock_process_is_harness" {
+  _mock_process_is_harness "$$"
+  _mock_process_is_harness 99999999
+
+  sleep 60 3>&- &
+  local pid="$!"
+  # The new process has the command line of BATS until it runs 'sleep'.
+  retry_run 50 0.1 eval "! _mock_process_is_harness ${pid}"
+  kill "${pid}"
+}
+
+##
 ## Sandbox mode.
 ##
 ## Every test here disables the sandbox before it ends, so that the assertions

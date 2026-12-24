@@ -47,6 +47,7 @@
 - An ordered log of every mocked call, asserted as a full sequence, as a partial order or by the number of calls.
 - Suggested argument specifications, steps and call assertions, generated from the recorded calls.
 - Mock expectations that fail the test when they go unused or when an unanticipated call arrives.
+- An opt-in setting that stops the script under test at an unanticipated call, before it can run a fallback.
 - An opt-in sandbox mode where an unmocked command is denied by name, with an allow-list for the commands that must run for real and a report of everything that left the mock boundary.
 - Step runner for sequences of mocked calls and output assertions.
 - Deferred cleanup registered next to the code that created the thing it removes.
@@ -378,6 +379,7 @@ This table lists every public function. Each name links to the file that defines
 | [`mock_set_status`](src/mock.bash) | Sets the exit status of the mock<br>[Setup functions](docs/mocking.md#setup-functions) |
 | [`mock_set_side_effect`](src/mock.bash) | Sets shell code to run when the mock executes<br>[Setup functions](docs/mocking.md#setup-functions) |
 | [`mock_set_strict`](src/mock.bash) | Rejects the calls the mock's expectations do not cover<br>[Strictness](docs/mocking.md#strictness) |
+| [`mock_set_strict_stop`](src/mock.bash) | Stops the script under test when the mock rejects a call<br>[Stopping the script on a rejected call](docs/mocking.md#stopping-the-script-on-a-rejected-call) |
 | [`mock_set_forward`](src/mock.bash) | Runs the real command for calls no specification accepts<br>[Argument specifications](docs/mocking.md#argument-specifications) |
 | [`mock_set_record_stdin`](src/mock.bash) | Records what the mock receives on STDIN<br>[Recorded input](docs/mocking.md#recorded-input) |
 | [`mock_spec_add`](src/mock.bash) | Adds an argument specification to the mock<br>[Argument specifications](docs/mocking.md#argument-specifications) |

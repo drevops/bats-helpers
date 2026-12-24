@@ -182,6 +182,8 @@ _mock_path_contains() {
 #     resolved path.
 #   BATS_HELPERS_MOCK_STRICT: Whether the mock rejects the calls its
 #     expectations do not cover. Defaults to '1'.
+#   BATS_HELPERS_MOCK_STRICT_STOP: Whether a rejected call also stops the script
+#     under test. Defaults to '0'.
 #   BATS_HELPERS_MOCK_USER: User name the generated mock records for a call,
 #     in place of the real one.
 #   _USER: Deprecated name of the above.
@@ -212,6 +214,7 @@ mock_create() {
   echo -n '' >"${mock}.side_effect"
   printf '%s' "${mock##*/}" >"${mock}.name"
   printf '%s' "${BATS_HELPERS_MOCK_STRICT:-1}" >"${mock}.strict"
+  printf '%s' "${BATS_HELPERS_MOCK_STRICT_STOP:-0}" >"${mock}.strict_stop"
 
   # The modules are resolved to an absolute path because the code under test may
   # run the mock from any working directory.
@@ -342,6 +345,11 @@ elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
 
   if ! _mock_strict_accepts "\${mock}"; then
     _mock_strict_reject "\${mock}" "\${name}" "\${line}"
+
+    if _mock_strict_stop_enabled "\${mock}"; then
+      _mock_strict_stop
+    fi
+
     exit 1
   fi
 fi
@@ -1819,6 +1827,164 @@ _mock_strict_reject() {
   _mock_spec_describe_all "${mock}" >&2
 
   printf '%s\n' "${line}" >>"${mock}.unexpected"
+}
+
+##
+# Stops the script under test when a mock rejects a call.
+#
+# Applies only while the mock is strict. A script that handles the failure of
+# the rejected call would otherwise carry on.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. enabled: '1' to stop the script, '0' to only fail the call. Optional,
+#      defaults to '1'.
+##
+mock_set_strict_stop() {
+  local mock="${1?'Mock must be specified'}"
+  local enabled="${2:-1}"
+
+  if [ ! -e "${mock}" ]; then
+    flunk "Mock '${mock}' does not exist. Create it with 'mock_command' first."
+    return 1
+  fi
+
+  if [ "${enabled}" != "0" ] && [ "${enabled}" != "1" ]; then
+    flunk "Stopping on a rejected call must be '0' or '1', got '${enabled}'."
+    return 1
+  fi
+
+  echo -n "${enabled}" >"${mock}.strict_stop"
+}
+
+##
+# Reports whether a mock stops the script under test when it rejects a call.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+##
+_mock_strict_stop_enabled() {
+  local mock="${1}"
+
+  [ -e "${mock}.strict_stop" ] || return 1
+
+  [ "$(cat "${mock}.strict_stop")" = "1" ]
+}
+
+##
+# Sends SIGTERM to every process between the mock and the test harness.
+#
+# The subshells of the script are signalled together with it, because each of
+# them could run a fallback of its own. Nothing is signalled when no ancestor
+# belongs to the harness.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+##
+_mock_strict_stop() {
+  local pid="$$"
+  local -a pids=()
+
+  while true; do
+    pid="$(_mock_process_parent "${pid}")" || return 0
+
+    case "${pid}" in
+      '' | 0 | 1 | *[!0-9]*) return 0 ;;
+    esac
+
+    _mock_process_is_harness "${pid}" && break
+
+    # The outermost process goes first.
+    pids=("${pid}" ${pids[@]+"${pids[@]}"})
+  done
+
+  for pid in ${pids[@]+"${pids[@]}"}; do
+    # A process of another user cannot be signalled.
+    kill -s TERM "${pid}" 2>/dev/null || true
+  done
+}
+
+##
+# Prints the parent of a process.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. pid: Process to look up.
+#
+# Outputs:
+#   STDOUT: Process ID of the parent, and nothing when it is not known.
+##
+_mock_process_parent() {
+  local pid="${1}"
+  local key
+  local value
+
+  if [ -r "/proc/${pid}/status" ]; then
+    while read -r key value; do
+      case "${key}" in
+        PPid:) printf '%s\n' "${value}" ;;
+      esac
+    done <"/proc/${pid}/status"
+
+    return 0
+  fi
+
+  # The absolute path works in sandbox mode and never reaches a mocked 'ps'.
+  value="$(/bin/ps -o ppid= -p "${pid}" 2>/dev/null)" || true
+  printf '%s\n' "${value//[[:space:]]/}"
+}
+
+##
+# Prints the command line of a process, with its arguments joined by spaces.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. pid: Process to look up.
+#
+# Outputs:
+#   STDOUT: The command line, and nothing when it is not known.
+##
+_mock_process_command() {
+  local pid="${1}"
+  local argument
+
+  if [ -r "/proc/${pid}/cmdline" ]; then
+    while IFS= read -r -d '' argument; do
+      printf '%s ' "${argument}"
+    done <"/proc/${pid}/cmdline"
+
+    return 0
+  fi
+
+  /bin/ps -ww -o args= -p "${pid}" 2>/dev/null || true
+}
+
+##
+# Reports whether a process belongs to the test harness.
+#
+# The harness is BATS and the driver that 'tui_run_pty' runs. A subshell keeps
+# the command line of the shell that forked it, so the subshells of a test,
+# such as the one that 'run' uses, are recognised too.
+#
+# A process whose command line is not known counts as the harness, so it is
+# never signalled.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. pid: Process to check.
+##
+_mock_process_is_harness() {
+  local pid="${1}"
+
+  case "$(_mock_process_command "${pid}")" in
+    '' | */bats-exec-* | *' -I '*/tui.py' '*) return 0 ;;
+  esac
+
+  return 1
 }
 
 ##
