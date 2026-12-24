@@ -147,8 +147,10 @@ load _test_helper
   done
 
   mkdir "${BATS_TEST_TMPDIR}/sticky"
-  chmod 1777 "${BATS_TEST_TMPDIR}/sticky"
-  assert_file_mode "${BATS_TEST_TMPDIR}/sticky" "1777"
+  for mode in 1777 1007 1000; do
+    chmod "${mode}" "${BATS_TEST_TMPDIR}/sticky"
+    assert_file_mode "${BATS_TEST_TMPDIR}/sticky" "${mode}"
+  done
 
   run assert_file_mode "${BATS_TEST_TMPDIR}/non_existing.txt" "644"
   assert_failure
@@ -179,7 +181,7 @@ load _test_helper
   local row gnu_mode bsd_mode expected
   echo "text" >"${file}"
 
-  for row in "0 0000 000" "7 0007 007" "644 0644 644" "666 0666 666" "1777 1777 1777" "2755 2755 2755" "4755 4755 4755"; do
+  for row in "0 0000 000" "7 0007 007" "644 0644 644" "666 0666 666" "1007 1007 1007" "1777 1777 1777" "2755 2755 2755" "4755 4755 4755"; do
     read -r gnu_mode bsd_mode expected <<<"${row}"
 
     # GNU 'stat' prints no leading zeros.
@@ -189,9 +191,9 @@ load _test_helper
     }
     assert_file_mode "${file}" "${expected}"
 
-    # BSD 'stat' prints the special bits as a separate leading digit.
+    # BSD 'stat' prints 4 digits with this format.
     stat() {
-      [ "${1} ${2}" = "-f %Mp%Lp" ] || return 1
+      [ "${1} ${2}" = "-f %Mp%03Lp" ] || return 1
       echo "${bsd_mode}"
     }
     assert_file_mode "${file}" "${expected}"

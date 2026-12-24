@@ -242,7 +242,7 @@ assert_file_mode() {
   assert_file_exists "${file}" || return 1
 
   # BSD '%Lp' leaves out the setuid, setgid and sticky bits, which '%Mp' holds.
-  mode="$(_file_stat '%a' '%Mp%Lp' -- "${file}")" || return 1
+  mode="$(_file_stat '%a' '%Mp%03Lp' -- "${file}")" || return 1
   # GNU prints no leading zeros, and BSD always prints the special bits digit.
   mode="$(printf '%03o' "0${mode}")"
 
