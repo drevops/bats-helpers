@@ -462,3 +462,207 @@ SCRIPT
 
   assert_trace_single_line "${trace}" '+ script_load_functions'
 }
+
+##
+# Asserts the commands listed for a script passed as text.
+#
+# Arguments:
+#   1. code: Text of the script.
+#   2. expected: Names of the commands, separated by blanks.
+##
+assert_commands() {
+  local file="${BATS_TEST_TMPDIR}/commands.sh"
+  printf '%s\n' "${1}" >"${file}"
+
+  assert_equal "${2}" "$(script_list_commands "${file}" | tr '\n' ' ')"
+}
+
+@test "script_list_commands" {
+  create_script <<'SCRIPT'
+#!/usr/bin/env bash
+# Deploys the site; rsync is not used.
+# bats-helpers commands: jq
+set -eu
+notify() {
+  curl --data "$(render "${1}")" "https://example.com"
+}
+if ! git diff --quiet; then
+  echo "tar is not run" | tee log
+fi
+cat <<EOF
+gzip $(date) text
+EOF
+notify "done"
+git push
+SCRIPT
+
+  run script_list_commands "${script}"
+  assert_success
+  assert_output 'jq
+curl
+render
+git
+tee
+cat
+date'
+}
+
+@test "script_list_commands finds commands in every position" {
+  assert_commands 'a x; b & c && d || e | f |& g' 'a b c d e f g '
+  assert_commands '! a; (b); { c; }; ( (d) ); time e; time -p f' 'a b c d e f '
+  assert_commands 'if a; then b; elif c; then d; else e; fi' 'a b c d e '
+  assert_commands $'while a\ndo b; done; until c; do d; done | e' 'a b c d e '
+  assert_commands $'for x in no $(a); do b; done\nfor x do c; done; for x\nin no; do d; done' 'a b c d '
+  assert_commands 'for ((i = $(a); i < 2; i++)); do b; done; select x in no; do c; done' 'a b c '
+  assert_commands 'coproc a; coproc NAME { b; }; coproc NAME (c)' 'a b c '
+  assert_commands $'a \\\n  no; b\\\nc' 'a bc '
+  assert_commands 'x=1 y+=2 z[i + 1]=3 a no; x=1; x=$(b) y=`c`' 'a b c '
+  assert_commands 'x=(no $(a) "$(b)") c; declare -a y=(no <(d))' 'a b c d '
+  assert_commands $'x=(\n  no # don\'t\n  $(a)\n)' 'a '
+}
+
+@test "script_list_commands reads case branches" {
+  assert_commands $'case "$(a)" in\n  # don\'t\n  no | no) b ;;\n  (no) c ;&\n  "no") d ;;&\n  *) e\nesac | f' 'a b c d e f '
+  assert_commands 'x=$(case y in y) a ;; esac); b' 'a b '
+  assert_commands $'case x\nin y) case z in *) a ;; esac ;; esac; b' 'a b '
+  assert_commands $'shopt -s extglob\ncase x in @(no|no)) a ;; !(no)) b ;; esac' 'a b '
+}
+
+@test "script_list_commands reads substitutions" {
+  assert_commands 'echo "$(a "$(b)")" `c \`d\`` "`e \"f\" \x`" `g "\"" \"`' 'a b c d e g '
+  assert_commands $'echo `a\nb`; diff <(c) >(d) 2> >(e)' 'a b diff c d e '
+  assert_commands 'echo "${x:-$(a)}" ${y#`b`} "${z//"$(c)"/$'"'\\''"'}" "${w:-'"'}'"'}" "\$(no)"' 'a b c '
+  assert_commands 'echo $((1 + $(a))) $(( (2) )); ((x = $(b))); let y=1' 'a b '
+  assert_commands 'echo $((a); b); ((c); d)' 'a b c d '
+  assert_commands '[[ $x =~ ^(no|#no)$ && -n $(a) || "]]" < <(b) ]] && c' 'a b c '
+  assert_commands $'[[ x == @(no|no) &&\n  y ]]; a' 'a '
+}
+
+@test "script_list_commands ignores text" {
+  assert_commands $'# no; no\na # no | no\na#b; echo c#no' 'a a#b '
+  assert_commands $'echo "no; no\nno" \'no; no\nno\' $\'no\\\'; no\n\' $"no; no" no\\;no "\\"; no" "$\'" "x\\\ny"; a' 'a '
+  assert_commands $'a <<A <<\'B\' | b\nno $(c) `d` "it\'s\nA\nno $(no)\nB\ne' 'a b c d e '
+  assert_commands $'cat <<-A\n\tno; no\n\tA\na' 'cat a '
+  assert_commands $'cat <<"A B"\nno $(no)\nA B\na <<<"no"' 'cat a '
+  assert_commands $'cat <<A\nA\na' 'cat a '
+  assert_commands $'cat <<A\nno $(a)' 'cat a '
+  assert_commands $'x=$(cat <<A\n)no\nA\n); a' 'cat a '
+}
+
+@test "script_list_commands reads redirections" {
+  assert_commands '>no a 2>&1 &>no &>>no >>no >|no <no <>no >&2 <&-; 2>no b; {fd}>no c; <<<no d' 'a b c d '
+  assert_commands '{ a; } >no 2>&1 | b' 'a b '
+}
+
+@test "script_list_commands leaves out builtins and functions of the script" {
+  assert_commands 'echo x; [ -n x ]; test x; printf x; cd x; eval no; . no; source no' ''
+  assert_commands $'a; b; c\na() { d; }\nfunction b { e; }\nfunction c() (f)\ng ( )\n{ h; }' 'd e f h '
+}
+
+@test "script_list_commands reads the command after 'command' and 'exec'" {
+  assert_commands 'git() { command git "$@"; }; git x' 'git '
+  assert_commands 'command -p a no; command -v no; command -V no; command echo no; command $x no' 'a '
+  assert_commands 'exec a no; exec -a no b; exec -cl echo; exec 3>no; exec' 'a b echo '
+}
+
+@test "script_list_commands lists a name as the script spells it" {
+  assert_commands './a.sh; /usr/bin/b; ~/c; "d"; e'"'f'"'; \g; "h i"' './a.sh /usr/bin/b ~/c d ef g h i '
+  assert_commands '$x no; "${x}/no" y; $(a) no; `b`; "" no; ./*.sh; {no,no}' 'a b '
+}
+
+@test "script_list_commands includes the commands declared in a comment" {
+  assert_commands $'# bats-helpers commands: a, b,c\n#bats-helpers commands: echo a\nd # bats-helpers commands: e' 'a b c echo d e '
+  assert_commands $'# bats-helpers commands:\n# commands: no\necho "# bats-helpers commands: no"' ''
+  assert_commands $'case x in\n  # bats-helpers commands: a\n  x) ;;\nesac' 'a '
+}
+
+@test "script_list_commands does not run the script" {
+  create_script <<'SCRIPT'
+touch "${BATS_TEST_TMPDIR}/ran"
+x="$(touch "${BATS_TEST_TMPDIR}/ran")"
+set +n
+touch "${BATS_TEST_TMPDIR}/ran"
+exit 1
+SCRIPT
+
+  run script_list_commands "${script}"
+  assert_success
+  assert_output "touch"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/ran"
+
+  # The reader needs no external command, so it works in the sandbox.
+  mock_sandbox_enable
+  run script_list_commands "${script}"
+  mock_sandbox_disable
+  assert_success
+  assert_output "touch"
+}
+
+@test "script_list_commands leaves no variables behind" {
+  create_script <<<'a "$(b)" $((1)) `c` <<<"x"'
+
+  assert_function_not_leaks script_list_commands "${script}"
+}
+
+@test "script_list_commands with invalid arguments" {
+  run script_list_commands
+  assert_failure
+  assert_output_contains "A script file is required."
+
+  create_script </dev/null
+
+  run script_list_commands "${script}" "${script}"
+  assert_failure
+  assert_output_contains "A script file is required."
+
+  run script_list_commands "${script}"
+  assert_success
+  assert_output ""
+
+  run script_list_commands "${BATS_TEST_TMPDIR}/absent.sh"
+  assert_failure
+  assert_output_contains '-- File does not exist --
+file : ${BATS_TEST_TMPDIR}/absent.sh
+--'
+}
+
+@test "script_list_commands reports a script that cannot be parsed" {
+  declare -a scripts=('a; if b' 'a "b' 'a $(b' 'a )' 'a ;; b' 'case x in y) a' 'a() b; }')
+  local code
+  for code in "${scripts[@]}"; do
+    printf '%s\n' "${code}" >"${BATS_TEST_TMPDIR}/unparsed.sh"
+
+    run script_list_commands "${BATS_TEST_TMPDIR}/unparsed.sh"
+    assert_failure
+    assert_output_contains '-- Script cannot be parsed --
+file : ${BATS_TEST_TMPDIR}/unparsed.sh
+--'
+  done
+}
+
+@test "script_list_commands with an unreadable file" {
+  skip_without_modes
+
+  create_script <<<'a'
+  chmod 000 "${script}"
+
+  run script_list_commands "${script}"
+  assert_failure
+  assert_output_contains "File is not readable"
+}
+
+@test "script_list_commands keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  create_script <<'SCRIPT'
+a "b
+c" 'd
+e' <<EOF
+f $(g)
+EOF
+SCRIPT
+
+  trace_run "${trace}" script_list_commands "${script}"
+
+  assert_trace_single_line "${trace}" '+ script_list_commands'
+}
