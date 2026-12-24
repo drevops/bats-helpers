@@ -2377,6 +2377,13 @@ FIXTURE
     "git 'clone' 'https://example.com/repo.git'" \
     "curl '-s' 'https://example.com/hook'" \
     "git 'checkout' 'main'"
+}
+
+@test "mock_assert_calls_in_order with a call out of order" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  "${BATS_TEST_DIRNAME}/fixtures/mock_interleaved.sh"
 
   # The first call that breaks the order is the one reported.
   run mock_assert_calls_in_order \
@@ -2410,6 +2417,15 @@ git 'checkout' 'main'"
 
   mock_assert_calls_in_order "git 'fetch'" "git 'fetch'"
   mock_assert_calls_in_order "curl 'example.com'" "git 'fetch'"
+}
+
+@test "mock_assert_calls_in_order with a call repeated too few times" {
+  mock_command "curl" >/dev/null
+  mock_command "git" >/dev/null
+
+  git fetch
+  curl example.com
+  git fetch
 
   # One recorded call cannot stand for two expected ones.
   run mock_assert_calls_in_order "git 'fetch'" "git 'fetch'" "git 'fetch'"
@@ -2426,6 +2442,12 @@ git 'checkout' 'main'"
   curl "" "two words" "*"
 
   mock_assert_calls_in_order "curl '' 'two words' '*'"
+}
+
+@test "mock_assert_calls_in_order with a call that matches in part" {
+  mock_command "curl" >/dev/null
+
+  curl "" "two words" "*"
 
   run mock_assert_calls_in_order "curl"
   assert_failure
@@ -2455,6 +2477,16 @@ git 'checkout' 'main'"
   curl second
 
   mock_assert_calls_in_order "curl 'first'" "curl 'second'"
+}
+
+@test "mock_assert_calls_in_order with an expected call of an excluded command" {
+  mock_command "curl" >/dev/null
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  curl first
+  logger "noise"
+  curl second
 
   run mock_assert_calls_in_order "curl 'first'" "logger 'noise'"
   assert_failure
@@ -2546,6 +2578,13 @@ calls   : curl 'example.com'
 
   mock_assert_call_count "curl" 2
   mock_assert_call_count "git" 1
+}
+
+@test "mock_assert_call_count with a mismatch" {
+  mock_command "curl" >/dev/null
+
+  curl first
+  curl second
 
   run mock_assert_call_count "curl" 3
   assert_failure
@@ -2574,6 +2613,13 @@ curl 'second'"
 
   mock_assert_call_count_at_least "curl" 1
   mock_assert_call_count_at_least "curl" 2
+}
+
+@test "mock_assert_call_count_at_least with too few calls" {
+  mock_command "curl" >/dev/null
+
+  curl first
+  curl second
 
   run mock_assert_call_count_at_least "curl" 3
   assert_failure
@@ -2591,6 +2637,12 @@ curl 'second'"
 
   mock_assert_call_count_at_most "curl" 1
   mock_assert_call_count_at_most "curl" 2
+}
+
+@test "mock_assert_call_count_at_most with too many calls" {
+  mock_command "curl" >/dev/null
+
+  curl first
 
   run mock_assert_call_count_at_most "curl" 0
   assert_failure
@@ -2619,6 +2671,13 @@ calls    : curl 'first'
   mock_assert_call_count "logger" 1
   mock_assert_call_count_at_least "logger" 1
   mock_assert_call_count_at_most "logger" 1
+}
+
+@test "Call count assertions report the calls of excluded commands" {
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  logger "noise"
 
   run mock_assert_call_count "logger" 0
   assert_failure
