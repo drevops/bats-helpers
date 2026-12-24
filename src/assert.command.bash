@@ -32,40 +32,14 @@ assert_success() {
 # Asserts that the last command failed.
 #
 # Arguments:
-#   1. --status expected: Exact exit status to assert on, as two arguments.
-#      Optional, recognised only in first position. Deprecated, use
-#      'assert_failure_status' instead.
-#   2. output: Exact output to additionally assert on. Optional.
+#   1. output: Exact output to additionally assert on. Optional.
 #
 # Globals:
 #   status: Exit status of the last 'run' call.
 #   output: Output captured by the last 'run' call.
 #   stderr: Standard error captured by the last 'run --separate-stderr' call.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 ##
 assert_failure() {
-  local expected=""
-
-  if [ "${1-}" = "--status" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_failure --status' will be removed in v2.1. Use 'assert_failure_status' instead." >&3
-
-    if [ "$#" -lt 2 ]; then
-      flunk "Option '--status' requires an exit status."
-      return 1
-    fi
-
-    _command_validate_status "${2}" || return 1
-
-    if [ "${2}" -eq 0 ]; then
-      flunk "A failure cannot have exit status 0. Use 'assert_success' instead."
-      return 1
-    fi
-
-    expected="${2}"
-    shift 2
-  fi
-
   # shellcheck disable=SC2154
   if [ "${status-}" -eq 0 ]; then
     local -a rows=()
@@ -74,10 +48,6 @@ assert_failure() {
 
     format_error "Command succeeded, but should have failed" "${rows[@]}" | flunk
     return 1
-  fi
-
-  if [ -n "${expected}" ]; then
-    assert_status "${expected}" || return 1
   fi
 
   if [ "$#" -gt 0 ]; then

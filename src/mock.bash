@@ -43,10 +43,7 @@ mock_setup() {
 #
 # Globals:
 #   BATS_HELPERS_MOCK_TMPDIR: Directory to use, when set.
-#   BATS_MOCK_TMPDIR: Deprecated name of the above.
 #   BATS_TEST_TMPDIR: Per-test sandbox, used when no directory is set.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 #
 # Outputs:
 #   STDOUT: Path to the directory.
@@ -57,9 +54,6 @@ _mock_resolve_tmp() {
 
   if [ -n "${BATS_HELPERS_MOCK_TMPDIR-}" ]; then
     dir="${BATS_HELPERS_MOCK_TMPDIR}"
-  elif [ -n "${BATS_MOCK_TMPDIR-}" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'BATS_MOCK_TMPDIR' will be removed in v2.1. Use 'BATS_HELPERS_MOCK_TMPDIR' instead." >&3
-    dir="${BATS_MOCK_TMPDIR}"
   else
     dir="${BATS_TEST_TMPDIR-}"
   fi
@@ -184,21 +178,12 @@ _mock_path_contains() {
 #     under test. Defaults to '0'.
 #   BATS_HELPERS_MOCK_USER: User name the generated mock records for a call,
 #     in place of the real one.
-#   _USER: Deprecated name of the above.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 #
 # Outputs:
 #   STDOUT: Path to the mock.
 ##
 mock_create() {
   BATS_HELPERS_MOCK_TMPDIR="$(_mock_resolve_tmp)" || return 1
-
-  # The notice is emitted here rather than from the mock, which runs as a
-  # separate process with no file descriptor 3 to write to.
-  if [ -z "${BATS_HELPERS_MOCK_USER-}" ] && [ -n "${_USER-}" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: '_USER' will be removed in v2.1. Use 'BATS_HELPERS_MOCK_USER' instead." >&3
-  fi
 
   local index
   index="$(_mock_next_index "${BATS_HELPERS_MOCK_TMPDIR}")"
@@ -317,7 +302,7 @@ done > ${mock_quoted}.env."\${_mock_call_num}"
 mock=${mock_quoted}
 call_num="\${_mock_call_num}"
 
-printf '%s\n' "\${BATS_HELPERS_MOCK_USER:-\${_USER:-\$(id -un)}}" > "\${mock}.user.\${call_num}"
+printf '%s\n' "\${BATS_HELPERS_MOCK_USER:-\$(id -un)}" > "\${mock}.user.\${call_num}"
 
 printf '%s\n' "\$*" > "\${mock}.args.\${call_num}"
 
@@ -3545,13 +3530,4 @@ _mock_verify_mock() {
   done
 
   return 0
-}
-
-##
-## Deprecated aliases, removed in v2.1.
-##
-
-setup_mock() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'setup_mock' will be removed in v2.1. Use 'mock_setup' instead." >&3
-  mock_setup "$@"
 }

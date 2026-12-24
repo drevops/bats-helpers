@@ -4,7 +4,7 @@ Each page documents 1 module of the library and links its source file. [Match mo
 
 Each variable is documented on the page of the feature that reads it.
 
-These pages describe what to use in new tests. Deprecated functions, variables and arguments are listed in [`MIGRATION.md`](../MIGRATION.md).
+To update tests written for an earlier version, follow [`MIGRATION.md`](../MIGRATION.md).
 
 ## Assertions
 

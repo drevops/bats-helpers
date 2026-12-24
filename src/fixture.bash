@@ -16,20 +16,9 @@
 # Globals:
 #   BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED: Set to '1' to enable the
 #     export. Anything else makes this function a no-op.
-#   BATS_FIXTURE_EXPORT_CODEBASE_ENABLED: Deprecated name of the above.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 ##
 fixture_export_codebase() {
-  local enabled
-  if [ -n "${BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED-}" ]; then
-    enabled="${BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED}"
-  elif [ -n "${BATS_FIXTURE_EXPORT_CODEBASE_ENABLED-}" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'BATS_FIXTURE_EXPORT_CODEBASE_ENABLED' will be removed in v2.1. Use 'BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED' instead." >&3
-    enabled="${BATS_FIXTURE_EXPORT_CODEBASE_ENABLED}"
-  fi
-
-  if [ "${enabled-}" != "1" ]; then
+  if [ "${BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED-}" != "1" ]; then
     return
   fi
 

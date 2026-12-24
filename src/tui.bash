@@ -26,8 +26,6 @@
 #   BATS_TEST_TMPDIR: Per-test sandbox holding the script's input and output.
 #   output: Set by 'run' to what the script printed.
 #   status: Set by 'run' to the exit status of the script.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 ##
 tui_run() {
   ##
@@ -48,11 +46,6 @@ tui_run() {
   local answer
 
   for answer in "${answers[@]}"; do
-    if [ "${answer}" = "nothing" ]; then
-      [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: the 'nothing' answer will be removed in v2.1. Use an empty string instead." >&3
-      answer=""
-    fi
-
     input="${input}${answer}"$'\n'
   done
 

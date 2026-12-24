@@ -38,20 +38,6 @@ process_is_gone() {
   assert_output_contains "custom answer2"
 }
 
-@test "tui_run submits a blank line for the deprecated nothing answer" {
-  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
-  export BATS_HELPERS_DEPRECATION_QUIET=1
-
-  declare -a answers=(
-    "nothing"
-    "custom answer2"
-  )
-  tui_run "${answers[@]}"
-
-  assert_output_contains "default answer1"
-  assert_output_contains "custom answer2"
-}
-
 @test "tui_run passes the answers verbatim" {
   export SCRIPT_FILE="tests/fixtures/tui_script.sh"
 
