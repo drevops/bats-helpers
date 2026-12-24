@@ -79,6 +79,12 @@ assert_snapshot_bytes() {
   assert_failure
   assert_output_contains_case "Stderr does not equal snapshot"
   assert_output_contains_case "+error"
+
+  run true
+  unset stderr
+  run assert_stderr_equals_snapshot "err"
+  assert_failure
+  assert_output_contains_case "--separate-stderr"
 }
 
 @test "assert_string_equals_snapshot" {
@@ -243,6 +249,25 @@ assert_snapshot_bytes() {
   assert_string_equals_snapshot "Built ${BATS_TEST_TMPDIR}/out"
 }
 
+@test "Snapshot normalises only whole values of the path variables" {
+  snapshot_sandbox
+  printf '/work/app' >"${snapshot_file}"
+
+  PWD="/work/appx" assert_string_equals_snapshot "/work/app"
+}
+
+@test "assert_file_equals_snapshot with an unreadable file" {
+  skip_without_modes
+  snapshot_sandbox
+  printf '' >"${snapshot_file}"
+  printf 'value' >"${BATS_TEST_TMPDIR}/unreadable.txt"
+  chmod 000 "${BATS_TEST_TMPDIR}/unreadable.txt"
+
+  run assert_file_equals_snapshot "${BATS_TEST_TMPDIR}/unreadable.txt"
+  assert_failure
+  assert_output_contains_case "Unable to read the file"
+}
+
 @test "Snapshot update creates and rewrites" {
   snapshot_sandbox
   rm -r "${BATS_TEST_DIRNAME}"
@@ -330,7 +355,7 @@ snapshot_update() {
 
   run assert_string_equals_snapshot "${value}"
   assert_failure
-  assert_output_contains_case "Snapshot has placeholders that match no line"
+  assert_output_contains_case "Snapshot has placeholders, but the difference is too large to keep them"
   assert_snapshot_bytes "${before}"
 }
 

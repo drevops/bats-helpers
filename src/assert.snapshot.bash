@@ -30,6 +30,8 @@ assert_output_equals_snapshot() {
 #   BATS_HELPERS_SNAPSHOT_UPDATE: Set to '1' to write the snapshot.
 ##
 assert_stderr_equals_snapshot() {
+  assert_stderr_captured || return 1
+
   # shellcheck disable=SC2154
   _snapshot_assert "stderr" "${stderr-}" "${1-}"
 }
@@ -81,6 +83,11 @@ assert_file_equals_snapshot() {
     return 1
   fi
 
+  if [ ! -r "${file}" ]; then
+    flunk "Unable to read the file '${file}'."
+    return 1
+  fi
+
   local contents
 
   # 'read' keeps the trailing newlines command substitution would strip, and
@@ -118,8 +125,8 @@ _snapshot_assert() {
   path="$(_snapshot_path "${name}")" || return 1
 
   # The marker keeps the trailing newlines command substitution would strip.
-  value="$(_report_normalize_paths "${value}x")"
-  value="${value%x}"
+  value="$(_report_normalize_paths "${value}" && printf 'x')"
+  value="${value%$'\nx'}"
 
   local update=0
   [ "${BATS_HELPERS_SNAPSHOT_UPDATE-}" = "1" ] && update=1
@@ -169,6 +176,7 @@ _snapshot_assert() {
 
   local -a merged_lines=()
   local -a lost_lines=()
+  local limit_exceeded=0
 
   if _snapshot_align; then
     [ "${update}" = "0" ] || _snapshot_mark_used "${path}"
@@ -197,11 +205,14 @@ _snapshot_assert() {
   ##
 
   if [ "${#lost_lines[@]}" -gt 0 ]; then
+    local title="Snapshot has placeholders that match no line, but an update should keep them"
+    [ "${limit_exceeded}" = "0" ] || title="Snapshot has placeholders, but the difference is too large to keep them"
+
     local lost
     printf -v lost '%s\n' "${lost_lines[@]}"
     rows+=("placeholders" "${lost%$'\n'}" "difference" "${difference}" "note" "edit the snapshot, or delete it to record it again")
 
-    format_error "Snapshot has placeholders that match no line, but an update should keep them" "${rows[@]}" | flunk
+    format_error "${title}" "${rows[@]}" | flunk
     return 1
   fi
 
@@ -226,6 +237,8 @@ _snapshot_assert() {
 #   merged_lines: Filled with the lines of the value, where each line that
 #     matches a snapshot line with a placeholder is replaced by that line.
 #   lost_lines: Filled with the snapshot lines whose placeholders match nothing.
+#   limit_exceeded: Set to '1' when the difference is too large to align, so
+#     'lost_lines' holds every placeholder line of the differing part.
 #
 # Returns:
 #   0 when every line matches, 1 when the value differs from the snapshot.
@@ -286,7 +299,9 @@ _snapshot_align() {
   j=0
 
   # Without a placeholder there is nothing to carry over from the snapshot.
-  if [ "${has_placeholder}" = "1" ] && [ $((height * columns)) -le "${pairs_limit}" ]; then
+  if [ "${has_placeholder}" = "1" ] && [ $((height * columns)) -gt "${pairs_limit}" ]; then
+    limit_exceeded=1
+  elif [ "${has_placeholder}" = "1" ]; then
     for ((i = height - 1; i >= 0; i--)); do
       for ((j = columns - 1; j >= 0; j--)); do
         cell=$((i * width + j))
