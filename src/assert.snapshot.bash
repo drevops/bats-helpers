@@ -248,7 +248,10 @@ _snapshot_align() {
   # placeholders of the differing part are reported as lost.
   local pairs_limit=40000
 
-  local -a raw_lines=("${actual_lines[@]}")
+  # Bash parses the values of a combined 'local -a name=(...)' again, and Git
+  # Bash drops a carriage return there.
+  local -a raw_lines
+  raw_lines=("${actual_lines[@]}")
   actual_lines=("${actual_lines[@]//'%'/%%}")
 
   ##
