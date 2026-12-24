@@ -21,6 +21,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_function`         | Replaces a shell function with a mock                      | `function_name`, `variable_name` | Mock path, in the named variable |
 | `mock_function_restore` | Restores a function that `mock_function` replaced          | `function_name`                  | None      |
 | `mock_set_output`       | Sets the output of the mock                                | `mock`, `output`, `[call_index]` | None      |
+| `mock_set_stderr`       | Sets the text the mock writes to STDERR                    | `mock`, `text`, `[call_index]`   | None      |
 | `mock_set_status`       | Sets the exit status of the mock                           | `mock`, `status`, `[call_index]` | None      |
 | `mock_set_side_effect`  | Sets shell code to run when the mock executes              | `mock`, `code`, `[call_index]`   | None      |
 | `mock_set_strict`       | Rejects the calls the mock's expectations do not cover     | `mock`, `[enabled]`              | None      |
@@ -30,6 +31,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_spec_arg`         | Constrains one argument position of a specification        | `spec`, `position`, `matcher`, `[value]` | None |
 | `mock_spec_count`       | Pins the number of arguments a specification accepts       | `spec`, `count`                  | None      |
 | `mock_spec_set_output`  | Sets the output a specification responds with              | `spec`, `output`                 | None      |
+| `mock_spec_set_stderr`  | Sets the text a specification writes to STDERR             | `spec`, `text`                   | None      |
 | `mock_spec_set_status`  | Sets the exit status a specification responds with         | `spec`, `status`                 | None      |
 | `mock_spec_set_side_effect` | Sets shell code a specification runs                   | `spec`, `code`                   | None      |
 | `mock_log_exclude`      | Excludes commands from sequence comparisons                | `command_name...`                | None      |
@@ -120,6 +122,25 @@ A few things differ from the original function:
 - Inside a restored function, `BASH_SOURCE` no longer names the file that first defined it. Restore a function that locates files this way by sourcing its file again.
 
 `mock_function` refuses a function that isn't defined, is read-only or is already mocked. It also refuses the names that the library or BATS needs: their own functions, shell builtins other than `help`, and the commands listed under [sandbox mode](#allowing-a-command-to-run-for-real).
+
+## Error output
+
+Commands usually report a failure on STDERR. `mock_set_stderr` sets the text a mock writes there. Combine it with the output and the exit status to reproduce the whole failure:
+
+```bash
+mock_curl="$(mock_command "curl")"
+mock_set_output "${mock_curl}" "partial body"
+mock_set_stderr "${mock_curl}" "curl: (18) transfer closed"
+mock_set_status "${mock_curl}" 18
+
+run --separate-stderr curl "https://example.com"
+
+assert_failure_status 18
+assert_output "partial body"
+assert_stderr "curl: (18) transfer closed"
+```
+
+Pass a call index as the third argument to answer only that call. For an [argument specification](#argument-specifications), use `mock_spec_set_stderr`. Pass `-` as the text to read it from STDIN.
 
 ## Recorded input
 
@@ -240,7 +261,7 @@ push="$(mock_spec_add "${mock_git}")"
 mock_spec_arg "${push}" 1 equals "push"
 mock_spec_arg "${push}" '*' equals "--force"
 mock_spec_set_status "${push}" 1
-mock_spec_set_output "${push}" "rejected"
+mock_spec_set_stderr "${push}" "rejected"
 ```
 
 Both forms coexist. A call is answered by the first specification that accepts it, in the order the specifications were added; a call that none of them accepts falls back to the response for that call index, and then to the response set without one.

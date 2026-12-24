@@ -208,6 +208,7 @@ mock_create() {
   echo -n 0 >"${mock}.call_num"
   echo -n 0 >"${mock}.status"
   echo -n '' >"${mock}.output"
+  echo -n '' >"${mock}.stderr"
   echo -n '' >"${mock}.side_effect"
   printf '%s' "${mock##*/}" >"${mock}.name"
   printf '%s' "${BATS_HELPERS_MOCK_STRICT:-1}" >"${mock}.strict"
@@ -345,6 +346,12 @@ fi
 umask "\${_mock_umask}"
 
 cat "\$(_mock_response_file "\${mock}" 'output' "\${call_num}" "\${spec}")"
+
+# The caller can close STDERR, so nothing opens it without a response to write.
+_mock_stderr="\$(_mock_response_file "\${mock}" 'stderr' "\${call_num}" "\${spec}")"
+if [ -s "\${_mock_stderr}" ]; then
+  cat "\${_mock_stderr}" >&2
+fi
 
 source "\$(_mock_response_file "\${mock}" 'side_effect' "\${call_num}" "\${spec}")"
 
@@ -612,6 +619,22 @@ mock_set_output() {
   local n="${3-}"
 
   _mock_set_property "${mock}" 'output' "${output}" "${n}"
+}
+
+##
+# Sets the text a mock writes to STDERR.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. text: Text or '-' for STDIN.
+#   3. n: Index of the call. Optional, defaults to every call.
+##
+mock_set_stderr() {
+  local mock="${1?'Mock must be specified'}"
+  local text="${2?'Text must be specified'}"
+  local n="${3-}"
+
+  _mock_set_property "${mock}" 'stderr' "${text}" "${n}"
 }
 
 ##
@@ -918,6 +941,20 @@ mock_spec_set_output() {
   local output="${2?'Output must be specified'}"
 
   _mock_spec_set_property "${spec}" 'output' "${output}"
+}
+
+##
+# Sets the text a specification writes to STDERR.
+#
+# Arguments:
+#   1. spec: Specification returned by 'mock_spec_add'.
+#   2. text: Text or '-' for STDIN.
+##
+mock_spec_set_stderr() {
+  local spec="${1?'Specification must be specified'}"
+  local text="${2?'Text must be specified'}"
+
+  _mock_spec_set_property "${spec}" 'stderr' "${text}"
 }
 
 ##
@@ -1359,6 +1396,7 @@ _mock_response_ordinal_exists() {
 
   [ -e "${mock}.status.${call_num}" ] && return 0
   [ -e "${mock}.output.${call_num}" ] && return 0
+  [ -e "${mock}.stderr.${call_num}" ] && return 0
   [ -e "${mock}.side_effect.${call_num}" ] && return 0
 
   return 1
