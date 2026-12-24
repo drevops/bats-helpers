@@ -406,6 +406,22 @@ _report_stack_trace() {
 _report_normalize_paths() {
   local text="${1}"
 
+  _report_normalize_paths_in_place
+
+  printf '%s\n' "${text}"
+}
+
+##
+# Rewrites the paths that change between runs in the caller's variable.
+#
+# The variable is resolved through Bash dynamic scoping. Capturing the output
+# of a function can drop trailing newlines and carriage returns, and rewriting
+# in place keeps every byte.
+#
+# Globals:
+#   text: Variable the caller declares, rewritten in place.
+##
+_report_normalize_paths_in_place() {
   if [ -n "${BATS_TEST_SOURCE-}" ] && [ -n "${BATS_TEST_FILENAME-}" ]; then
     text="${text//"${BATS_TEST_SOURCE}"/${BATS_TEST_FILENAME}}"
   fi
@@ -426,6 +442,4 @@ _report_normalize_paths() {
     token="\${${name}}"
     text="${text//"${value}"/${token}}"
   done
-
-  printf '%s\n' "${text}"
 }
