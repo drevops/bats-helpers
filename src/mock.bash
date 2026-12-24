@@ -2616,6 +2616,10 @@ _mock_suggest_steps() {
   echo
 
   for call in "$@"; do
+    case "${call}" in
+      *$'\r'*) echo "  # Bash on Windows drops the carriage return from this step. Use the 'calls' form there." ;;
+    esac
+
     printf '  %s\n' "$(_mock_suggest_quote "= ${call}")"
   done
 
@@ -2639,8 +2643,8 @@ _mock_suggest_step_args() {
   local joined="$*"
 
   # The step runner collapses spaces, reads one line, takes a lone '*' as a
-  # wildcard and holds the place of an escaped '#' with '__ESCAPED_HASH__'. On
-  # Windows it also drops a carriage return.
+  # wildcard and holds the place of an escaped '#' with '__ESCAPED_HASH__'.
+  # Bash on Windows drops a carriage return from an array literal.
   case "${joined}" in
     '*' | ' '* | *' ' | *'  '* | *$'\n'* | *$'\r'* | *__ESCAPED_HASH*) return 1 ;;
   esac

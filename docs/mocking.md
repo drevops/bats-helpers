@@ -403,6 +403,7 @@ Commands passed to `mock_log_exclude` are left out, so keep that line in the tes
 Some calls don't fit every form, and a comment in the suggestion says so:
 
 - A command step can't hold a newline, a carriage return, repeated spaces, a space at either end or an empty argument next to others. It can't hold a lone `*` or the text `__ESCAPED_HASH` either. The suggested step accepts any arguments with `*`, and the `= <call>` step checks the exact ones.
+- Bash on Windows drops a carriage return from the `STEPS` array. Use the `calls` form there.
 - A step can't hold a command name with a space or a `#`. Mock it with `mock_command` before the setup phase.
 - A step can't mock a function. Mock it with `mock_function` before the setup phase.
 - A mock made with `mock_create` gets a new name on each run, so its calls can't be matched by name.

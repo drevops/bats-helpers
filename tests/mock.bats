@@ -3172,7 +3172,7 @@ second line" $'ends with newlines\n\n' $'\n'
   curl '' "two  spaces" " leading" "trailing "
   curl ''
   curl '*'
-  curl $'tab\there' $'\r\e[0m'
+  curl $'tab\there' $'\e[0m'
   curl '__ESCAPED_HASH__' '__ESCAPED_HASH#' '\0134 \0047' "' '" '%s\n' é
   git
   git status
@@ -3375,6 +3375,30 @@ EXPECTED
 
   git extra
   run eval "${suggestion}"
+  assert_failure
+}
+
+@test "mock_log_suggest with a carriage return" {
+  mock_command "curl" >/dev/null
+  curl $'first\r\nsecond'
+
+  run mock_log_suggest "steps"
+  assert_success
+  assert_output_contains '"@curl * # 0"'
+  assert_output_contains "# Bash on Windows drops the carriage return from this step. Use the 'calls' form there."
+
+  local calls
+  local specs
+  calls="$(mock_log_suggest "calls")"
+  specs="$(mock_log_suggest "specs")"
+  eval "${calls}"
+
+  mock_setup
+  eval "${specs}"
+  curl $'first\r\nsecond'
+  mock_verify
+
+  run curl $'first\nsecond'
   assert_failure
 }
 
