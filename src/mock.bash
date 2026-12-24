@@ -321,6 +321,13 @@ name="\$(cat "\${mock}.name")"
 line="\$(_mock_log_line "\${name}" "\$@")"
 _mock_log_append ${log_quoted} "\${line}"
 
+if _mock_stdin_enabled "\${mock}"; then
+  _mock_stdin_record "\${mock}" "\${call_num}"
+
+  # The side effect and the forwarded command inherit STDIN from this process.
+  exec <"\${mock}.stdin.\${call_num}"
+fi
+
 if spec="\$(_mock_match_index "\${mock}" "\$@")"; then
   _mock_match_hit "\${mock}" "\${spec}"
 elif ! _mock_response_ordinal_exists "\${mock}" "\${call_num}"; then
@@ -395,6 +402,75 @@ mock_set_side_effect() {
   local n="${3-}"
 
   _mock_set_property "${mock}" 'side_effect' "${side_effect}" "${n}"
+}
+
+##
+# Records what a mock receives on STDIN.
+#
+# A recording mock reads STDIN to its end on every call, before it responds.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. enabled: '1' to record, '0' to stop recording. Optional, defaults
+#      to '1'.
+##
+mock_set_record_stdin() {
+  local mock="${1?'Mock must be specified'}"
+  local enabled="${2:-1}"
+
+  if [ ! -e "${mock}" ]; then
+    flunk "Mock '${mock}' does not exist. Create it with 'mock_command' first."
+    return 1
+  fi
+
+  if [ "${enabled}" != "0" ] && [ "${enabled}" != "1" ]; then
+    flunk "STDIN recording must be '0' or '1', got '${enabled}'."
+    return 1
+  fi
+
+  if [ "${enabled}" = "0" ]; then
+    rm -f "${mock}.record_stdin"
+    return 0
+  fi
+
+  echo -n 1 >"${mock}.record_stdin"
+}
+
+##
+# Reports whether a mock records what it receives on STDIN.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+##
+_mock_stdin_enabled() {
+  local mock="${1}"
+
+  [ -e "${mock}.record_stdin" ]
+}
+
+##
+# Records the input of a call.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. n: Index of the call.
+##
+_mock_stdin_record() {
+  local mock="${1}"
+  local n="${2}"
+  local record="${mock}.stdin.${n}"
+
+  # A caller can close STDIN, which 'cat' would report as an error.
+  if ! { true 3<&0; } 2>/dev/null; then
+    echo -n '' >"${record}"
+    return 0
+  fi
+
+  cat >"${record}"
 }
 
 ##
@@ -1934,6 +2010,78 @@ mock_assert_call_args() {
   actual_args="$(mock_get_call_args "${mock}" "${n}")" || return 1
 
   [ "${expected_args}" = "${actual_args}" ]
+}
+
+##
+# Prints what a mock received on STDIN.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. n: Index of the call. Optional, defaults to the last one.
+#
+# Outputs:
+#   STDOUT: The input, byte for byte.
+##
+mock_get_call_stdin() {
+  local mock="${1?'Mock must be specified'}"
+  local record
+  record="$(_mock_stdin_path "${mock}" "${2-}")" || return 1
+
+  cat "${record}"
+}
+
+##
+# Asserts what a mock received on STDIN.
+#
+# The whole input is compared, including its trailing newlines.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. expected: Expected input.
+#   3. n: Index of the call. Optional, defaults to the last one.
+##
+mock_assert_call_stdin() {
+  local mock="${1?'Mock must be specified'}"
+  local expected="${2?'Expected input must be specified'}"
+  local record
+  record="$(_mock_stdin_path "${mock}" "${3-}")" || return 1
+
+  # 'read' keeps the trailing newlines that command substitution strips, and
+  # succeeds only when it stops at a NUL byte.
+  local actual
+  if IFS= read -r -d '' actual <"${record}"; then
+    flunk "Input of call '${record##*.}' holds a NUL byte, which a string cannot hold. Compare the output of 'mock_get_call_stdin' as a file instead."
+    return 1
+  fi
+
+  case "${actual}" in
+    "${expected}") return 0 ;;
+  esac
+
+  format_error "Mock received unexpected input" "command" "$(cat "${mock}.name")" "call" "${record##*.}" "expected" "${expected}" "actual" "${actual}" | flunk
+}
+
+##
+# Resolves the path to the recorded input of a call.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#   2. n: Index of the call. Optional, defaults to the last one.
+#
+# Outputs:
+#   STDOUT: Path to the record.
+##
+_mock_stdin_path() {
+  local mock="${1}"
+  local n
+  n="$(_mock_resolve_n "${mock}" "${2-}")" || return 1
+
+  if [ ! -e "${mock}.stdin.${n}" ]; then
+    flunk "Mock '$(cat "${mock}.name")' did not record the input of call '${n}'. Enable recording with 'mock_set_record_stdin' before the call."
+    return 1
+  fi
+
+  printf '%s\n' "${mock}.stdin.${n}"
 }
 
 ##

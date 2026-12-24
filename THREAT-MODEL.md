@@ -74,13 +74,13 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/mock.bash`, `src/steps.bash`
 - reached by: P3, P4
-- input: P3 controls the arguments and environment of each mocked call. P4 controls mock names, responses, side effects and `STEPS`.
+- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. P4 controls mock names, responses, side effects and `STEPS`.
 - invariants:
   - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
   - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
   - I16 A mock sources only the side effect that the test author registered. Enforced: `src/mock.bash` `_mock_response_file`.
   - I21 The mock directory is created with mode 700, and its creation fails when it already exists. Enforced: `src/mock.bash` `_mock_prepare_tmp`.
-  - I22 A mock writes the records of a call under umask 077. Enforced: `src/mock.bash` `_mock_write`.
+  - I22 A mock writes the records of a call, including its STDIN, under umask 077. Enforced: `src/mock.bash` `_mock_write`.
 - sinks: `source` of side effect files, `source` of recorded environments in `mock_get_call_env`, `rm -rf` of the mock directory
 
 ### S4 Files and fixtures

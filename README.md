@@ -37,6 +37,7 @@
 - Assertions for command output, its individual lines, exit status, standard error, strings, files, directories and git repositories.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
+- Opt-in recording of what a mock receives on standard input, asserted for each call.
 - An ordered log of every mocked call, asserted as a sequence and reported as a unified diff.
 - Mock expectations that fail the test when they go unused or when an unanticipated call arrives.
 - An opt-in sandbox mode where an unmocked command is denied by name, with an allow-list for the commands that must run for real and a report of everything that left the mock boundary.
@@ -292,6 +293,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_set_side_effect` | [mock.bash](src/mock.bash) | Sets shell code to run when the mock executes | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_set_strict` | [mock.bash](src/mock.bash) | Rejects the calls the mock's expectations do not cover | [Strictness](docs/mocking.md#strictness) |
 | `mock_set_forward` | [mock.bash](src/mock.bash) | Runs the real command for calls no specification accepts | [Argument specifications](docs/mocking.md#argument-specifications) |
+| `mock_set_record_stdin` | [mock.bash](src/mock.bash) | Records what the mock receives on STDIN | [Recorded input](docs/mocking.md#recorded-input) |
 | `mock_spec_add` | [mock.bash](src/mock.bash) | Adds an argument specification to the mock | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_arg` | [mock.bash](src/mock.bash) | Constrains one argument position of a specification | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_spec_count` | [mock.bash](src/mock.bash) | Pins the number of arguments a specification accepts | [Argument specifications](docs/mocking.md#argument-specifications) |
@@ -305,6 +307,8 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_get_call_user` | [mock.bash](src/mock.bash) | Returns the user the mock was called with | [Assertion functions](docs/mocking.md#assertion-functions) |
 | `mock_get_call_env` | [mock.bash](src/mock.bash) | Returns an environment variable value from a mock call | [Assertion functions](docs/mocking.md#assertion-functions) |
 | `mock_assert_call_args` | [mock.bash](src/mock.bash) | Asserts the arguments the mock was called with | [Assertion functions](docs/mocking.md#assertion-functions) |
+| `mock_get_call_stdin` | [mock.bash](src/mock.bash) | Returns what the mock received on STDIN | [Recorded input](docs/mocking.md#recorded-input) |
+| `mock_assert_call_stdin` | [mock.bash](src/mock.bash) | Asserts what the mock received on STDIN | [Recorded input](docs/mocking.md#recorded-input) |
 | `mock_assert_calls` | [mock.bash](src/mock.bash) | Asserts the ordered sequence of every mocked call | [Call log](docs/mocking.md#call-log) |
 | `mock_assert_no_calls` | [mock.bash](src/mock.bash) | Asserts that no mocked command outside the excluded ones was called | [Call log](docs/mocking.md#call-log) |
 | `mock_assert_called` | [mock.bash](src/mock.bash) | Asserts that a command was called | [Call log](docs/mocking.md#call-log) |

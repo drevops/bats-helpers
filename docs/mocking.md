@@ -23,6 +23,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_set_side_effect`  | Sets shell code to run when the mock executes              | `mock`, `code`, `[call_index]`   | None      |
 | `mock_set_strict`       | Rejects the calls the mock's expectations do not cover     | `mock`, `[enabled]`              | None      |
 | `mock_set_forward`      | Runs the real command for calls no specification accepts   | `mock`, `[enabled]`              | None      |
+| `mock_set_record_stdin` | Records what the mock receives on STDIN                    | `mock`, `[enabled]`              | None      |
 | `mock_spec_add`         | Adds an argument specification to the mock                 | `mock`                           | Spec      |
 | `mock_spec_arg`         | Constrains one argument position of a specification        | `spec`, `position`, `matcher`, `[value]` | None |
 | `mock_spec_count`       | Pins the number of arguments a specification accepts       | `spec`, `count`                  | None      |
@@ -40,6 +41,8 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_get_call_user`     | Returns the user the mock was called with                                      | `mock`, `[call_index]`                  | User name        |
 | `mock_get_call_env`      | Returns an environment variable value from a mock call                         | `mock`, `var_name`, `[call_index]`      | Variable value   |
 | `mock_assert_call_args`  | Asserts the arguments the mock was called with, where `*` matches any arguments | `mock`, `expected_args`, `[call_index]` | `0` when matched |
+| `mock_get_call_stdin`    | Returns what the mock received on STDIN                                        | `mock`, `[call_index]`                  | Recorded input   |
+| `mock_assert_call_stdin` | Asserts what the mock received on STDIN                                        | `mock`, `expected`, `[call_index]`      | None             |
 | `mock_assert_calls`      | Asserts the ordered sequence of every mocked call                              | `expected_call...`                      | None             |
 | `mock_assert_no_calls`   | Asserts that no mocked command outside the excluded ones was called            | None                                    | None             |
 | `mock_assert_called`     | Asserts that a command was called                                              | `command_name`                          | None             |
@@ -66,7 +69,7 @@ Set `BATS_HELPERS_MOCK_TMPDIR` to store them elsewhere; the mocks are written to
 export BATS_HELPERS_MOCK_TMPDIR="${BATS_TEST_TMPDIR}/mocks"
 ```
 
-Every mocked call records its arguments and the whole exported environment, including any tokens in it, so that `mock_get_call_args` and `mock_get_call_env` can read them back. Only the current user can read the mock directory and those records, but records kept outside the test sandbox stay on disk until the next `mock_setup` or until you remove them.
+Every mocked call records its arguments and the whole exported environment, including any tokens in it, so that `mock_get_call_args` and `mock_get_call_env` can read them back. A mock also records its STDIN when you [turn that on](#recorded-input). Only the current user can read the mock directory and those records, but records kept outside the test sandbox stay on disk until the next `mock_setup` or until you remove them.
 
 `mock_setup` also exports `BATS_HELPERS_MOCK_TMPDIR` with the resolved path, so a test can read back where the mocks ended up.
 
@@ -75,6 +78,36 @@ Every mocked call records its arguments and the whole exported environment, incl
 ```bash
 export BATS_HELPERS_MOCK_USER="deploy"
 ```
+
+## Recorded input
+
+`mock_set_record_stdin` makes a mock record the data piped into it, so a test can check the body of a request as well as its arguments:
+
+```bash
+mock_curl="$(mock_command "curl")"
+mock_set_record_stdin "${mock_curl}"
+
+echo "status=done" | curl -d @- "https://example.com/hook"
+
+mock_assert_call_stdin "${mock_curl}" $'status=done\n'
+```
+
+`mock_assert_call_stdin` compares the whole input, including trailing newlines. `echo` adds a newline, so the expected value ends with `\n`.
+
+To check part of the input, pass the output of `mock_get_call_stdin` to another assertion:
+
+```bash
+assert_string_contains "$(mock_get_call_stdin "${mock_curl}")" "done"
+```
+
+`mock_get_call_stdin` prints every byte the mock received, but `$(...)` strips trailing newlines and drops NUL bytes. Redirect the output to a file to compare binary input. `mock_assert_call_stdin` fails on input that holds a NUL byte.
+
+Each call has its own record, and both functions use the last call unless you pass a call index. They fail when the mock didn't record the call, so turn recording on before the code under test runs. Pass `0` as the second argument of `mock_set_record_stdin` to turn it off again.
+
+A side effect and a [forwarded command](#argument-specifications) receive the same input from the start.
+
+> [!WARNING]
+> A recording mock reads STDIN to its end on every call. It waits for as long as the caller keeps STDIN open. Inside a `while read` loop, it consumes the lines meant for the next iterations. Mocks don't read STDIN until you turn recording on.
 
 ## Call log
 
