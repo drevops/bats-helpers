@@ -544,6 +544,14 @@ bats_require_minimum_version 1.13.0
   mock_assert_call_stdin "${mock_curl}" "one" 1
   mock_assert_call_stdin "${mock_curl}" $'two\n' 2
   mock_assert_call_stdin "${mock_curl}" $'two\n'
+}
+
+@test "mock_assert_call_stdin with a mismatch" {
+  mock_curl="$(mock_command "curl")"
+  mock_set_record_stdin "${mock_curl}"
+
+  printf 'one' | curl example.com
+  printf 'two\n' | curl example.com
 
   run mock_assert_call_stdin "${mock_curl}" "other" 1
   assert_failure
