@@ -60,7 +60,7 @@ tui_run() {
   BATS_HELPERS_TUI_ANSWERS="${#answers[@]}"
 
   local script_path
-  script_path="$(_tui_script_path)"
+  _tui_resolve_script_path
 
   local input_file="${dir%/}/bats-helpers-tui.in"
   local output_file="${dir%/}/bats-helpers-tui.out"
@@ -168,7 +168,10 @@ tui_run_pty() {
 
   rm -f "${report_file}"
 
-  run _tui_exec_pty "$(_tui_script_path)" "${report_file}" "${timeout}" "${steps[@]}"
+  local script_path
+  _tui_resolve_script_path
+
+  run _tui_exec_pty "${script_path}" "${report_file}" "${timeout}" "${steps[@]}"
 
   if [ ! -f "${report_file}" ]; then
     flunk "Unable to run script '${SCRIPT_FILE}' in a pseudo-terminal: ${output-}."
@@ -212,7 +215,8 @@ tui_run_pty() {
 #
 # The keys are 'up', 'down', 'left', 'right', 'enter', 'tab', 'escape', 'space',
 # 'backspace', 'delete', 'home', 'end', 'page-up', 'page-down', 'ctrl-a' to
-# 'ctrl-z', and any single character. 'tui_run_pty' reports any other name.
+# 'ctrl-z', and any single printable character. 'tui_run_pty' reports any
+# other name.
 #
 # Arguments:
 #   1+. keys: Keys to press, one per argument, in order.
@@ -270,20 +274,19 @@ _tui_validate() {
 }
 
 ##
-# Prints the path that runs the script without a lookup on PATH.
+# Resolves the path that runs the script without a lookup on PATH.
 #
 # Globals:
 #   SCRIPT_FILE: Path to the script to run.
-#
-# Outputs:
-#   STDOUT: The path.
+#   script_path: Variable of the calling function that receives the path. A
+#     command substitution would drop a newline at the end of it.
 ##
-_tui_script_path() {
+_tui_resolve_script_path() {
   # A bare './' would break an absolute path, and omitting it would look up a
   # relative one on PATH.
   case "${SCRIPT_FILE}" in
-    /*) printf '%s\n' "${SCRIPT_FILE}" ;;
-    *) printf '%s\n' "./${SCRIPT_FILE}" ;;
+    /*) script_path="${SCRIPT_FILE}" ;;
+    *) script_path="./${SCRIPT_FILE}" ;;
   esac
 }
 

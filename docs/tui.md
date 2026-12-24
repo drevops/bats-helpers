@@ -142,7 +142,7 @@ The output holds everything the terminal shows: STDOUT, STDERR, the answers as t
 - `up`, `down`, `left`, `right`, `home`, `end`, `page-up` and `page-down`
 - `enter`, `tab`, `escape`, `space`, `backspace` and `delete`
 - `ctrl-a` to `ctrl-z`
-- Any single character, such as `y`
+- Any single printable character, such as `y`
 
 `tui_run_pty` pauses for 0.1 seconds before each key. When a menu redraws after a key, wait for the new text before you press the next one:
 

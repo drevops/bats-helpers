@@ -113,11 +113,9 @@ class Terminal:
 
         try:
             written = os.write(self.descriptor, self.pending)
-        except BlockingIOError:
-            return
         except OSError:
-            # The command has closed the terminal.
-            written = len(self.pending)
+            # The terminal is full, or the command has closed it.
+            return
 
         self.pending = self.pending[written:]
 
@@ -142,7 +140,7 @@ class Script:
             kind, value = self.steps[self.index]
 
             if kind == "wait":
-                if not self.match(terminal, value):
+                if terminal.pending or not self.match(terminal, value):
                     return
             elif terminal.pending or time.monotonic() < self.ready_at:
                 return
@@ -157,11 +155,11 @@ class Script:
             self.index += 1
             self.ready_at = time.monotonic() + SETTLE
 
-    def answered(self):
-        """Returns the number of prompts whose input was all sent."""
+    def answered(self, terminal):
+        """Returns the number of prompts whose input was all written."""
         remaining = self.steps[self.index :]
 
-        if remaining and remaining[0][0] != "wait":
+        if terminal.pending or (remaining and remaining[0][0] != "wait"):
             return self.matched - 1
 
         return self.matched
@@ -255,7 +253,8 @@ def main(arguments):
     sys.stdout.buffer.flush()
 
     with open(report, "w") as file:
-        values = (state, script.matched, script.answered(), elapsed)
+        answered = script.answered(terminal)
+        values = (state, script.matched, answered, elapsed)
         file.write("%s\n%d\n%d\n%d\n" % values)
 
     if os.WIFSIGNALED(status):

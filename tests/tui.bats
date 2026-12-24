@@ -590,6 +590,35 @@ controlling terminal'
   assert_output_contains "0 of 2"
 }
 
+@test "tui_run_pty with a script that exits without reading all of its answer" {
+  skip_without_pty
+  printf '%s\n' '#!/usr/bin/env bash' 'stty raw' 'printf "Name:"' 'sleep 1' >"${BATS_TEST_TMPDIR}/partial.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/partial.sh"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/partial.sh"
+
+  # The answer is longer than the input buffer of a terminal.
+  local answer
+  printf -v answer '%100000s' ''
+
+  run tui_run_pty "Name:" "${answer}"
+
+  assert_failure
+  assert_output_contains "Script exited before its prompt was answered"
+  assert_output_contains "0 of 1"
+}
+
+@test "The runners keep a newline at the end of the script path" {
+  skip_without_pty
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/script"$'\n'
+  cp "${BATS_TEST_DIRNAME}/fixtures/tui_script_silent.sh" "${SCRIPT_FILE}"
+
+  tui_run
+  assert_success
+
+  tui_run_pty
+  assert_success
+}
+
 @test "tui_run_pty ends the processes the script started at the deadline" {
   skip_without_pty
   export SCRIPT_FILE="tests/fixtures/tui_script_worker.sh"
