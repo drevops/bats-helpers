@@ -194,7 +194,7 @@ tui_run_pty() {
     [ "${answered}" -eq "${count}" ] && return 0
 
     title="Script exited before its prompt was answered"
-    rows+=("prompt" "${prompts[answered]}" "answered" "${answered} of ${count}" "status" "${status}")
+    rows+=("prompt" "${prompts[answered]}" "answered" "${answered} of ${count}" "status" "${status-}")
   else
     if [ "${matched}" -lt "${count}" ]; then
       title="Prompt did not appear within the deadline"
