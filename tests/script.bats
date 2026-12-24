@@ -521,6 +521,7 @@ date'
   assert_commands 'coproc a; coproc NAME { b; }; coproc NAME (c)' 'a b c '
   assert_commands $'a \\\n  no; b\\\nc' 'a bc '
   assert_commands 'x=1 y+=2 z[i + 1]=3 a no; x=1; x=$(b) y=`c`' 'a b c '
+  assert_commands '"x=1" no; x="1 2" a; y\=1 no; z[1]="1" b' 'x=1 a y=1 b '
   assert_commands 'x=(no $(a) "$(b)") c; declare -a y=(no <(d))' 'a b c d '
   assert_commands $'x=(\n  no # don\'t\n  $(a)\n)' 'a '
 }
@@ -540,6 +541,14 @@ date'
   assert_commands 'echo $((a); b); ((c); d)' 'a b c d '
   assert_commands '[[ $x =~ ^(no|#no)$ && -n $(a) || "]]" < <(b) ]] && c' 'a b c '
   assert_commands $'[[ x == @(no|no) &&\n  y ]]; a' 'a '
+}
+
+@test "script_list_commands reads single quotes in a quoted expansion" {
+  # Bash runs a substitution in the default value, but not in a pattern.
+  assert_commands 'echo "${x:-'"'"'$(a)`b`'"'"'}" "${x+'"'"'}$(c)'"'"'}"; d' 'a b c d '
+  assert_commands 'echo "${x:-${y:='"'"'$(a)'"'"'}}"; b' 'a b '
+  assert_commands 'echo "${x#'"'"'$(no)}'"'"'}" "${x/'"'"'$(no)'"'"'/x}" ${x:-'"'"'$(no)}'"'"'}; a' 'a '
+  assert_commands $'cat <<A\n${x:-\'$(a)\'} ${x:-it\'s} $(b)\nA\nc' 'cat a b c '
 }
 
 @test "script_list_commands ignores text" {
@@ -564,6 +573,11 @@ date'
   assert_commands $'a <<\\A\\ B\nno $(no)\nA B\nb' 'a b '
   assert_commands $'a <<$\'A\' <<$"B"\nno $(no)\nA\nno $(no)\nB\nb' 'a b '
   assert_commands $'a <<\\\nA\nno\nA\nb' 'a b '
+
+  # Quotes and escape sequences are removed.
+  assert_commands $'a <<$\'E\\x4fF\'\nno $(no)\nEOF\nb' 'a b '
+  assert_commands $'a <<$\'E\\\'F\'\nno\nE\'F\nb' 'a b '
+  assert_commands $'a <<"A\\\\B\\q\\"\\$"\nno\nA\\B\\q"$\nb' 'a b '
 
   # Continued lines are joined first, unless the delimiter is quoted.
   assert_commands $'a <<A\nB\\\nA\n\\\nA\nb' 'a b '
@@ -590,7 +604,7 @@ date'
 
 @test "script_list_commands lists a name as the script spells it" {
   assert_commands './a.sh; /usr/bin/b; ~/c; "d"; e'"'f'"'; \g; "h i"' './a.sh /usr/bin/b ~/c d ef g h i '
-  assert_commands "'./a\$b'; ./c\\\$d; \"./e\\f\\\\g\\\$h\"; \$'i'; \$'no\\t'; \$\"j\"" './a$b ./c$d ./e\f\g$h i j '
+  assert_commands "'./a\$b'; ./c\\\$d; \"./e\\f\\\\g\\\$h\"; \$'\\x69'; \$'no\\t'; \$'no\\cx'; \$\"j\"" './a$b ./c$d ./e\f\g$h i j '
   assert_commands '$x no; "${x}/no" y; $(a) no; `b`; "" no; ./*.sh; {no,no}' 'a b '
 }
 

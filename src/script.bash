@@ -629,6 +629,7 @@ _script_read_commands() {
 
   local word=""
   local is_quoted=0
+  local is_assignment=0
 
   while true; do
     _script_skip_blanks
@@ -746,7 +747,7 @@ _script_read_commands() {
     fi
 
     # An assignment can precede the command.
-    [[ ! ${word} =~ ^[a-zA-Z_][a-zA-Z0-9_]*(\[\])?\+?= ]] || continue
+    [ "${is_assignment}" -eq 0 ] || continue
 
     _script_skip_blanks
     case "${rest}" in
@@ -889,19 +890,41 @@ _script_read_delimiter() {
         rest="${rest:2}"
         is_quoted=1
         ;;
-      "'"* | "\$'"*)
-        rest="${rest#"$"}"
+      "'"*)
         _script_read_single || return 1
+        word="${word}${text}"
+        is_quoted=1
+        ;;
+      "\$'"*)
+        _script_read_escaped || return 1
         word="${word}${text}"
         is_quoted=1
         ;;
       '"'* | '$"'*)
         rest="${rest#"$"}"
         rest="${rest:1}"
-        case "${rest}" in *'"'*) ;; *) return 1 ;; esac
-        word="${word}${rest%%'"'*}"
-        rest="${rest#*'"'}"
         is_quoted=1
+
+        while true; do
+          chunk="${rest%%[\\\"]*}"
+          word="${word}${chunk}"
+          rest="${rest:${#chunk}}"
+
+          case "${rest}" in
+            '"'*) break ;;
+            '\'[\\\"\`\$]*)
+              word="${word}${rest:1:1}"
+              rest="${rest:2}"
+              ;;
+            '\'?*)
+              word="${word}\\"
+              rest="${rest:1}"
+              ;;
+            *) return 1 ;;
+          esac
+        done
+
+        rest="${rest:1}"
         ;;
       '$'*)
         word="${word}\$"
@@ -965,7 +988,7 @@ _script_read_arithmetic() {
 
   rest="${rest:1}"
 
-  if _script_skip_balanced "(" ")" && [ "${is_double_closed}" -eq 1 ]; then
+  if _script_skip_balanced "(" ")" 0 && [ "${is_double_closed}" -eq 1 ]; then
     return 0
   fi
 
@@ -1112,6 +1135,8 @@ _script_read_conditional() {
 #   word: Set to the word without its quotes. 'marker' stands for an expansion,
 #     and a blank for a line break in quotes.
 #   is_quoted: Set to 1 when a part of the word is quoted, 0 otherwise.
+#   is_assignment: Set to 1 when the word assigns a variable, 0 otherwise. Set
+#     only in the 'command' position.
 ##
 _script_read_word() {
   local position="${1}"
@@ -1119,6 +1144,7 @@ _script_read_word() {
   # Reading an expansion reads words of its own, so the result is set last.
   local value=""
   local has_quotes=0
+  local has_assignment=0
   local text=""
   local chunk
 
@@ -1170,7 +1196,7 @@ _script_read_word() {
             ;;
           *[?*+@!])
             rest="${rest:1}"
-            _script_skip_balanced "(" ")" || return 1
+            _script_skip_balanced "(" ")" 0 || return 1
             value="${value}*"
             ;;
           *) break ;;
@@ -1182,7 +1208,7 @@ _script_read_word() {
 
         # The subscript of an assignment can hold blanks.
         if [ "${position}" = "command" ] && [[ ${value} =~ ^[a-zA-Z_][a-zA-Z0-9_]*\[$ ]]; then
-          _script_skip_balanced "[" "]" || return 1
+          _script_skip_balanced "[" "]" 0 || return 1
           value="${value}]"
         fi
         ;;
@@ -1191,12 +1217,18 @@ _script_read_word() {
         chunk="${rest%%[[:blank:]\;\&\|\<\>\(\)\[\\\'\"\`\$]*}"
         value="${value}${chunk}"
         rest="${rest:${#chunk}}"
+
+        # A quote before the equals sign makes the word a command name.
+        if [ "${has_quotes}" -eq 0 ] && [[ ${value} =~ ^[a-zA-Z_][a-zA-Z0-9_]*(\[\])?\+?= ]]; then
+          has_assignment=1
+        fi
         ;;
     esac
   done
 
   word="${value}"
   is_quoted="${has_quotes}"
+  [ "${position}" != "command" ] || is_assignment="${has_assignment}"
 }
 
 ##
@@ -1255,8 +1287,8 @@ _script_read_single() {
 #
 # Globals:
 #   lines, index, rest: Position in the code.
-#   text: Set to the text, with 'marker' for each escape sequence and a blank for
-#     each line break.
+#   text: Set to the decoded text, with a blank for each line break. Set to
+#     'marker' when the text holds a control character.
 ##
 _script_read_escaped() {
   local chunk
@@ -1272,10 +1304,18 @@ _script_read_escaped() {
     case "${rest}" in
       "'"*)
         rest="${rest:1}"
+        # '%b' ends its output at '\c'.
+        case "${text}" in *'\c'*) text="${marker}" ;; *) printf -v text '%b' "${text}" ;; esac
+        case "${text}" in *[[:cntrl:]]*) text="${marker}" ;; esac
         return 0
         ;;
+      # '%b' does not decode these.
+      '\'[\'\"?]*)
+        text="${text}${rest:1:1}"
+        rest="${rest:2}"
+        ;;
       '\'?*)
-        text="${text}${marker}"
+        text="${text}${rest:0:2}"
         rest="${rest:2}"
         ;;
       *)
@@ -1299,8 +1339,11 @@ _script_read_escaped() {
 ##
 _script_read_double() {
   local closer="${1}"
+  local context=1
   local value=""
   local chunk
+
+  [ -n "${closer}" ] || context=2
 
   while true; do
     chunk="${rest%%[\\\"\`\$]*}"
@@ -1337,7 +1380,7 @@ _script_read_double() {
         value="${value}${marker}"
         ;;
       *)
-        _script_read_expansion 1 || return 1
+        _script_read_expansion "${context}" || return 1
         value="${value}${marker}"
         ;;
     esac
@@ -1351,13 +1394,13 @@ _script_read_double() {
 # nothing that starts another construct.
 #
 # Arguments:
-#   1. is_double: 1 inside double quotes, 0 otherwise.
+#   1. context: 1 inside double quotes, 2 in a here-document, 0 otherwise.
 #
 # Globals:
 #   lines, index, rest: Position in the code.
 ##
 _script_read_expansion() {
-  local is_double="${1}"
+  local context="${1}"
 
   case "${rest}" in
     '$('*)
@@ -1366,10 +1409,15 @@ _script_read_expansion() {
       ;;
     '${'*)
       rest="${rest:2}"
-      _script_skip_balanced "" "}"
+
+      # Quotes in a pattern keep their meaning inside double quotes.
+      local pattern='^!?([a-zA-Z0-9_]+|[@*#?$!-])(\[[^]]*\])?:?[-=+?]'
+      [[ ${rest} =~ ${pattern} ]] || context=0
+
+      _script_skip_balanced "" "}" "${context}"
       ;;
     "\$'"*)
-      if [ "${is_double}" -eq 1 ]; then
+      if [ "${context}" -ne 0 ]; then
         rest="${rest:1}"
       else
         _script_read_escaped
@@ -1439,6 +1487,8 @@ _script_read_backticks() {
 #   1. opener: Character that opens a nested pair, or empty when pairs do not
 #     nest.
 #   2. closer: Character that closes a pair.
+#   3. context: How single quotes are read. 0 for quotes, 1 for quotes that hide
+#     the closer but not substitutions, 2 for text.
 #
 # Globals:
 #   lines, index, rest: Position in the code.
@@ -1448,8 +1498,10 @@ _script_read_backticks() {
 _script_skip_balanced() {
   local opener="${1}"
   local closer="${2}"
+  local context="${3}"
 
   local depth=1
+  local is_hidden=0
   local text=""
   local is_after_closer=0
   local was_after_closer
@@ -1466,10 +1518,20 @@ _script_skip_balanced() {
         _script_read_double '"' || return 1
         ;;
       '`'*) _script_read_backticks 0 || return 1 ;;
-      '$'*) _script_read_expansion 0 || return 1 ;;
-      "'"*) _script_read_single || return 1 ;;
+      '$'*) _script_read_expansion "${context}" || return 1 ;;
+      "'"*)
+        case "${context}" in
+          0) _script_read_single || return 1 ;;
+          1)
+            is_hidden=$((1 - is_hidden))
+            rest="${rest:1}"
+            ;;
+          *) rest="${rest:1}" ;;
+        esac
+        ;;
       "${closer}"*)
         rest="${rest:1}"
+        [ "${is_hidden}" -eq 0 ] || continue
         depth=$((depth - 1))
 
         if [ "${depth}" -eq 0 ]; then
