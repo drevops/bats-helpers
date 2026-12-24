@@ -262,6 +262,14 @@ bats_require_minimum_version 1.13.0
   run assert_status 256
   assert_failure
   assert_output_contains "Exit status '256' is not an integer between 0 and 255."
+
+  status=2
+  run assert_status 99999999999999999999
+  assert_failure
+  assert_output_contains "Exit status '99999999999999999999' is not an integer between 0 and 255."
+
+  status=2
+  assert_status 0002
 }
 
 @test "assert_status_general_error" {

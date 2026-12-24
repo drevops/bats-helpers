@@ -47,7 +47,7 @@
 - Deferred cleanup registered next to the code that created the thing it removes.
 - Retry for anything asynchronous, bounded by an attempt count, a delay and an optional deadline.
 - Background processes started under a name, waited for by their output and stopped after the test.
-- Data provider for running one function over many test cases, with named cases, per-case arity, a chosen assertion and matrix expansion.
+- Data provider for running one function over many test cases, with named cases, per-case arity, a chosen assertion, expected exit statuses and matrix expansion.
 - Fixture and file utilities for building and restoring test sandboxes.
 - A plain-text archive for declaring a whole fixture file tree inline in the test, serialising a directory back to it, and asserting a directory against it with per-file diffs.
 - Git repositories and commits created in 1 call each, unaffected by the git configuration of the machine.
@@ -329,6 +329,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `dataprovider_run` | [dataprovider.bash](src/dataprovider.bash) | Runs the cases held in the `TEST_CASES` array | [Flat array](docs/dataprovider.md#flat-array) |
 | `dataprovider_run_cases` | [dataprovider.bash](src/dataprovider.bash) | Runs the cases that a function declares | [Declared cases](docs/dataprovider.md#declared-cases) |
 | `dataprovider_case` | [dataprovider.bash](src/dataprovider.bash) | Declares and runs one case | [Declared cases](docs/dataprovider.md#declared-cases) |
+| `dataprovider_case_status` | [dataprovider.bash](src/dataprovider.bash) | Declares and runs one case that also expects an exit status | [Exit status and output](docs/dataprovider.md#exit-status-and-output) |
 | `dataprovider_matrix` | [dataprovider.bash](src/dataprovider.bash) | Expands value lists into their cartesian product | [Matrix](docs/dataprovider.md#matrix) |
 | `mock_setup` | [mock.bash](src/mock.bash) | Sets mocking up. Call from `setup()` | [Setup functions](docs/mocking.md#setup-functions) |
 | `mock_create` | [mock.bash](src/mock.bash) | Creates a mock program that can be tracked | [Setup functions](docs/mocking.md#setup-functions) |

@@ -81,6 +81,92 @@ provide_case_without_expected() {
   dataprovider_case "no expected value"
 }
 
+true_silently() {
+  return 0
+}
+
+validate_number() {
+  case "${1}" in
+    '' | *[!0-9]*)
+      echo "Not a number: [${1}]"
+      return 3
+      ;;
+  esac
+
+  echo "Valid: [${1}]"
+}
+
+provide_status_cases() {
+  dataprovider_case_status "accepts a number" 0 "42" "Valid: [42]"
+  dataprovider_case_status "rejects a word" 3 "abc" "Not a number: [abc]"
+  dataprovider_case_status "rejects an empty value" 3 "" "Not a number: []"
+  dataprovider_case_status "rejects several lines" 3 $'a b\n\tc' $'Not a number: [a b\n\tc]'
+}
+
+provide_status_case_without_arguments() {
+  dataprovider_case_status "no arguments" 0 "count=0"
+}
+
+provide_status_empty_expected() {
+  dataprovider_case_status "silent success" 0 ""
+}
+
+provide_status_wrong_status() {
+  dataprovider_case_status "passes" 0 "42" "Valid: [42]"
+  dataprovider_case_status "wrong" 0 "abc" "Not a number: [abc]"
+}
+
+provide_status_wrong_output() {
+  dataprovider_case_status "passes" 0 "42" "Valid: [42]"
+  dataprovider_case_status "wrong" 3 "abc" "Valid: [abc]"
+}
+
+provide_status_wrong_both() {
+  dataprovider_case_status "wrong" 0 "abc" "Valid: [abc]"
+  dataprovider_case_status "passes" 0 "42" "Valid: [42]"
+}
+
+provide_status_unlabelled() {
+  dataprovider_case_status "" 0 "42" "Valid: [42]"
+  dataprovider_case_status "" 1 "42" "Valid: [42]"
+}
+
+provide_status_mixed() {
+  dataprovider_case "unchecked status" "abc" "Not a number: [abc]"
+  dataprovider_case_status "checked status" 0 "abc" "Not a number: [abc]"
+  dataprovider_case "unchecked failure" "abc" "Valid: [abc]"
+}
+
+provide_status_partial_output() {
+  dataprovider_case_status "partial" 3 "abc" "Not a number"
+}
+
+provide_status_malformed() {
+  dataprovider_case_status "${malformed_args[@]}"
+}
+
+provide_status_malformed_before_valid() {
+  dataprovider_case_status "${malformed_args[@]}"
+  dataprovider_case_status "passes" 0 "42" "Valid: [42]"
+}
+
+assert_output_with_run() {
+  local expected="${1}"
+  local actual="${output}"
+
+  run true
+  assert_equal "${expected}" "${actual}"
+}
+
+matrix_emit_status() {
+  matrix_seen+=("${1}|${2}")
+  dataprovider_case_status "${1}-${2}" "${matrix_status}" "${1}${2}" "Not a number: [${1}${2}]"
+}
+
+provide_matrix_status() {
+  dataprovider_matrix "matrix_emit_status" matrix_first matrix_second
+}
+
 matrix_emit_pair() {
   matrix_seen+=("${1}|${2}")
   dataprovider_case "${1}-${2}" "${1}" "${2}" "${1}${2}"
@@ -350,6 +436,126 @@ provide_matrix_triples() {
   run dataprovider_case "label" "expected"
   assert_failure
   assert_output_contains "Function 'dataprovider_case' must be called from the function passed to 'dataprovider_run_cases'."
+}
+
+@test "dataprovider_case_status" {
+  dataprovider_run_cases "validate_number" "provide_status_cases" "assert_output"
+
+  dataprovider_run_cases "describe_args" "provide_status_case_without_arguments" "assert_output"
+
+  dataprovider_run_cases "true_silently" "provide_status_empty_expected" "assert_output"
+
+  run dataprovider_run_cases "validate_number" "provide_status_cases" "assert_output"
+  assert_success
+  assert_output ""
+}
+
+@test "dataprovider_case_status with an unexpected status" {
+  run dataprovider_run_cases "validate_number" "provide_status_wrong_status"
+  assert_failure
+  assert_output_contains "Command exited with an unexpected status"
+  assert_any_line "Error: Failed for set 'wrong': unexpected status"
+  assert_any_line "Failed sets: 'wrong'"
+  assert_output_contains "Total failed test sets: 1"
+}
+
+@test "dataprovider_case_status with an unexpected output" {
+  run dataprovider_run_cases "validate_number" "provide_status_wrong_output"
+  assert_failure
+  assert_output_not_contains "Command exited with an unexpected status"
+  assert_any_line "Error: Failed for set 'wrong': unexpected output"
+  assert_any_line "Failed sets: 'wrong'"
+  assert_output_contains "Total failed test sets: 1"
+}
+
+@test "dataprovider_case_status with an unexpected status and output" {
+  run dataprovider_run_cases "validate_number" "provide_status_wrong_both"
+  assert_failure
+  assert_output_contains "Command exited with an unexpected status"
+  assert_output_contains "Output does not contain substring"
+  assert_any_line "Error: Failed for set 'wrong': unexpected status and output"
+  assert_any_line "Failed sets: 'wrong'"
+  assert_output_contains "Total failed test sets: 1"
+}
+
+@test "dataprovider_case_status without a label" {
+  run dataprovider_run_cases "validate_number" "provide_status_unlabelled"
+  assert_failure
+  assert_any_line "Error: Failed for set 1: unexpected status"
+  assert_any_line "Failed sets (0-based): 1"
+}
+
+@test "dataprovider_case_status beside dataprovider_case" {
+  run dataprovider_run_cases "validate_number" "provide_status_mixed"
+  assert_failure
+  assert_any_line "Error: Failed for set 'checked status': unexpected status"
+  assert_any_line "Error: Failed for set 'unchecked failure'"
+  assert_any_line "Failed sets: 'checked status', 'unchecked failure'"
+  assert_output_contains "Total failed test sets: 2"
+}
+
+@test "dataprovider_case_status with a custom assertion" {
+  # The same case passes containment and fails an exact comparison, so only the
+  # assertion tells the two runs apart.
+  dataprovider_run_cases "validate_number" "provide_status_partial_output"
+
+  run dataprovider_run_cases "validate_number" "provide_status_partial_output" "assert_output"
+  assert_failure
+  assert_any_line "Error: Failed for set 'partial': unexpected output"
+}
+
+@test "dataprovider_case_status with an assertion that replaces the status" {
+  dataprovider_run_cases "validate_number" "provide_status_cases" "assert_output_with_run"
+}
+
+@test "dataprovider_case_status with invalid input" {
+  local cases_func
+  declare -a malformed_args
+
+  for cases_func in "provide_status_malformed" "provide_status_malformed_before_valid"; do
+    malformed_args=("bad" 0)
+    run dataprovider_run_cases "validate_number" "${cases_func}"
+    assert_failure
+    assert_output_contains "A test case with an exit status requires a label, an exit status and an expected value."
+    assert_any_line "Error: Failed for set 'bad': malformed case"
+
+    malformed_args=()
+    run dataprovider_run_cases "validate_number" "${cases_func}"
+    assert_failure
+    assert_any_line "Error: Failed for set 0: malformed case"
+
+    local invalid_status
+    for invalid_status in "" "abc" "-1" "256" "99999999999999999999"; do
+      malformed_args=("bad" "${invalid_status}" "42" "Valid: [42]")
+      run dataprovider_run_cases "validate_number" "${cases_func}"
+      assert_failure
+      assert_output_contains "Exit status '${invalid_status}' is not an integer between 0 and 255."
+      assert_any_line "Error: Failed for set 'bad': malformed case"
+    done
+  done
+}
+
+@test "dataprovider_case_status outside a runner" {
+  run dataprovider_case_status "label" 0 "expected"
+  assert_failure
+  assert_output_contains "Function 'dataprovider_case_status' must be called from the function passed to 'dataprovider_run_cases'."
+}
+
+@test "dataprovider_case_status in a matrix" {
+  declare -a matrix_first=("a" "b")
+  declare -a matrix_second=("1" "2")
+  declare -a matrix_seen=()
+  local matrix_status=3
+
+  dataprovider_run_cases "validate_number" "provide_matrix_status" "assert_output"
+  assert_equal "a|1 a|2 b|1 b|2" "${matrix_seen[*]}"
+
+  matrix_status=0
+  run dataprovider_run_cases "validate_number" "provide_matrix_status" "assert_output"
+  assert_failure
+  assert_any_line "Error: Failed for set 'a-1': unexpected status"
+  assert_any_line "Failed sets: 'a-1', 'a-2', 'b-1', 'b-2'"
+  assert_output_contains "Total failed test sets: 4"
 }
 
 @test "dataprovider_matrix" {
