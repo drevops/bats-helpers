@@ -180,17 +180,12 @@ assert_snapshot_bytes() {
   snapshot_sandbox
   printf 'took %%d\nsize %%d\r\n' >"${snapshot_file}"
 
-  # Git Bash reads CRLF in a $'' literal as LF, so 'printf' builds the values.
-  local value
-  printf -v value 'took 1\nsize 2\r\n'
-  assert_string_equals_snapshot "${value}"
+  assert_string_equals_snapshot $'took 1\nsize 2\r\n'
 
-  printf -v value 'took 1\r\nsize 2\r\n'
-  run assert_string_equals_snapshot "${value}"
+  run assert_string_equals_snapshot $'took 1\r\nsize 2\r\n'
   assert_failure
 
-  printf -v value 'took 1\nsize 2\n'
-  run assert_string_equals_snapshot "${value}"
+  run assert_string_equals_snapshot $'took 1\nsize 2\n'
   assert_failure
 }
 
