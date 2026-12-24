@@ -118,6 +118,9 @@ assert_trace_single_line() {
   # Bash before 5.3 traces a multi-line word in single quotes with its line
   # breaks intact, so only the '[[ ]]' records are checked for spanning lines.
   for line in "${lines[@]}"; do
-    case "${line}" in *'[['*) assert_string_ends_with_case "${line}" "]]" ;; esac
+    case "${line}" in
+      *']]') ;;
+      *'[['*) assert_string_ends_with_case "${line}" "]]" ;;
+    esac
   done
 }
