@@ -2235,6 +2235,7 @@ strict_stop_run() {
 }
 
 @test "mock_set_strict_stop stops the script at the rejected call" {
+  # shellcheck disable=SC2016 # The script under test expands the variables.
   local -a scripts=(
     'git log || echo "fallback"'
     'if ! git log; then echo "fallback"; fi'
