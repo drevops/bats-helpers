@@ -100,8 +100,8 @@ tui_run() {
 # 'tui_keys' is sent as it is.
 #
 # Fails at the deadline when a prompt has not appeared or the script is still
-# running, and without waiting for the deadline when the script exits before a
-# prompt has appeared.
+# running, and without waiting for the deadline when the script exits before
+# every answer was sent.
 #
 # Arguments:
 #   1+. prompt answer: Prompt to wait for and the answer to it, given as a pair
@@ -171,7 +171,7 @@ tui_run_pty() {
   run _tui_exec_pty "$(_tui_script_path)" "${report_file}" "${timeout}" "${steps[@]}"
 
   if [ ! -f "${report_file}" ]; then
-    format_error "Script could not be run in a pseudo-terminal" "script" "${SCRIPT_FILE}" "reason" "${output-}" | flunk
+    flunk "Unable to run script '${SCRIPT_FILE}' in a pseudo-terminal: ${output-}."
     return 1
   fi
 
@@ -184,23 +184,24 @@ tui_run_pty() {
 
   local state="${report[0]}"
   local matched="${report[1]}"
+  local answered="${report[2]}"
   local count="${#prompts[@]}"
-
-  [ "${state}" = "finished" ] && [ "${matched}" -eq "${count}" ] && return 0
 
   local title="Script did not finish within the deadline"
   local -a rows=("script" "${SCRIPT_FILE}")
 
-  if [ "${matched}" -lt "${count}" ]; then
-    title="Prompt did not appear within the deadline"
-    rows+=("prompt" "${prompts[matched]}" "matched" "${matched} of ${count}")
-  fi
-
   if [ "${state}" = "finished" ]; then
-    title="Script exited before its prompt appeared"
-    rows+=("status" "${status}")
+    [ "${answered}" -eq "${count}" ] && return 0
+
+    title="Script exited before its prompt was answered"
+    rows+=("prompt" "${prompts[answered]}" "answered" "${answered} of ${count}" "status" "${status}")
   else
-    rows+=("deadline" "${timeout} second(s)" "elapsed" "${report[2]} second(s)")
+    if [ "${matched}" -lt "${count}" ]; then
+      title="Prompt did not appear within the deadline"
+      rows+=("prompt" "${prompts[matched]}" "matched" "${matched} of ${count}")
+    fi
+
+    rows+=("deadline" "${timeout} second(s)" "elapsed" "${report[3]} second(s)")
   fi
 
   format_error "${title}" "${rows[@]}" "output" "${output-}" | flunk

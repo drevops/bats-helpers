@@ -10,8 +10,9 @@ STDOUT receives what the command printed, with the line endings of the terminal
 converted to LF. The exit status is the status of the command, or 128 plus the
 signal number when a signal ended it.
 
-REPORT receives 3 lines: 'finished' or 'expired', the number of prompts that
-appeared, and the elapsed whole seconds. It is not written when the terminal
+REPORT receives 4 lines: 'finished' or 'expired', the number of prompts that
+appeared, the number of prompts that were answered in full, and the elapsed
+whole seconds. It is not written when the terminal
 could not be used.
 """
 
@@ -147,11 +148,14 @@ class Script:
             self.index += 1
             self.ready_at = time.monotonic() + SETTLE
 
-    def finish(self, terminal):
-        """Matches the remaining prompts once the command has exited."""
-        for kind, value in self.steps[self.index :]:
-            if kind == "wait" and not self.match(terminal, value):
-                return
+    def answered(self):
+        """Returns the number of prompts whose input was all sent."""
+        remaining = self.steps[self.index :]
+
+        if remaining and remaining[0][0] == "send":
+            return self.matched - 1
+
+        return self.matched
 
     def match(self, terminal, prompt):
         """Looks for a prompt after the one that matched before it."""
@@ -228,7 +232,6 @@ def main(arguments):
 
     if exited:
         drain(terminal)
-        script.finish(terminal)
     else:
         terminate(pid, terminal)
 
@@ -243,7 +246,8 @@ def main(arguments):
     sys.stdout.buffer.flush()
 
     with open(report, "w") as file:
-        file.write("%s\n%d\n%d\n" % (state, script.matched, elapsed))
+        values = (state, script.matched, script.answered(), elapsed)
+        file.write("%s\n%d\n%d\n%d\n" % values)
 
     if os.WIFSIGNALED(status):
         return 128 + os.WTERMSIG(status)

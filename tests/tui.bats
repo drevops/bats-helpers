@@ -564,12 +564,26 @@ controlling terminal'
   run tui_run_pty "Answer1" "one"
 
   assert_failure
-  assert_output_contains "Script exited before its prompt appeared"
+  assert_output_contains "Script exited before its prompt was answered"
   assert_output_contains "0 of 1"
   assert_output_contains 'status (1 line):
 7'
   assert_output_contains "size: 24 80"
   [ "$((SECONDS - start))" -lt 30 ]
+}
+
+@test "tui_run_pty with a script that exits without reading its answer" {
+  skip_without_pty
+  printf '%s\n' '#!/usr/bin/env bash' 'printf "Name: Email: "' >"${BATS_TEST_TMPDIR}/unread.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/unread.sh"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/unread.sh"
+
+  run tui_run_pty "Name:" "Alice" "Email:" "alice"
+
+  assert_failure
+  assert_output_contains "Script exited before its prompt was answered"
+  assert_output_contains "prompt   : Name:"
+  assert_output_contains "0 of 2"
 }
 
 @test "tui_run_pty ends the processes the script started at the deadline" {
@@ -644,6 +658,5 @@ controlling terminal'
   run tui_run_pty "Answer1" "one"
 
   assert_failure
-  assert_output_contains "Script could not be run in a pseudo-terminal"
-  assert_output_contains "No module named 'termios'"
+  assert_output_contains "Unable to run script 'tests/fixtures/tui_script.sh' in a pseudo-terminal: No module named 'termios'."
 }

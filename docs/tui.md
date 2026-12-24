@@ -174,4 +174,4 @@ Machine name:
 --
 ```
 
-A script that exits before a prompt appears fails right away, and the report shows its exit status.
+A script that exits before every answer is sent fails right away, and the report shows its exit status.
