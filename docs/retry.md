@@ -1,10 +1,10 @@
 # Retry
 
-Anything asynchronous - a background process writing a file, a service coming up, a lock being released - is waited for by re-running the check rather than by sleeping for a fixed time:
+Anything asynchronous - a [background process](processes.md) writing a file, a service coming up, a lock being released - is waited for by re-running the check rather than by sleeping for a fixed time:
 
 ```bash
 @test "Server comes up" {
-  ./start-server.sh &
+  process_start server ./start-server.sh
 
   retry_run 20 0.25 curl -sf "http://localhost:8080/health"
 }

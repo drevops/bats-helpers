@@ -28,6 +28,7 @@ Deprecated functions, variables and arguments are not documented here. They live
 | [Data provider](dataprovider.md)           | [`src/dataprovider.bash`](../src/dataprovider.bash)    | Running one function over many test cases                     |
 | [Interactive scripts](tui.md)              | [`src/tui.bash`](../src/tui.bash)                      | Driving a script that asks questions                          |
 | [Retry](retry.md)                          | [`src/retry.bash`](../src/retry.bash)                  | Conditions that become true shortly                           |
+| [Background processes](processes.md)       | [`src/process.bash`](../src/process.bash)              | Processes that run beside a test                              |
 | [Cleanup](cleanup.md)                      | [`src/cleanup.bash`](../src/cleanup.bash)              | Deferred per-test cleanup                                     |
 | [Fixtures](fixtures.md)                    | [`src/fixture.bash`](../src/fixture.bash)              | Building, dumping and asserting file trees and git repositories |
 | [File utilities](files.md)                 | [`src/file.bash`](../src/file.bash)                    | Creating, trimming, backing up and restoring files            |

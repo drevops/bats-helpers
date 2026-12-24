@@ -44,6 +44,7 @@
 - Step runner for sequences of mocked calls and output assertions.
 - Deferred cleanup registered next to the code that created the thing it removes.
 - Retry for anything asynchronous, bounded by an attempt count, a delay and an optional deadline.
+- Background processes started under a name, waited for by their output and stopped after the test.
 - Data provider for running one function over many test cases, with named cases, per-case arity, a chosen assertion and matrix expansion.
 - Fixture and file utilities for building and restoring test sandboxes.
 - A plain-text archive for declaring a whole fixture file tree inline in the test, serialising a directory back to it, and asserting a directory against it with per-file diffs.
@@ -112,6 +113,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Data provider](docs/dataprovider.md)             | [`src/dataprovider.bash`](src/dataprovider.bash)        | Running one function over many test cases                            |
 | [Interactive scripts](docs/tui.md)                | [`src/tui.bash`](src/tui.bash)                          | Driving a script that asks questions                                 |
 | [Retry](docs/retry.md)                            | [`src/retry.bash`](src/retry.bash)                      | Conditions that become true shortly                                  |
+| [Background processes](docs/processes.md)         | [`src/process.bash`](src/process.bash)                  | Processes that run beside a test                                     |
 | [Cleanup](docs/cleanup.md)                        | [`src/cleanup.bash`](src/cleanup.bash)                  | Deferred per-test cleanup                                            |
 | [Fixtures](docs/fixtures.md)                      | [`src/fixture.bash`](src/fixture.bash)                  | Building, dumping and asserting file trees and git repositories      |
 | [File utilities](docs/files.md)                   | [`src/file.bash`](src/file.bash)                        | Creating, trimming, backing up and restoring files                   |
@@ -277,6 +279,12 @@ Every public function, the file that defines it, and the page that documents it.
 | `cleanup_run` | [cleanup.bash](src/cleanup.bash) | Runs the registered commands in reverse order. Call from `teardown()` | [Cleanup](docs/cleanup.md#composing-with-your-teardown) |
 | `cleanup_registry_path` | [cleanup.bash](src/cleanup.bash) | Resolves the file the registry is stored in | [Cleanup sandbox](docs/cleanup.md#cleanup-sandbox) |
 | `retry_run` | [retry.bash](src/retry.bash) | Runs a command until it succeeds or until a bound is reached | [Retry](docs/retry.md#retry) |
+| `process_start` | [process.bash](src/process.bash) | Starts a command in the background under a name | [Starting a process](docs/processes.md#starting-a-process) |
+| `process_wait_matches` | [process.bash](src/process.bash) | Waits until the output of a process matches a regular expression, ignoring case | [Waiting for output](docs/processes.md#waiting-for-output) |
+| `process_wait_matches_case` | [process.bash](src/process.bash) | Waits until the output of a process matches a regular expression, case-sensitively | [Waiting for output](docs/processes.md#waiting-for-output) |
+| `process_stop` | [process.bash](src/process.bash) | Stops a process together with the processes it started | [Stopping a process](docs/processes.md#stopping-a-process) |
+| `process_output` | [process.bash](src/process.bash) | Prints what a process has written so far | [Background processes](docs/processes.md#background-processes) |
+| `process_status` | [process.bash](src/process.bash) | Prints the exit status of a process that has exited | [Background processes](docs/processes.md#background-processes) |
 | `file_mktouch` | [file.bash](src/file.bash) | Creates a file and any missing parent directories | [File utilities](docs/files.md#file-utilities) |
 | `file_trim` | [file.bash](src/file.bash) | Removes the last line of a file in place | [File utilities](docs/files.md#file-utilities) |
 | `file_read_env` | [file.bash](src/file.bash) | Evaluates an expression with the variables from the `./.env` file in scope | [File utilities](docs/files.md#file-utilities) |
