@@ -17,6 +17,7 @@ This is a BATS (Bash Automated Testing System) helpers library that provides ass
   - `retry.bash`: Retry runner for conditions that become true shortly
   - `process.bash`: Background processes that run beside a test
   - `file.bash`: File utilities for creating, trimming, backing up and restoring files
+  - `script.bash`: Loading of functions from a script without running the script
   - `env.bash`: Isolation of a test from the environment of the machine
   - `mock.bash`: Command and function mocking - the mock directory, mock creation, function replacement and restoring, responses, argument specifications, strictness, sandbox mode, the ordered call log and its assertions
   - `steps.bash`: Step runner for sequential command and string assertions
