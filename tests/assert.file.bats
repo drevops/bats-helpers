@@ -2,7 +2,7 @@
 #
 # Tests for file and directory assertions.
 #
-# shellcheck disable=SC2129,SC2030,SC2031,SC2034,SC2016
+# shellcheck disable=SC2129,SC2030,SC2031,SC2034,SC2016,SC2329
 
 load _test_helper
 
