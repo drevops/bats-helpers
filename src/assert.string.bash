@@ -472,6 +472,46 @@ string_format_to_regex() {
 }
 
 ##
+# Reports whether every placeholder of a format string is known.
+#
+# Arguments:
+#   1. format: Format string, see 'string_format_to_regex'.
+#
+# Returns:
+#   0 when every placeholder is known, 1 when any is not.
+##
+_string_format_is_valid() {
+  local rest="${1//'%%'/}"
+
+  case "${rest//'%'[dfs]/}" in *%*) return 1 ;; esac
+
+  return 0
+}
+
+##
+# Reports whether a single line matches a regular expression, case-sensitively.
+#
+# Unlike 'string_match', a carriage return at the end of the line is part of the
+# text.
+#
+# Arguments:
+#   1. line: Line to match.
+#   2. regex: Extended regular expression.
+#
+# Returns:
+#   0 when the line matches, 1 when it does not.
+##
+_string_line_matches() {
+  case "${1}" in
+    *$'\r')
+      case "${2}" in *$'\r'*) ;; *) return 1 ;; esac
+      ;;
+  esac
+
+  string_match "${1}" "${2}" "regex" 1 "anywhere"
+}
+
+##
 # Asserts that a needle matches a haystack, reporting how on failure.
 #
 # Arguments:

@@ -384,17 +384,7 @@ _snapshot_line_matches() {
     return
   fi
 
-  local line="${raw_lines[${2}]}"
-
-  # 'string_match' ignores a carriage return at the end of a line unless the
-  # expression holds one.
-  case "${line}" in
-    *$'\r')
-      case "${regex}" in *$'\r') ;; *) return 1 ;; esac
-      ;;
-  esac
-
-  string_match "${line}" "^${regex}\$" "regex" 1 "anywhere"
+  _string_line_matches "${raw_lines[${2}]}" "^${regex}\$"
 }
 
 ##
@@ -489,12 +479,10 @@ _snapshot_read() {
 
     case "${rest}" in
       *%*)
-        case "${rest//'%'[dfs]/}" in
-          *%*)
-            flunk "Snapshot '${path}' has an unknown placeholder on line $((index + 1)). Use '%d', '%f', '%s' or '%%'."
-            return 1
-            ;;
-        esac
+        if ! _string_format_is_valid "${snapshot_lines[index]}"; then
+          flunk "Snapshot '${path}' has an unknown placeholder on line $((index + 1)). Use '%d', '%f', '%s' or '%%'."
+          return 1
+        fi
 
         # Command substitution on Windows drops a carriage return at the end of
         # a line, so it is added back.

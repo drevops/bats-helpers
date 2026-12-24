@@ -39,6 +39,7 @@
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Explicit removal of colours and other ANSI escape sequences, so coloured output can be asserted on as plain text.
 - Snapshot assertions that keep long expected values in files beside the test, with placeholders and an update mode.
+- Template assertions that match single lines of an expected block with a pattern, or let them be missing or repeated, while every other line stays literal.
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
 - Mocking of shell functions through the same API, with the original function restored on request.
 - Opt-in recording of what a mock receives on standard input, asserted for each call.
@@ -115,6 +116,7 @@ Each page documents one module of the library, and names the variables that modu
 | [Git assertions](docs/assertions-git.md)          | [`src/assert.git.bash`](src/assert.git.bash)            | Git repositories and the files they track                            |
 | [JSON assertions](docs/assertions-json.md)        | [`src/assert.json.bash`](src/assert.json.bash)          | JSON documents and the values at their paths                         |
 | [Snapshot assertions](docs/assertions-snapshot.md) | [`src/assert.snapshot.bash`](src/assert.snapshot.bash) | Values compared with files stored beside the test, and their update mode |
+| [Template assertions](docs/assertions-template.md) | [`src/assert.template.bash`](src/assert.template.bash) | Values compared with an expected block whose lines can carry patterns |
 | [Match modes](docs/match-modes.md)                | [`src/assert.string.bash`](src/assert.string.bash)      | How a needle is read, and whether case matters                       |
 | [Failure reporting](docs/failure-reporting.md)    | [`src/assert.base.bash`](src/assert.base.bash)          | The shape of every failure report, and how to raise one              |
 | [Mocking](docs/mocking.md)                        | [`src/mock.bash`](src/mock.bash)                        | Command and function mocking, the call log, argument specifications, strictness and sandbox mode |
@@ -325,6 +327,9 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_stderr_equals_snapshot` | [assert.snapshot.bash](src/assert.snapshot.bash) | Asserts that the standard error of the last command equals a stored snapshot | [Snapshot assertions](docs/assertions-snapshot.md#snapshot-assertions) |
 | `assert_string_equals_snapshot` | [assert.snapshot.bash](src/assert.snapshot.bash) | Asserts that a string equals a stored snapshot | [Snapshot assertions](docs/assertions-snapshot.md#snapshot-assertions) |
 | `assert_file_equals_snapshot` | [assert.snapshot.bash](src/assert.snapshot.bash) | Asserts that the contents of a text file equal a stored snapshot | [Snapshot assertions](docs/assertions-snapshot.md#snapshot-assertions) |
+| `assert_output_equals_template` | [assert.template.bash](src/assert.template.bash) | Asserts that the output of the last command equals a template | [Template assertions](docs/assertions-template.md#template-assertions) |
+| `assert_stderr_equals_template` | [assert.template.bash](src/assert.template.bash) | Asserts that the standard error of the last command equals a template | [Template assertions](docs/assertions-template.md#template-assertions) |
+| `assert_string_equals_template` | [assert.template.bash](src/assert.template.bash) | Asserts that a string equals a template | [Template assertions](docs/assertions-template.md#template-assertions) |
 | `cleanup_register` | [cleanup.bash](src/cleanup.bash) | Registers a command to run once the current test has finished | [Cleanup](docs/cleanup.md#cleanup) |
 | `cleanup_run` | [cleanup.bash](src/cleanup.bash) | Runs the registered commands in reverse order. Call from `teardown()` | [Cleanup](docs/cleanup.md#composing-with-your-teardown) |
 | `cleanup_registry_path` | [cleanup.bash](src/cleanup.bash) | Resolves the file the registry is stored in | [Cleanup sandbox](docs/cleanup.md#cleanup-sandbox) |
