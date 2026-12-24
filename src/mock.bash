@@ -2469,7 +2469,7 @@ mock_log_suggest() {
 #           distinct call.
 ##
 _mock_suggest_specs() {
-  local -A seen=()
+  local -A known=()
   local -A named=()
   local -A variables=()
   local -a names=()
@@ -2478,8 +2478,8 @@ _mock_suggest_specs() {
   local name
 
   for call in "$@"; do
-    [ -n "${seen["${call}"]-}" ] && continue
-    seen["${call}"]=1
+    [ -n "${known["${call}"]-}" ] && continue
+    known["${call}"]=1
     distinct+=("${call}")
 
     name="${call%% \'*}"
@@ -2550,8 +2550,11 @@ _mock_suggest_spec() {
   done < <(_mock_log_args "${call}")
 
   echo "mock_spec_count \"\${spec}\" ${position}"
-  echo "mock_spec_set_status \"\${spec}\" 0 # TODO: Set the exit status."
-  echo "# TODO: Set the output: mock_spec_set_output \"\${spec}\" \"...\""
+
+  # shellcheck disable=SC2016 # The variables are part of the printed code.
+  printf '%s\n' \
+    'mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.' \
+    '# TODO: Set the output: mock_spec_set_output "${spec}" "..."'
 }
 
 ##
@@ -2656,11 +2659,11 @@ _mock_suggest_step_args() {
 _mock_suggest_calls() {
   local call
   local name
-  local arguments=""
+  local expected=""
   local -A noted=()
 
   for call in "$@"; do
-    arguments="${arguments} "$'\\\n'"  $(_mock_suggest_quote "${call}")"
+    expected="${expected} "$'\\\n'"  $(_mock_suggest_quote "${call}")"
 
     name="${call%% \'*}"
     [ -n "${noted["${name}"]-}" ] && continue
@@ -2671,7 +2674,7 @@ _mock_suggest_calls() {
     fi
   done
 
-  printf 'mock_assert_calls%s\n' "${arguments}"
+  printf 'mock_assert_calls%s\n' "${expected}"
 }
 
 ##

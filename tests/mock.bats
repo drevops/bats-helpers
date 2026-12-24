@@ -2,7 +2,7 @@
 #
 # Tests for mocking helpers.
 #
-# shellcheck disable=SC2129,SC2030,SC2031,SC2034,SC2329
+# shellcheck disable=SC2016,SC2129,SC2030,SC2031,SC2034,SC2329
 
 load _test_helper
 
@@ -3181,7 +3181,7 @@ second line" $'ends with newlines\n\n' $'\n'
 }
 
 @test "_mock_log_args" {
-  local -a expected=("" "two words" "it's" "' '" 'a\tb' "\\'" "\\\\0134" $'\t1' $'ends\n\n' "-n" "%b" "trailing ")
+  local -a expected=("" "two words" "it's" "' '" 'a\tb' "\\'" '\\0134' $'\t1' $'ends\n\n' "-n" "%b" "trailing ")
   local -a actual=()
   local argument
 
