@@ -396,10 +396,10 @@ _fixture_git() {
   fi
 
   # Git writes through a symlink in '.git', such as one in place of a log. The
-  # hooks never run, so a script can link them to files elsewhere.
+  # hooks never run, so a script can link each of them to a file elsewhere.
   if [ -d "${dir}/.git" ]; then
     local links
-    links="$(cd "${dir}/.git" && find . -path ./hooks -prune -o -type l -print)" || return 1
+    links="$(cd "${dir}/.git" && find . -path './hooks/*' -prune -o -type l -print)" || return 1
 
     if [ -n "${links}" ]; then
       echo "'${dir}/.git' contains symlinks: ${links}" >&2

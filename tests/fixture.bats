@@ -925,6 +925,15 @@ FIXTURE
   mkdir -p "${repo}/.git/hooks"
   ln -s "${BATS_TEST_TMPDIR}/outside" "${repo}/.git/hooks/pre-commit"
   fixture_create_commit "${repo}" "b.txt=two"
+
+  # Git copies its sample hooks into the hooks directory of a repository.
+  rm -r "${repo}/.git/hooks"
+  mkdir "${BATS_TEST_TMPDIR}/hooks"
+  ln -s "${BATS_TEST_TMPDIR}/hooks" "${repo}/.git/hooks"
+  run fixture_create_repo "${repo}"
+  assert_failure
+  assert_output_contains "contains symlinks: ./hooks"
+  assert_dir_empty "${BATS_TEST_TMPDIR}/hooks"
 }
 
 @test "fixture_create_commit does not run the file monitor of the repository" {
