@@ -150,3 +150,25 @@ stderr : Error: config file not found
 ```
 
 A capture lives only until the next `run`: a plain one clears `$stderr`, so the assertions always read the most recent `run --separate-stderr`. Pass the option to the `run` whose STDERR is being asserted on, and assert directly after it.
+
+## Escape sequences
+
+| Function Name       | Description                                                     |
+|---------------------|-----------------------------------------------------------------|
+| `output_strip_ansi` | Removes ANSI escape sequences from the result of the last `run` |
+
+Coloured output has invisible escape sequences between its characters, so an assertion can fail on text that looks identical on screen. Call `output_strip_ansi` after `run` to assert on the plain text:
+
+```bash
+run ./script.sh --color
+
+output_strip_ansi
+
+assert_output_contains "Error: file not found"
+```
+
+It rewrites `$output` and rebuilds `$lines` from it, and does the same for `$stderr` and `$stderr_lines` when the command was run with `--separate-stderr`. The exit status stays as it was. The sequences it removes are those [`string_strip_ansi`](assertions-string.md#string-utilities) removes.
+
+The result is what `run` would have captured from a command that printed plain text. Trailing newlines are trimmed, and a line that held nothing but sequences is left out of `$lines`. After `run --keep-empty-lines`, both are kept. `run` doesn't record that option, so it's recognised by an empty line or a trailing newline in the captured text, and output with neither is treated as captured without it.
+
+No assertion strips anything on its own, so a test that checks the colours themselves asserts on the original output by not calling the helper.

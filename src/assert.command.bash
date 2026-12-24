@@ -810,3 +810,77 @@ assert_stderr_not_matches_format_case() {
 
   _command_assert_match "stderr" "anywhere" 1 "format" 1 "${stderr}" "$@"
 }
+
+##
+## Escape sequences.
+##
+
+##
+# Removes ANSI escape sequences from the result of the last command.
+#
+# Globals:
+#   output: Output captured by the last 'run' call. Rewritten.
+#   lines: Lines captured by the last 'run' call. Rebuilt from 'output'.
+#   stderr: Standard error captured by the last 'run --separate-stderr' call.
+#     Rewritten when captured.
+#   stderr_lines: Lines of the captured standard error. Rebuilt from 'stderr'
+#     when captured.
+##
+output_strip_ansi() {
+  if [ -z "${output+set}" ]; then
+    flunk "Output was not captured. Run the command with 'run'."
+    return 1
+  fi
+
+  # 'run' does not record '--keep-empty-lines'. Without it, the output has no
+  # trailing newline and no line is empty.
+  local keep_empty_lines=0
+  local line
+
+  case "${output}" in
+    *$'\n') keep_empty_lines=1 ;;
+  esac
+
+  # shellcheck disable=SC2154
+  for line in "${lines[@]}" "${stderr_lines[@]}"; do
+    [ -n "${line}" ] || keep_empty_lines=1
+  done
+
+  if [ "${keep_empty_lines}" = "1" ]; then
+    output="$(string_strip_ansi "${output}" && printf 'x')"
+    output="${output%$'\n'x}"
+  else
+    output="$(string_strip_ansi "${output}")"
+  fi
+
+  _command_split_lines "lines" "${output}" "${keep_empty_lines}"
+
+  [ -n "${stderr+set}" ] || return 0
+
+  # 'run' trims the trailing newlines of the standard error in both modes.
+  stderr="$(string_strip_ansi "${stderr}")"
+  _command_split_lines "stderr_lines" "${stderr}" "${keep_empty_lines}"
+}
+
+##
+# Splits a captured stream into an array of lines, as 'run' does.
+#
+# Arguments:
+#   1. array_name: Name of the array to fill.
+#   2. value: Captured stream.
+#   3. keep_empty_lines: '1' to keep empty lines, '0' to drop them.
+##
+_command_split_lines() {
+  local array_name="${1}"
+  local value="${2}"
+  local keep_empty_lines="${3}"
+
+  if [ "${keep_empty_lines}" != "1" ]; then
+    # 'read' fails at the end of its input, having filled the array.
+    IFS=$'\n' read -d '' -r -a "${array_name}" <<<"${value}" || true
+  elif [ -z "${value}" ]; then
+    mapfile -t "${array_name}" </dev/null
+  else
+    mapfile -t "${array_name}" <<<"${value%$'\n'}"
+  fi
+}

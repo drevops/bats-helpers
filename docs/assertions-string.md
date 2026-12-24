@@ -37,6 +37,7 @@ assert_dir_contains_string "${dir}" "needle"
 | Function Name            | Description                                                          |
 |--------------------------|----------------------------------------------------------------------|
 | `string_random`          | Generates a random alphanumeric string, 8 characters long by default |
+| `string_strip_ansi`      | Prints a string without ANSI escape sequences                        |
 | `string_match`           | Reports whether a needle matches a haystack, without asserting on it |
 | `string_format_to_regex` | Translates a format string into an extended regular expression       |
 
@@ -53,3 +54,14 @@ string_format_to_regex "Deleted %d files"
 `string_match` returns `0` when the needle matches, `1` when it does not, and `2` when the needle is not a usable regular expression. It reports through the exit status alone and prints nothing.
 
 A needle without a carriage return matches CRLF text as it matches LF text, and a needle that holds one is matched byte for byte. See [Line endings](match-modes.md#line-endings).
+
+`string_strip_ansi` takes the string as an argument, or reads it from STDIN when called without one:
+
+```bash
+# Prints 'Error: file not found'.
+string_strip_ansi $'\033[31mError:\033[0m file not found'
+
+plain="$(string_strip_ansi <"${log_file}")"
+```
+
+It removes colours, cursor movement, window titles, hyperlinks (the link text stays) and the other escape sequences that start with the `ESC` character. Everything else is kept, including multi-byte characters, carriage returns and a sequence that was cut off before its end. To strip the result of `run`, use [`output_strip_ansi`](assertions-command.md#escape-sequences).
