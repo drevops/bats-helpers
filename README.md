@@ -181,6 +181,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_output_not_matches_format_case` | [assert.command.bash](src/assert.command.bash) | Asserts that output does not match a format string, case-sensitively | [Command assertions](docs/assertions-command.md#output) |
 | `assert_status` | [assert.command.bash](src/assert.command.bash) | Asserts that a command exits with an exact status | [Exit statuses](docs/assertions-command.md#exit-statuses) |
 | `assert_failure_status` | [assert.command.bash](src/assert.command.bash) | Asserts that a command fails with an exact status | [Exit statuses](docs/assertions-command.md#exit-statuses) |
+| `assert_failure_clean` | [assert.command.bash](src/assert.command.bash) | Asserts that a command fails on its own, not because it was missing or killed | [Clean failures](docs/assertions-command.md#clean-failures) |
 | `assert_status_general_error` | [assert.command.bash](src/assert.command.bash) | Asserts that a command exits with status `1` | [Exit statuses](docs/assertions-command.md#exit-statuses) |
 | `assert_status_command_not_found` | [assert.command.bash](src/assert.command.bash) | Asserts that a command exits with status `127` | [Exit statuses](docs/assertions-command.md#exit-statuses) |
 | `assert_stderr` | [assert.command.bash](src/assert.command.bash) | Asserts that a command writes an exact string to STDERR | [Standard error](docs/assertions-command.md#standard-error) |

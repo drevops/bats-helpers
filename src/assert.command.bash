@@ -113,6 +113,38 @@ assert_failure_status() {
 }
 
 ##
+# Asserts that the last command failed with a status of its own.
+#
+# Rejects a success, a command that was not found or not executable, and
+# a status that stands for a signal on the current platform.
+#
+# Arguments:
+#   1. output: Exact output to additionally assert on. Optional.
+#
+# Globals:
+#   status: Exit status of the last 'run' call.
+#   output: Output captured by the last 'run' call.
+#   stderr: Standard error captured by the last 'run --separate-stderr' call.
+##
+assert_failure_clean() {
+  assert_failure || return 1
+
+  # shellcheck disable=SC2154
+  if _command_status_meaning "${status}" >/dev/null; then
+    local -a rows=("status" "$(_command_describe_status "${status}")")
+    [ -z "${output-}" ] || rows+=("output" "${output}")
+    [ -z "${stderr-}" ] || rows+=("stderr" "${stderr}")
+
+    format_error "Command did not fail cleanly" "${rows[@]}" | flunk
+    return 1
+  fi
+
+  if [ "$#" -gt 0 ]; then
+    assert_output "${1}"
+  fi
+}
+
+##
 ## Exit status assertions.
 ##
 
@@ -181,24 +213,31 @@ _command_validate_status() {
 }
 
 ##
-# Describes an exit status, naming the ones that mean more than a failure.
+# Prints what an exit status means when it means more than a failure.
 #
-# A status of 127 is what a shell returns for a command it could not find, and a
-# status above 128 is how it reports a process a signal killed rather than one
-# that chose its own status. Either reads as an ordinary failure of the code
-# under test unless it is named.
+# A shell returns 126 for a command it could not execute and 127 for a command
+# it could not find. A status above 128 is how it reports a process a signal
+# killed rather than one that chose its own status.
 #
 # Arguments:
-#   1. status: Exit status to describe.
+#   1. status: Exit status to look up.
 #
 # Outputs:
-#   STDOUT: The status, followed by what it means when it means something.
+#   STDOUT: The meaning of the status. Nothing when it has none.
+#
+# Returns:
+#   0 when the status has a meaning, 1 otherwise.
 ##
-_command_describe_status() {
+_command_status_meaning() {
   local code="${1}"
 
+  if [ "${code}" -eq 126 ]; then
+    printf 'command not executable\n'
+    return 0
+  fi
+
   if [ "${code}" -eq 127 ]; then
-    printf '%s (command not found)\n' "${code}"
+    printf 'command not found\n'
     return 0
   fi
 
@@ -209,12 +248,32 @@ _command_describe_status() {
     # A number the platform does not name is not one of its signals, so the
     # status is left to stand for itself rather than named as one.
     if name="$(kill -l "${signal}" 2>/dev/null)" && [ -n "${name}" ]; then
-      printf '%s (killed by SIG%s)\n' "${code}" "${name}"
+      printf 'killed by SIG%s\n' "${name}"
       return 0
     fi
   fi
 
-  printf '%s\n' "${code}"
+  return 1
+}
+
+##
+# Describes an exit status, naming the ones that mean more than a failure.
+#
+# Arguments:
+#   1. status: Exit status to describe.
+#
+# Outputs:
+#   STDOUT: The status, followed by what it means when it means something.
+##
+_command_describe_status() {
+  local meaning
+
+  if meaning="$(_command_status_meaning "${1}")"; then
+    printf '%s (%s)\n' "${1}" "${meaning}"
+    return 0
+  fi
+
+  printf '%s\n' "${1}"
 }
 
 ##
