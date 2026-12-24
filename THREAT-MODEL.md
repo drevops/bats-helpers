@@ -89,7 +89,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/fixture.bash`, `src/file.bash`, `src/env.bash`, `src/assert.file.bash`, `src/assert.git.bash`, `src/assert.snapshot.bash`
 - reached by: P3, P4
-- input: P4 controls directory names, archives, `path=content` pairs, expressions, snapshot names, update mode and the names of the variables to keep. P3 controls the values compared with snapshots, and the files and symlinks already in a directory.
+- input: P4 controls directory names, archives, `path=content` pairs, expressions, snapshot names, update mode and the names of the variables to keep. P3 controls the values compared with snapshots, and the files and symlinks already in a directory with their mode, size, owner and target, which assertions only compare and report.
 - invariants:
   - I17 A fixture archive names only relative paths without `..`, `.` or empty components. Enforced: `src/fixture.bash` `_fixture_validate_path`.
   - I18 A fixture file is never written through a symlink below the fixture directory. Enforced: `src/fixture.bash` `_fixture_validate_target`.
