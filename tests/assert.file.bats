@@ -277,6 +277,11 @@ load _test_helper
   assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 8
   assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 08
 
+  # A size above 64 bits does not wrap to the size of the file.
+  run assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 18446744073709551624
+  assert_failure
+  assert_output_contains "expected : 18446744073709551624"
+
   run assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 9
   assert_failure
   assert_output_contains "-- File does not have the expected size in bytes --"
@@ -327,6 +332,7 @@ load _test_helper
 
   assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "${user}"
   assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "$(id -u)"
+  assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "00$(id -u)"
   assert_file_owner "${BATS_TEST_TMPDIR}" "${user}"
 
   run assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "no-such-user"
@@ -463,6 +469,48 @@ load _test_helper
   run assert_symlink_target "${dir}/relative"
   assert_failure
   assert_output_contains "A symlink and a target are required."
+}
+
+@test "assert_symlink_target compares the whole target" {
+  # A fake covers the platforms that cannot create such a link.
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+  ln -s "file.txt" "${BATS_TEST_TMPDIR}/link"
+  readlink() { printf 'file.txt\n\n'; }
+
+  assert_symlink_target "${BATS_TEST_TMPDIR}/link" $'file.txt\n'
+  assert_symlink_not_target "${BATS_TEST_TMPDIR}/link" "file.txt"
+}
+
+@test "assert_symlink_target with a link named as an option" {
+  cd "${BATS_TEST_TMPDIR}"
+  echo "text" >"file.txt"
+  ln -s "file.txt" "./--help"
+
+  assert_symlink_target "--help" "file.txt"
+
+  run assert_symlink_not_target "--help" "file.txt"
+  assert_failure
+}
+
+@test "A symlink target that cannot be read fails both forms" {
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+  ln -s "file.txt" "${BATS_TEST_TMPDIR}/link"
+  readlink() { return 1; }
+
+  run assert_symlink_target "${BATS_TEST_TMPDIR}/link" "file.txt"
+  assert_failure
+  assert_output_contains "Unable to read the target of symlink '\${BATS_TEST_TMPDIR}/link'."
+
+  run assert_symlink_not_target "${BATS_TEST_TMPDIR}/link" "other.txt"
+  assert_failure
+  assert_output_contains "Unable to read the target of symlink"
+}
+
+@test "_file_strip_zeros" {
+  assert_equal "0" "$(_file_strip_zeros 0)"
+  assert_equal "0" "$(_file_strip_zeros 000)"
+  assert_equal "8" "$(_file_strip_zeros 08)"
+  assert_equal "100" "$(_file_strip_zeros 00100)"
 }
 
 @test "assert_symlink_not_target" {

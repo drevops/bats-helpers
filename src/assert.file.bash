@@ -213,7 +213,13 @@ _file_assert_symlink_target() {
 
   assert_symlink_exists "${file}" || return 1
 
-  actual="$(readlink "${file}")"
+  # The marker keeps the trailing newlines command substitution would strip.
+  if ! actual="$(readlink -- "${file}" && printf 'x')"; then
+    flunk "Unable to read the target of symlink '${file}'."
+    return 1
+  fi
+
+  actual="${actual%$'\nx'}"
 
   _file_assert_attribute "${1}" "Symlink" "target" "${file}" "${3}" "${actual}"
 }
@@ -400,8 +406,7 @@ _file_assert_size() {
 
   actual="$(_file_stat '%s' '%z' -L -- "${file}")" || return 1
 
-  # The base prefix keeps a leading zero from selecting octal.
-  _file_assert_attribute "${1}" "File" "size in bytes" "${file}" "$((10#${size}))" "${actual}"
+  _file_assert_attribute "${1}" "File" "size in bytes" "${file}" "$(_file_strip_zeros "${size}")" "${actual}"
 }
 
 ##
@@ -450,10 +455,33 @@ _file_assert_owner() {
 
   case "${owner}" in
     *[!0-9]*) actual="$(_file_stat '%U' '%Su' -L -- "${file}")" || return 1 ;;
-    *) actual="$(_file_stat '%u' '%u' -L -- "${file}")" || return 1 ;;
+    *)
+      actual="$(_file_stat '%u' '%u' -L -- "${file}")" || return 1
+      owner="$(_file_strip_zeros "${owner}")"
+      ;;
   esac
 
   _file_assert_attribute "${1}" "File" "owner" "${file}" "${owner}" "${actual}"
+}
+
+##
+# Writes a decimal number without its leading zeros.
+#
+# The number is handled as text, because Bash arithmetic wraps a number that
+# does not fit in 64 bits.
+#
+# Arguments:
+#   1. number: Digits only.
+#
+# Outputs:
+#   STDOUT: The number.
+##
+_file_strip_zeros() {
+  local number="${1}"
+
+  number="${number#"${number%%[!0]*}"}"
+
+  printf '%s\n' "${number:-0}"
 }
 
 ##
