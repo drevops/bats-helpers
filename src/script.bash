@@ -518,6 +518,9 @@ _script_read_lines() {
   # Set by '_script_skip_balanced'.
   local is_double_closed=0
 
+  # Stands for an expansion in a word, where a dollar sign can be literal.
+  local marker=$'\001'
+
   "${reader}" ""
 }
 
@@ -550,6 +553,8 @@ _script_next_line() {
 _script_end_line() {
   _script_next_line || return 1
 
+  # An odd number of backslashes at the end of the line.
+  local continued='(^|[^\])(\\\\)*\\$'
   local -a pending=("${heredocs[@]}")
   local heredoc
   local line
@@ -563,6 +568,14 @@ _script_end_line() {
     while true; do
       line="${rest}"
       [ "${heredoc:0:1}" = "0" ] || line="${line#"${line%%[!$'\t']*}"}"
+
+      # Bash joins continued lines before it looks for the delimiter.
+      if [ "${heredoc:1:1}" = "0" ]; then
+        while [[ ${line} =~ ${continued} ]] && _script_next_line; do
+          line="${line%?}${rest}"
+        done
+      fi
+
       [ "${line}" != "${heredoc:2}" ] || break
 
       body+=("${line}")
@@ -759,12 +772,13 @@ _script_read_commands() {
 #     for a name that follows that builtin.
 #
 # Globals:
-#   word: Word that names the command. '$' marks an expansion.
+#   word: Word that names the command.
+#   marker: Character that stands for an expansion in a word.
 #   is_quoted: Whether a part of the word is quoted.
 #   entries: Commands found. Appended to.
 ##
 _script_add_command() {
-  case "${word}" in '' | *'$'*) return 0 ;; esac
+  case "${word}" in '' | *"${marker}"*) return 0 ;; esac
 
   if [ "${is_quoted}" -eq 0 ]; then
     case "${word}" in *[*?]* | *'{'*'}'*) return 0 ;; esac
@@ -839,12 +853,67 @@ _script_read_redirection() {
 
   rest="${rest:${#operator}}"
   _script_skip_blanks
-  _script_read_word "argument" || return 1
+
+  case "${operator}" in
+    '<<' | '<<-') _script_read_delimiter || return 1 ;;
+    *) _script_read_word "argument" || return 1 ;;
+  esac
 
   case "${operator}" in
     '<<') heredocs+=("0${is_quoted}${word}") ;;
     '<<-') heredocs+=("1${is_quoted}${word}") ;;
   esac
+}
+
+##
+# Reads the delimiter of a here-document, which Bash does not expand.
+#
+# Globals:
+#   lines, index, rest: Position in the code.
+#   word: Set to the delimiter without its quotes.
+#   is_quoted: Set to 1 when a part of the delimiter is quoted, 0 otherwise.
+##
+_script_read_delimiter() {
+  local text=""
+  local chunk
+
+  word=""
+  is_quoted=0
+
+  while true; do
+    case "${rest}" in
+      '' | [[:blank:]\;\&\|\<\>\(\)]*) return 0 ;;
+      '\') _script_next_line || return 0 ;;
+      '\'*)
+        word="${word}${rest:1:1}"
+        rest="${rest:2}"
+        is_quoted=1
+        ;;
+      "'"* | "\$'"*)
+        rest="${rest#"$"}"
+        _script_read_single || return 1
+        word="${word}${text}"
+        is_quoted=1
+        ;;
+      '"'* | '$"'*)
+        rest="${rest#"$"}"
+        rest="${rest:1}"
+        case "${rest}" in *'"'*) ;; *) return 1 ;; esac
+        word="${word}${rest%%'"'*}"
+        rest="${rest#*'"'}"
+        is_quoted=1
+        ;;
+      '$'*)
+        word="${word}\$"
+        rest="${rest:1}"
+        ;;
+      *)
+        chunk="${rest%%[[:blank:]\;\&\|\<\>\(\)\\\'\"\$]*}"
+        word="${word}${chunk}"
+        rest="${rest:${#chunk}}"
+        ;;
+    esac
+  done
 }
 
 ##
@@ -861,6 +930,20 @@ _script_read_parentheses() {
 
   rest="${rest:1}"
   _script_read_commands ")"
+}
+
+##
+# Reads a substitution, from its opening parenthesis.
+#
+# Globals:
+#   lines, index, rest: Position in the code.
+#   entries: Commands found. Appended to.
+##
+_script_read_substitution() {
+  # A here-document opened before the substitution starts after it.
+  local -a heredocs=()
+
+  _script_read_parentheses
 }
 
 ##
@@ -1026,8 +1109,8 @@ _script_read_conditional() {
 #
 # Globals:
 #   lines, index, rest: Position in the code.
-#   word: Set to the word without its quotes. '$' stands for an expansion, and
-#     a blank for a line break in quotes.
+#   word: Set to the word without its quotes. 'marker' stands for an expansion,
+#     and a blank for a line break in quotes.
 #   is_quoted: Set to 1 when a part of the word is quoted, 0 otherwise.
 ##
 _script_read_word() {
@@ -1060,18 +1143,23 @@ _script_read_word() {
         value="${value}${text}"
         has_quotes=1
         ;;
+      "\$'"*)
+        _script_read_escaped || return 1
+        value="${value}${text}"
+        has_quotes=1
+        ;;
       '$'*)
         _script_read_expansion 0 || return 1
-        value="${value}\$"
+        value="${value}${marker}"
         ;;
       '`'*)
         _script_read_backticks 0 || return 1
-        value="${value}\$"
+        value="${value}${marker}"
         ;;
       '<('* | '>('*)
-        rest="${rest:2}"
-        _script_read_commands ")" || return 1
-        value="${value}\$"
+        rest="${rest:1}"
+        _script_read_substitution || return 1
+        value="${value}${marker}"
         ;;
       '('*)
         case "${position}:${value}" in
@@ -1163,24 +1251,37 @@ _script_read_single() {
 }
 
 ##
-# Skips a string in single quotes that follows a dollar sign.
+# Reads a string in single quotes that follows a dollar sign.
 #
 # Globals:
 #   lines, index, rest: Position in the code.
+#   text: Set to the text, with 'marker' for each escape sequence and a blank for
+#     each line break.
 ##
-_script_skip_escaped() {
+_script_read_escaped() {
+  local chunk
+
   rest="${rest:2}"
+  text=""
 
   while true; do
-    rest="${rest#"${rest%%[\\\']*}"}"
+    chunk="${rest%%[\\\']*}"
+    text="${text}${chunk}"
+    rest="${rest:${#chunk}}"
 
     case "${rest}" in
       "'"*)
         rest="${rest:1}"
         return 0
         ;;
-      '\'?*) rest="${rest:2}" ;;
-      *) _script_next_line || return 1 ;;
+      '\'?*)
+        text="${text}${marker}"
+        rest="${rest:2}"
+        ;;
+      *)
+        text="${text} "
+        _script_next_line || return 1
+        ;;
     esac
   done
 }
@@ -1193,8 +1294,8 @@ _script_skip_escaped() {
 #
 # Globals:
 #   lines, index, rest: Position in the code.
-#   text: Set to the text, with '$' for each expansion and a blank for each line
-#     break.
+#   text: Set to the text, with 'marker' for each expansion and a blank for each
+#     line break.
 ##
 _script_read_double() {
   local closer="${1}"
@@ -1215,9 +1316,13 @@ _script_read_double() {
 
         value="${value} "
         ;;
-      '\'*)
+      '\'[\\\"\`\$]*)
         value="${value}${rest:1:1}"
         rest="${rest:2}"
+        ;;
+      '\'*)
+        value="${value}\\"
+        rest="${rest:1}"
         ;;
       '"'*)
         rest="${rest:1}"
@@ -1229,11 +1334,11 @@ _script_read_double() {
         ;;
       '`'*)
         _script_read_backticks 1 || return 1
-        value="${value}\$"
+        value="${value}${marker}"
         ;;
       *)
         _script_read_expansion 1 || return 1
-        value="${value}\$"
+        value="${value}${marker}"
         ;;
     esac
   done
@@ -1257,7 +1362,7 @@ _script_read_expansion() {
   case "${rest}" in
     '$('*)
       rest="${rest:1}"
-      _script_read_parentheses
+      _script_read_substitution
       ;;
     '${'*)
       rest="${rest:2}"
@@ -1267,7 +1372,7 @@ _script_read_expansion() {
       if [ "${is_double}" -eq 1 ]; then
         rest="${rest:1}"
       else
-        _script_skip_escaped
+        _script_read_escaped
       fi
       ;;
     '$$'*) rest="${rest:2}" ;;

@@ -472,9 +472,13 @@ SCRIPT
 ##
 assert_commands() {
   local file="${BATS_TEST_TMPDIR}/commands.sh"
+  local commands
   printf '%s\n' "${1}" >"${file}"
 
-  assert_equal "${2}" "$(script_list_commands "${file}" | tr '\n' ' ')"
+  commands="$(script_list_commands "${file}")" || return 1
+  commands="${commands:+${commands//$'\n'/ } }"
+
+  assert_equal "${2}" "${commands}"
 }
 
 @test "script_list_commands" {
@@ -549,6 +553,25 @@ date'
   assert_commands $'x=$(cat <<A\n)no\nA\n); a' 'cat a '
 }
 
+@test "script_list_commands finds the end of a here-document" {
+  # A here-document starts after a substitution that opens on its line.
+  assert_commands $'a <<A "$(\n  b\n)" <(\nc\n)\nno\nA\nd' 'a b c d '
+  assert_commands $'a <<A; (\nno\nA\nb)' 'a b '
+
+  # The delimiter is not expanded.
+  assert_commands $'a <<"${X}"\nno\n${X}\nb' 'a b '
+  assert_commands $'a <<$X-1\nno $(b)\n$X-1\nc' 'a b c '
+  assert_commands $'a <<\\A\\ B\nno $(no)\nA B\nb' 'a b '
+  assert_commands $'a <<$\'A\' <<$"B"\nno $(no)\nA\nno $(no)\nB\nb' 'a b '
+  assert_commands $'a <<\\\nA\nno\nA\nb' 'a b '
+
+  # Continued lines are joined first, unless the delimiter is quoted.
+  assert_commands $'a <<A\nB\\\nA\n\\\nA\nb' 'a b '
+  assert_commands $'a <<A\nB\\\\\nA\nb' 'a b '
+  assert_commands $'a <<"A"\nB\\\nA\nb' 'a b '
+  assert_commands $'a <<-A\n\tB\\\n\tA\n\tA\nb' 'a b '
+}
+
 @test "script_list_commands reads redirections" {
   assert_commands '>no a 2>&1 &>no &>>no >>no >|no <no <>no >&2 <&-; 2>no b; {fd}>no c; <<<no d' 'a b c d '
   assert_commands '{ a; } >no 2>&1 | b' 'a b '
@@ -567,6 +590,7 @@ date'
 
 @test "script_list_commands lists a name as the script spells it" {
   assert_commands './a.sh; /usr/bin/b; ~/c; "d"; e'"'f'"'; \g; "h i"' './a.sh /usr/bin/b ~/c d ef g h i '
+  assert_commands "'./a\$b'; ./c\\\$d; \"./e\\f\\\\g\\\$h\"; \$'i'; \$'no\\t'; \$\"j\"" './a$b ./c$d ./e\f\g$h i j '
   assert_commands '$x no; "${x}/no" y; $(a) no; `b`; "" no; ./*.sh; {no,no}' 'a b '
 }
 
