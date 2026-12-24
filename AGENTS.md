@@ -206,7 +206,7 @@ Prose documentation lives in `docs/`, one page per module of `src/`, so the ques
 
 `README.md` holds only what a reader needs before choosing a page: the feature list, installation, the loader snippet, the index of documentation pages, the API reference table, and the contributing pointer. Prose that explains how a helper behaves belongs on the helper's page, never in the README.
 
-The API reference table in `README.md` is the index of the entire public surface: one row per public function, giving the name as inline code, a link to the source file that defines it, a one-line description, and a link to the heading that documents it. It is ordered by module in `load.bash` source order, and within a module in the order that module's page presents its functions, so the Documentation column runs down each page's sections in turn rather than jumping between them.
+The API reference table in `README.md` is the index of the entire public surface, with 1 row per public function and 2 columns. The Function column holds the name as inline code, linked to the source file that defines it. The Description column holds a one-line description, then a `<br>` and a link to the heading that documents the function. The table is ordered by module in `load.bash` source order, and within a module in the order that module's page presents its functions, so the documentation links run down each page's sections in turn rather than jumping between them.
 
 **Any change to the public surface updates the documentation in the same commit**, and the change is not complete until all of the following hold:
 
@@ -216,7 +216,7 @@ The API reference table in `README.md` is the index of the entire public surface
 - A variable added, removed or renamed is reflected in the variable table on the page of the feature that reads it, or in `docs/README.md` when it belongs to no single feature.
 - A deprecation is added to `MIGRATION.md`, and to nothing else. Removing a name from the public surface means removing its API reference row and its documentation, and adding it to `MIGRATION.md` in the same commit.
 
-The Documentation column links to a heading rather than to a page whenever the page has sections, so renaming a heading breaks every link pointing at it. Rename one only together with the links that target it, and remember that GitHub derives an anchor by lowercasing the heading, dropping punctuation and backticks, and replacing spaces with hyphens.
+The documentation link points to a heading rather than to a page whenever the page has sections, so renaming a heading breaks every link pointing at it. Rename one only together with the links that target it, and remember that GitHub derives an anchor by lowercasing the heading, dropping punctuation and backticks, and replacing spaces with hyphens.
 
 ### Mocking System
 The mocking system creates temporary mock executables that record calls and can return configured outputs/exit codes.
