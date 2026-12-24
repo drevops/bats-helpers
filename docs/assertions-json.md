@@ -75,4 +75,4 @@ reason : jq: parse error: Invalid numeric literal at line 1, column 6
 --
 ```
 
-A document is valid when `jq` can parse it. An empty value, 2 documents in a row and `NaN` are invalid as well, although `jq` accepts them. Some versions of `jq` also accept `Infinity`, which these assertions don't detect.
+A document is valid when `jq` can parse it. An empty value, 2 documents in a row, `NaN` and `Infinity` are invalid as well, although `jq` accepts them.

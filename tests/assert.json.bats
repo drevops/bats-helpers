@@ -35,9 +35,15 @@ load _test_helper
   assert_failure
   assert_output_contains_case "expected 1 document, but got 2"
 
-  run assert_json_valid '{"a": [NaN]}'
-  assert_failure
-  assert_output_contains_case "-- JSON is not valid --"
+  local json
+  for json in 'NaN' '{"a": [NaN]}' 'Infinity' '{"a": [-Infinity]}' '{"a \" b": Infinity}'; do
+    run assert_json_valid "${json}"
+    assert_failure
+    assert_output_contains_case "-- JSON is not valid --"
+  done
+
+  assert_json_valid '{"Infinity": "NaN", "a \" NaN": "\\\\"}'
+  assert_json_valid '[1e1000, true, false, null]'
 }
 
 @test "An explicit empty document is not replaced with the output" {

@@ -184,19 +184,27 @@ _json_normalize() {
     return 1
   fi
 
-  # jq reads any number of documents, and accepts 'NaN' as a number.
-  # shellcheck disable=SC2016 # The variables belong to jq.
-  local program='
-    if length != 1 then error("expected 1 document, but got \(length)")
-    elif any(.[0] | ..; type == "number" and isnan) then error("NaN is not a JSON value")
-    else .[0] end
-  '
+  # jq reads any number of documents.
+  # shellcheck disable=SC2016 # The interpolation belongs to jq.
+  local program='if length == 1 then .[0] else error("expected 1 document, but got \(length)") end'
 
   local result
   if ! result="$(_json_run "${json}" --slurp --sort-keys "${program}")"; then
     format_error "${subject} is not valid" "json" "${json}" "reason" "${result}" | flunk
     return 1
   fi
+
+  # jq accepts 'NaN' and 'Infinity', and prints them as other values. They are
+  # looked for in the source text, outside its strings.
+  local tokens
+  tokens="$(LC_ALL=C sed -E 's/"([^"\\]|\\.)*"//g' <<<"${json}")"
+
+  case "${tokens}" in
+    *[Nn][Aa][Nn]* | *[Ii][Nn][Ff]*)
+      format_error "${subject} is not valid" "json" "${json}" "reason" "NaN and Infinity are not JSON values" | flunk
+      return 1
+      ;;
+  esac
 
   printf '%s\n' "${result}"
 }
@@ -224,7 +232,7 @@ _json_assert_equal() {
   case "${result}" in
     true) return 0 ;;
     false) format_error "${title}" "$@" "expected" "${expected}" "actual" "${actual}" | flunk ;;
-    *) flunk "Unable to compare JSON documents: ${result}" ;;
+    *) flunk "Unable to compare JSON documents: ${result}." ;;
   esac
 }
 
@@ -268,7 +276,7 @@ _json_path_query() {
   case "${result}" in
     false | true$'\n'?*) printf '%s\n' "${result}" ;;
     *)
-      flunk "Unable to look up JSON path '${path}': ${result}"
+      flunk "Unable to look up JSON path '${path}': ${result}."
       return 1
       ;;
   esac
