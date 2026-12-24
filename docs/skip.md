@@ -70,7 +70,7 @@ The failure names what was missing:
 
 ```text
 -- Command is not available --
-command : 'jq'
+command : jq
 note    : BATS_HELPERS_SKIP_FAIL turns this skip into a failure
 --
 ```

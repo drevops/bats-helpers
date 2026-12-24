@@ -27,8 +27,7 @@ skip_unless_command() {
   local path
   path="$(_skip_real_path)"
 
-  local missing=""
-  local count=0
+  local -a missing=()
   local name
 
   for name in "$@"; do
@@ -39,18 +38,22 @@ skip_unless_command() {
 
     _skip_command_available "${path}" "${name}" && continue
 
-    missing="${missing:+${missing}, }'${name}'"
-    count=$((count + 1))
+    missing+=("${name}")
   done
 
-  [ "${count}" -eq 0 ] && return 0
+  [ "${#missing[@]}" -eq 0 ] && return 0
 
-  if [ "${count}" -eq 1 ]; then
-    _skip_test "Command ${missing} is not available." "Command is not available" "command" "${missing}"
+  if [ "${#missing[@]}" -eq 1 ]; then
+    _skip_test "Command '${missing[0]}' is not available." "Command is not available" "command" "${missing[0]}"
     return
   fi
 
-  _skip_test "Commands ${missing} are not available." "Commands are not available" "commands" "${missing}"
+  local quoted
+  local listed
+  printf -v quoted "'%s', " "${missing[@]}"
+  printf -v listed '%s, ' "${missing[@]}"
+
+  _skip_test "Commands ${quoted%, } are not available." "Commands are not available" "commands" "${listed%, }"
 }
 
 ##
@@ -70,9 +73,9 @@ skip_on_platform() {
   local platform
   platform="$(_skip_platform)"
 
-  case " $* " in
-    *" ${platform} "*) _skip_test "Test does not run on platform '${platform}'." "Platform is not supported" "platform" "${platform}" ;;
-  esac
+  _skip_platform_listed "${platform}" "$@" || return 0
+
+  _skip_test "Test does not run on platform '${platform}'." "Platform is not supported" "platform" "${platform}"
 }
 
 ##
@@ -92,15 +95,14 @@ skip_unless_platform() {
   local platform
   platform="$(_skip_platform)"
 
-  case " $* " in
-    *" ${platform} "*) return 0 ;;
-  esac
+  _skip_platform_listed "${platform}" "$@" && return 0
 
-  local required
-  printf -v required "'%s', " "$@"
-  required="${required%, }"
+  local quoted
+  local listed
+  printf -v quoted "'%s' or " "$@"
+  printf -v listed '%s, ' "$@"
 
-  _skip_test "Test requires platform ${required//, / or }, but runs on '${platform}'." "Platform is not supported" "platform" "${platform}" "required" "${required}"
+  _skip_test "Test requires platform ${quoted% or }, but runs on '${platform}'." "Platform is not supported" "platform" "${platform}" "required" "${listed%, }"
 }
 
 ##
@@ -181,6 +183,28 @@ _skip_validate_platforms() {
         ;;
     esac
   done
+}
+
+##
+# Reports whether a platform is among the listed ones.
+#
+# Arguments:
+#   1. platform: Platform to look for.
+#   2+. platforms: Platforms to search.
+#
+# Returns:
+#   0 when the platform is listed, 1 when it is not.
+##
+_skip_platform_listed() {
+  local platform="${1}"
+  shift
+
+  local listed
+  for listed in "$@"; do
+    [ "${listed}" = "${platform}" ] && return 0
+  done
+
+  return 1
 }
 
 ##

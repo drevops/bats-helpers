@@ -167,6 +167,19 @@ skip_fixture_run() {
   assert_output "Continued"
 }
 
+@test "Skip helpers do not depend on IFS" {
+  IFS=$'\n\t'
+
+  OSTYPE="linux-gnu" run skip_capture skip_on_platform linux macos
+  assert_output "Skipped: Test does not run on platform 'linux'."
+
+  OSTYPE="linux-gnu" run skip_capture skip_unless_platform linux macos
+  assert_output "Continued"
+
+  run skip_capture skip_unless_command bats_helpers_one bats_helpers_two
+  assert_output "Skipped: Commands 'bats_helpers_one', 'bats_helpers_two' are not available."
+}
+
 @test "Platform helpers with invalid arguments" {
   for helper in skip_on_platform skip_unless_platform; do
     run skip_capture "${helper}"
@@ -187,14 +200,15 @@ skip_fixture_run() {
   run skip_capture skip_unless_command bats_helpers_missing
   assert_failure
   assert_output_contains "-- Command is not available --
-command : 'bats_helpers_missing'
+command : bats_helpers_missing
 note    : BATS_HELPERS_SKIP_FAIL turns this skip into a failure
 --"
 
   run skip_capture skip_unless_command bats_helpers_one bats_helpers_two
   assert_failure
   assert_output_contains "-- Commands are not available --
-commands : 'bats_helpers_one', 'bats_helpers_two'"
+commands : bats_helpers_one, bats_helpers_two
+note     : BATS_HELPERS_SKIP_FAIL"
 
   OSTYPE="msys" run skip_capture skip_on_platform windows
   assert_failure
@@ -206,7 +220,8 @@ note     : BATS_HELPERS_SKIP_FAIL"
   assert_failure
   assert_output_contains "-- Platform is not supported --
 platform : windows
-required : 'linux', 'macos'"
+required : linux, macos
+note     : BATS_HELPERS_SKIP_FAIL"
 
   # A requirement that is met still passes.
   run skip_capture skip_unless_command bash
