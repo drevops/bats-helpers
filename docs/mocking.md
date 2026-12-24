@@ -362,7 +362,7 @@ The mock runs in its own process, so it sees only exported variables. A variable
 
 ## Suggested specifications
 
-Writing expectations for a script that makes many calls is slow by hand. `mock_log_suggest` reads the [call log](#call-log) and prints code that accepts the calls it holds. Mock the commands without any expectations, run the script and print the suggestion:
+`mock_log_suggest` prints test code that accepts the calls in the [call log](#call-log), so you can copy it instead of writing each expectation by hand. Mock the commands with no expectations, run the script and print the suggestion:
 
 ```bash
 @test "Deploy" {
@@ -388,7 +388,7 @@ mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.
 # TODO: Set the output: mock_spec_set_output "${spec}" "..."
 ```
 
-The log doesn't hold what the real command would print or return. Each `TODO` marks a place to fill in. Until then, the mock exits with `0` and prints nothing.
+Each `TODO` marks an exit status or output that the log can't supply. Until you fill it in, the mock exits with `0` and prints nothing.
 
 The argument selects the form. Without one, the function prints all 3:
 
@@ -402,7 +402,8 @@ Commands passed to `mock_log_exclude` are left out, so keep that line in the tes
 
 Some calls don't fit every form, and a comment in the suggestion says so:
 
-- A command step can't hold a newline, an empty argument among others, or leading, trailing or repeated spaces. The suggested step accepts any arguments with `*`, and the `= <call>` step still checks the exact ones.
+- A command step can't hold a newline, repeated spaces, a space at either end or an empty argument next to others. It can't hold a lone `*` or the text `__ESCAPED_HASH` either. The suggested step accepts any arguments with `*`, and the `= <call>` step checks the exact ones.
+- A step can't hold a command name with a space or a `#`. Mock it with `mock_command` before the setup phase.
 - A step can't mock a function. Mock it with `mock_function` before the setup phase.
 - A mock made with `mock_create` gets a new name on each run, so its calls can't be matched by name.
 

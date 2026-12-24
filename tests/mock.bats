@@ -3192,6 +3192,7 @@ second line" $'ends with newlines\n\n' $'\n'
   assert_equal "$(declare -p expected | sed 's/expected//')" "$(declare -p actual | sed 's/actual//')"
 
   assert_equal "" "$(_mock_log_args "git")"
+  assert_equal "" "$(_mock_log_args "my tool")"
 }
 
 @test "mock_spec_arg equals with trailing newlines" {
@@ -3481,6 +3482,33 @@ $(mock_log_suggest "calls")"
   assert_output_contains 'mock_a_b="$(mock_command "a-b")"'
   assert_output_contains 'mock_a_b_2="$(mock_command "a_b")"'
   assert_output_contains 'mock_a_b_3="$(mock_command "a.b")"'
+}
+
+@test "mock_log_suggest with a space or a '#' in the command name" {
+  mock_command "my tool" >/dev/null
+  mock_command "tool#2" >/dev/null
+
+  "my tool"
+  "my tool" status
+  "tool#2" status
+
+  local specs
+  local steps
+  specs="$(mock_log_suggest "specs")"
+  steps="$(mock_log_suggest "steps")"
+
+  assert_string_not_contains "${steps}" "@"
+  assert_equal 1 "$(grep -c "A step cannot hold the name 'my tool'. Mock it with 'mock_command'." <<<"${steps}")"
+  assert_string_contains "${steps}" "A step cannot hold the name 'tool#2'."
+
+  mock_setup
+  eval "${specs}"
+  "my tool"
+  "my tool" status
+  "tool#2" status
+  mock_verify
+  eval "${steps}"
+  steps_run "assert"
 }
 
 @test "mock_log_suggest with an unknown form" {

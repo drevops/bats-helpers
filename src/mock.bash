@@ -2250,22 +2250,16 @@ _mock_log_line() {
 #   STDOUT: The original arguments, each followed by a NUL byte.
 ##
 _mock_log_args() {
-  local rest="${1}"
-
-  case "${rest}" in
-    *' '*) rest="${rest#* }" ;;
-    *) return 0 ;;
-  esac
+  local rest="${1#"${1%% \'*}"}"
 
   # Octal escapes leave the quotes that delimit the arguments as the only ones.
   rest="${rest//\\\\/\\0134}"
   rest="${rest//\\\'/\\0047}"
 
   while [ -n "${rest}" ]; do
-    rest="${rest#\'}"
+    rest="${rest# \'}"
     printf '%b\0' "${rest%%\'*}"
     rest="${rest#*\'}"
-    rest="${rest# }"
   done
 }
 
@@ -2488,7 +2482,7 @@ _mock_suggest_specs() {
     seen["${call}"]=1
     distinct+=("${call}")
 
-    name="${call%% *}"
+    name="${call%% \'*}"
     [ -n "${named["${name}"]-}" ] && continue
     named["${name}"]=1
     names+=("${name}")
@@ -2524,7 +2518,7 @@ _mock_suggest_specs() {
     esac
 
     for call in "${distinct[@]}"; do
-      [ "${call%% *}" = "${name}" ] || continue
+      [ "${call%% \'*}" = "${name}" ] || continue
 
       echo
       _mock_suggest_spec "${variable}" "${call}"
@@ -2582,18 +2576,23 @@ _mock_suggest_steps() {
   echo "declare -a STEPS=("
 
   for call in "$@"; do
-    name="${call%% *}"
+    name="${call%% \'*}"
     kind="$(_mock_suggest_kind "${name}")"
+
+    # The step runner ends the name at a space and the command at a '#'.
+    case "${name}" in
+      *[\ \#]*) kind="unsupported" ;;
+    esac
 
     if [ "${kind}" != "command" ]; then
       [ -n "${noted["${name}"]-}" ] && continue
       noted["${name}"]=1
 
-      if [ "${kind}" = "function" ]; then
-        echo "  # A step cannot mock the function '${name}'. Mock it with 'mock_function'."
-      else
-        echo "  # A step cannot mock '${name}': 'mock_create' picks a new name on each run."
-      fi
+      case "${kind}" in
+        function) echo "  # A step cannot mock the function '${name}'. Mock it with 'mock_function'." ;;
+        unnamed) echo "  # A step cannot mock '${name}': 'mock_create' picks a new name on each run." ;;
+        *) echo "  # A step cannot hold the name '${name}'. Mock it with 'mock_command'." ;;
+      esac
 
       continue
     fi
@@ -2663,7 +2662,7 @@ _mock_suggest_calls() {
   for call in "$@"; do
     arguments="${arguments} "$'\\\n'"  $(_mock_suggest_quote "${call}")"
 
-    name="${call%% *}"
+    name="${call%% \'*}"
     [ -n "${noted["${name}"]-}" ] && continue
     noted["${name}"]=1
 

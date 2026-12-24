@@ -142,7 +142,7 @@ steps_run "assert" "${mocks}"
 
 The assert phase also verifies the expectations of every mock it created, so a command called more times than the steps declare fails the run, and a declared step that is never consumed fails it too.
 
-## Generating steps
+## Generated steps
 
 `mock_log_suggest "steps"` prints a `STEPS` array for the calls that mocks recorded. See [Suggested specifications](mocking.md#suggested-specifications).
 
