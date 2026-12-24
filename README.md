@@ -44,6 +44,7 @@
 - Mocking of shell functions through the same API, with the original function restored on request.
 - Opt-in recording of what a mock receives on standard input, asserted for each call.
 - An ordered log of every mocked call, asserted as a full sequence, as a partial order or by the number of calls.
+- Suggested argument specifications, steps and call assertions, generated from the recorded calls.
 - Mock expectations that fail the test when they go unused or when an unanticipated call arrives.
 - An opt-in sandbox mode where an unmocked command is denied by name, with an allow-list for the commands that must run for real and a report of everything that left the mock boundary.
 - Step runner for sequences of mocked calls and output assertions.
@@ -382,6 +383,7 @@ Every public function, the file that defines it, and the page that documents it.
 | `mock_spec_set_side_effect` | [mock.bash](src/mock.bash) | Sets shell code a specification runs | [Argument specifications](docs/mocking.md#argument-specifications) |
 | `mock_log_exclude` | [mock.bash](src/mock.bash) | Excludes commands from sequence comparisons | [Call log](docs/mocking.md#call-log) |
 | `mock_log_print` | [mock.bash](src/mock.bash) | Returns every recorded call, in order | [Call log](docs/mocking.md#call-log) |
+| `mock_log_suggest` | [mock.bash](src/mock.bash) | Returns test code that accepts the recorded calls | [Suggested specifications](docs/mocking.md#suggested-specifications) |
 | `mock_get_call_num` | [mock.bash](src/mock.bash) | Returns the number of times the mock was called | [Assertion functions](docs/mocking.md#assertion-functions) |
 | `mock_get_call_args` | [mock.bash](src/mock.bash) | Returns the arguments the mock was called with | [Assertion functions](docs/mocking.md#assertion-functions) |
 | `mock_get_call_user` | [mock.bash](src/mock.bash) | Returns the user the mock was called with | [Assertion functions](docs/mocking.md#assertion-functions) |

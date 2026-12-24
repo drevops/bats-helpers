@@ -2,7 +2,7 @@
 #
 # Tests for mocking helpers.
 #
-# shellcheck disable=SC2129,SC2030,SC2031,SC2034,SC2329
+# shellcheck disable=SC2016,SC2129,SC2030,SC2031,SC2034,SC2329
 
 load _test_helper
 
@@ -3156,4 +3156,452 @@ calls    : curl 'first'
   "${mock}" --flag
 
   assert_equal "${mock##*/} '--flag'" "$(mock_log_print)"
+}
+
+##
+## Suggestions.
+##
+
+# Calls whose arguments need escaping in at least one of the forms.
+suggest_make_calls() {
+  git commit -m "it's \"quoted\" \$HOME \`id\` back\\slash"
+  curl '{"key":"$value"}' 'a\tb'
+  curl https://example.com/page#anchor '##' '\#'
+  curl "first line
+second line" $'ends with newlines\n\n' $'\n'
+  curl '' "two  spaces" " leading" "trailing "
+  curl ''
+  curl '*'
+  curl $'tab\there' $'\e[0m'
+  curl '__ESCAPED_HASH__' '__ESCAPED_HASH#' '\0134 \0047' "' '" '%s\n' é
+  git
+  git status
+  git status
+  curl a b c d e f g h i j k
+}
+
+@test "_mock_log_args" {
+  local -a expected=("" "two words" "it's" "' '" 'a\tb' "\\'" '\\0134' $'\t1' $'ends\n\n' "-n" "%b" "trailing ")
+  local -a actual=()
+  local argument
+
+  while IFS= read -r -d '' argument; do
+    actual+=("${argument}")
+  done < <(_mock_log_args "$(_mock_log_line "git" "${expected[@]}")")
+
+  assert_equal "$(declare -p expected | sed 's/expected//')" "$(declare -p actual | sed 's/actual//')"
+
+  assert_equal "" "$(_mock_log_args "git")"
+  assert_equal "" "$(_mock_log_args "my tool")"
+}
+
+@test "mock_spec_arg equals with trailing newlines" {
+  mock_curl="$(mock_command "curl")"
+  spec="$(mock_spec_add "${mock_curl}")"
+  mock_spec_arg "${spec}" 1 equals $'body\n\n'
+
+  curl $'body\n\n'
+
+  run curl $'body\n'
+  assert_failure
+
+  run curl "body"
+  assert_failure
+}
+
+@test "mock_log_suggest specs" {
+  mock_command "git" >/dev/null
+  mock_command "drush-launcher" >/dev/null
+
+  git status
+  drush-launcher
+  git commit -m "two words"
+  git status
+
+  run mock_log_suggest "specs"
+  assert_success
+
+  local expected
+  expected="$(
+    cat <<'EXPECTED'
+mock_git="$(mock_command "git")"
+
+spec="$(mock_spec_add "${mock_git}")"
+mock_spec_arg "${spec}" 1 equals "status"
+mock_spec_count "${spec}" 1
+mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.
+# TODO: Set the output: mock_spec_set_output "${spec}" "..."
+
+spec="$(mock_spec_add "${mock_git}")"
+mock_spec_arg "${spec}" 1 equals "commit"
+mock_spec_arg "${spec}" 2 equals "-m"
+mock_spec_arg "${spec}" 3 equals "two words"
+mock_spec_count "${spec}" 3
+mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.
+# TODO: Set the output: mock_spec_set_output "${spec}" "..."
+
+mock_drush_launcher="$(mock_command "drush-launcher")"
+
+spec="$(mock_spec_add "${mock_drush_launcher}")"
+mock_spec_count "${spec}" 0
+mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.
+# TODO: Set the output: mock_spec_set_output "${spec}" "..."
+EXPECTED
+  )"
+  assert_equal "${expected}" "${output}"
+}
+
+@test "mock_log_suggest steps" {
+  mock_command "git" >/dev/null
+
+  git status
+  git status
+  git log '#1'
+  git commit -m $'first\nsecond'
+
+  run mock_log_suggest "steps"
+  assert_success
+
+  local expected
+  expected="$(
+    cat <<'EXPECTED'
+declare -a STEPS=(
+  "@git status # 0" # TODO: Set the exit status and the output.
+  "@git status # 0" # TODO: Set the exit status and the output.
+  '@git log \#1 # 0' # TODO: Set the exit status and the output.
+  # A command step cannot hold these arguments, so '*' accepts any. The '=' step checks them.
+  "@git * # 0" # TODO: Set the exit status and the output.
+
+  "= git 'status'"
+  "= git 'status'"
+  "= git 'log' '#1'"
+  "= git 'commit' '-m' 'first\\nsecond'"
+)
+EXPECTED
+  )"
+  assert_equal "${expected}" "${output}"
+}
+
+@test "_mock_suggest_step_args" {
+  assert_equal 'a b\#c' "$(_mock_suggest_step_args "a" "b#c")"
+  assert_equal "" "$(_mock_suggest_step_args)"
+
+  local value
+  for value in '*' ' a' 'a ' 'a  b' $'a\nb' $'a\rb' '__ESCAPED_HASH__'; do
+    run _mock_suggest_step_args "${value}"
+    assert_failure
+    assert_output ""
+  done
+}
+
+@test "mock_log_suggest calls" {
+  mock_command "git" >/dev/null
+
+  git
+  git commit -m "it's"
+
+  run mock_log_suggest "calls"
+  assert_success
+
+  local expected
+  expected="$(
+    cat <<'EXPECTED'
+mock_assert_calls \
+  "git" \
+  "git 'commit' '-m' 'it\\'s'"
+EXPECTED
+  )"
+  assert_equal "${expected}" "${output}"
+}
+
+@test "mock_log_suggest specs accepts the recorded calls" {
+  mock_command "git" >/dev/null
+  mock_command "curl" >/dev/null
+  suggest_make_calls
+
+  local suggestion
+  suggestion="$(mock_log_suggest "specs")"
+  assert_equal 12 "$(grep -c "mock_spec_add" <<<"${suggestion}")"
+
+  mock_setup
+  eval "${suggestion}"
+  suggest_make_calls
+  mock_verify
+
+  run git status --short
+  assert_failure
+}
+
+@test "mock_log_suggest steps accepts the recorded calls" {
+  mock_command "git" >/dev/null
+  mock_command "curl" >/dev/null
+  suggest_make_calls
+
+  local suggestion
+  suggestion="$(mock_log_suggest "steps")"
+
+  mock_setup
+  eval "${suggestion}"
+  mocks="$(steps_run "setup")"
+  suggest_make_calls
+  steps_run "assert" "${mocks}"
+}
+
+@test "mock_log_suggest steps checks the arguments a wildcard step accepts" {
+  mock_command "git" >/dev/null
+  git commit -m $'first\nsecond'
+
+  local suggestion
+  suggestion="$(mock_log_suggest "steps")"
+
+  mock_setup
+  eval "${suggestion}"
+  mocks="$(steps_run "setup")"
+  git commit -m $'first\nthird'
+
+  run steps_run "assert" "${mocks}"
+  assert_failure
+  assert_output_contains "Call log does not match the expected sequence"
+}
+
+@test "mock_log_suggest calls accepts the recorded calls" {
+  mock_command "git" >/dev/null
+  mock_command "curl" >/dev/null
+  suggest_make_calls
+
+  local suggestion
+  suggestion="$(mock_log_suggest "calls")"
+  eval "${suggestion}"
+
+  git extra
+  run eval "${suggestion}"
+  assert_failure
+}
+
+@test "mock_log_suggest with a carriage return" {
+  mock_command "curl" >/dev/null
+  curl $'first\r\nsecond'
+
+  run mock_log_suggest "steps"
+  assert_success
+  assert_output_contains '"@curl * # 0"'
+  assert_output_contains "# Bash on Windows drops the carriage return from this step. Use the 'calls' form there."
+
+  local calls
+  local specs
+  calls="$(mock_log_suggest "calls")"
+  specs="$(mock_log_suggest "specs")"
+  eval "${calls}"
+
+  mock_setup
+  eval "${specs}"
+  curl $'first\r\nsecond'
+  mock_verify
+
+  run curl $'first\nsecond'
+  assert_failure
+}
+
+@test "mock_log_suggest prints every form by default" {
+  mock_command "git" >/dev/null
+  git status
+
+  local expected
+  expected="# Argument specifications.
+$(mock_log_suggest "specs")
+
+# Step runner.
+$(mock_log_suggest "steps")
+
+# Call sequence.
+$(mock_log_suggest "calls")"
+
+  assert_equal "${expected}" "$(mock_log_suggest)"
+}
+
+@test "mock_log_suggest leaves out excluded commands" {
+  mock_command "git" >/dev/null
+  mock_command "logger" >/dev/null
+  mock_log_exclude "logger"
+
+  logger "noise"
+  assert_equal "# No calls were recorded." "$(mock_log_suggest)"
+
+  git status
+
+  run mock_log_suggest
+  assert_success
+  assert_output_contains "git"
+  assert_output_not_contains "logger"
+}
+
+@test "mock_log_suggest without recorded calls" {
+  local form
+  for form in "" "specs" "steps" "calls"; do
+    assert_equal "# No calls were recorded." "$(mock_log_suggest "${form}")"
+  done
+}
+
+@test "mock_log_suggest with a mocked function" {
+  notify() { :; }
+  mock_command "git" >/dev/null
+  mock_function "notify" mock_notify
+
+  notify "sent"
+  notify "sent again"
+  git status
+
+  local specs
+  local steps
+  specs="$(mock_log_suggest "specs")"
+  steps="$(mock_log_suggest "steps")"
+
+  assert_string_contains "${specs}" 'mock_function "notify" mock_notify'
+  assert_string_not_contains "${steps}" "@notify"
+  assert_equal 1 "$(grep -c "A step cannot mock the function 'notify'. Mock it with 'mock_function'." <<<"${steps}")"
+
+  mock_function_restore "notify"
+  mock_setup
+  eval "${specs}"
+  notify "sent"
+  notify "sent again"
+  git status
+  mock_verify
+
+  mock_function_restore "notify"
+  mock_setup
+  mock_function "notify" mock_notify
+  eval "${steps}"
+  mocks="$(steps_run "setup")"
+  notify "sent"
+  notify "sent again"
+  git status
+  steps_run "assert" "${mocks}"
+}
+
+@test "mock_log_suggest with a mock created without a command name" {
+  mock="$(mock_create)"
+  mock_other="$(mock_create)"
+
+  "${mock}" --flag
+  "${mock}" --flag
+  "${mock_other}" --other
+
+  run mock_log_suggest "specs"
+  assert_success
+  assert_output_contains 'mock_unnamed="$(mock_create)"'
+  assert_output_contains 'mock_unnamed_2="$(mock_create)"'
+  assert_output_contains 'mock_spec_add "${mock_unnamed_2}"'
+
+  run mock_log_suggest "steps"
+  assert_success
+  assert_output_contains "A step cannot mock '${mock##*/}': 'mock_create' picks a new name on each run."
+  assert_output_not_contains "@"
+
+  run mock_log_suggest "calls"
+  assert_success
+  assert_output_contains "# The name '${mock##*/}' changes on each run, because 'mock_create' picks it."
+  assert_output_contains "\"${mock##*/} '--flag'\""
+}
+
+@test "mock_log_suggest keeps the variables of similar names apart" {
+  mock_command "a-b" >/dev/null
+  mock_command "a_b" >/dev/null
+  mock_command "a.b" >/dev/null
+
+  a-b 1
+  a_b 2
+  a.b 3
+
+  run mock_log_suggest "specs"
+  assert_success
+  assert_output_contains 'mock_a_b="$(mock_command "a-b")"'
+  assert_output_contains 'mock_a_b_2="$(mock_command "a_b")"'
+  assert_output_contains 'mock_a_b_3="$(mock_command "a.b")"'
+}
+
+@test "mock_log_suggest with a command name that a step cannot hold" {
+  mock_command "my tool" >/dev/null
+  mock_command "tool#2" >/dev/null
+  mock_command "a=b" >/dev/null
+
+  "a=b" status
+  "my tool"
+  "my tool" status
+  "tool#2" status
+
+  local specs
+  local steps
+  specs="$(mock_log_suggest "specs")"
+  steps="$(mock_log_suggest "steps")"
+
+  assert_string_not_contains "${steps}" "@"
+  assert_equal 1 "$(grep -c "A step cannot hold the name 'my tool'. Mock it with 'mock_command'." <<<"${steps}")"
+  assert_string_contains "${steps}" "A step cannot hold the name 'tool#2'."
+  assert_string_contains "${steps}" "A step cannot hold the name 'a=b'."
+
+  mock_setup
+  eval "${specs}"
+  "a=b" status
+  "my tool"
+  "my tool" status
+  "tool#2" status
+  mock_verify
+  eval "${steps}"
+  steps_run "assert"
+}
+
+@test "mock_log_suggest with a quote after a space in the command name" {
+  mock_command "a 'b" >/dev/null
+  "a 'b"
+
+  run mock_log_suggest
+  assert_failure
+  assert_output_contains "Command name 'a 'b' holds a quote after a space, so its calls cannot be read from the log."
+}
+
+@test "mock_log_exclude with a space in the command name" {
+  mock_command "my" >/dev/null
+  mock_command "my tool" >/dev/null
+
+  my status
+  "my tool" status
+  "my tool"
+
+  mock_log_exclude "my"
+  mock_assert_calls "my tool 'status'" "my tool"
+
+  mock_log_exclude "my tool"
+  mock_assert_no_calls
+  assert_equal "# No calls were recorded." "$(mock_log_suggest)"
+}
+
+@test "mock_log_suggest with an unknown form" {
+  run mock_log_suggest "yaml"
+  assert_failure
+  assert_output_contains "Form 'yaml' is not known. Use 'specs', 'steps' or 'calls'."
+}
+
+@test "mock_log_suggest keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace"
+
+  mock_command "curl" >/dev/null
+  curl $'first\nsecond' $'\n'
+
+  trace_run "${trace}" mock_log_suggest >/dev/null
+
+  assert_trace_single_line "${trace}" "_mock_suggest_specs"
+}
+
+@test "mock_log_suggest without a sandbox" {
+  local original="${BATS_TEST_TMPDIR}"
+
+  BATS_HELPERS_MOCK_TMPDIR=""
+  BATS_MOCK_TMPDIR=""
+  BATS_TEST_TMPDIR=""
+  run mock_log_suggest
+  BATS_TEST_TMPDIR="${original}"
+
+  assert_failure
+  assert_output_contains "Set BATS_HELPERS_MOCK_TMPDIR to a writable directory"
 }

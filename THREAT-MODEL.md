@@ -84,7 +84,9 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I30 The name of a mocked function matches a fixed character set, and the mock path is quoted, before either enters the wrapper code. Enforced: `src/mock.bash` `_mock_function_validate` and `_mock_function_replace`.
   - I31 The variable that receives the path of a function's mock is a plain identifier, so assigning it never evaluates an array subscript. Enforced: `src/mock.bash` `mock_function`.
   - I37 The name of a constrained variable is a plain identifier, so reading it never evaluates an array subscript. Enforced: `src/mock.bash` `mock_spec_env`.
-- sinks: `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory
+  - I39 Each recorded argument in suggested code is quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_suggest_quote`.
+  - I40 A recorded argument can't add a status, output or side effect to a suggested step. Its `#` is escaped, and arguments that the step runner can't read back become `*`. Enforced: `src/mock.bash` `_mock_suggest_step_args`.
+- sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory
 
 ### S4 Files and fixtures
 

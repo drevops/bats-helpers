@@ -142,6 +142,10 @@ steps_run "assert" "${mocks}"
 
 The assert phase also verifies the expectations of every mock it created, so a command called more times than the steps declare fails the run, and a declared step that is never consumed fails it too.
 
+## Generated steps
+
+`mock_log_suggest "steps"` prints a `STEPS` array for the calls that mocks recorded. See [Suggested specifications](mocking.md#suggested-specifications).
+
 ## Debugging
 
 Set `BATS_HELPERS_STEPS_DEBUG` to `1` to print the parsing and matching decisions of every step to file descriptor 3:

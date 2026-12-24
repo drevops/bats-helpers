@@ -58,6 +58,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_assert_call_count_at_most`  | Asserts that a command was called at most a number of times                     | `command_name`, `count`                 | None             |
 | `mock_verify`                     | Asserts that every expectation was met                                          | `[mock...]`                             | None             |
 | `mock_log_print`                  | Returns every recorded call, in order                                           | None                                    | Call log         |
+| `mock_log_suggest`                | Returns test code that accepts the recorded calls                               | `[form]`                                | Test code        |
 
 ## Variables
 
@@ -358,6 +359,54 @@ The matchers are the ones `mock_spec_arg` takes, with the same `not_` and `_case
 Every `not_` matcher except `not_present` accepts an unset variable whatever its value argument is. To require a variable that is set to something else, use a second specification with `not_present` before it.
 
 The mock runs in its own process, so it sees only exported variables. A variable that isn't exported counts as unset. You can constrain each variable once per specification.
+
+## Suggested specifications
+
+`mock_log_suggest` prints test code that accepts the calls in the [call log](#call-log), so you can copy it instead of writing each expectation by hand. Mock the commands with no expectations, run the script and print the suggestion:
+
+```bash
+@test "Deploy" {
+  mock_command "git" >/dev/null
+  mock_command "curl" >/dev/null
+
+  run ./deploy.sh
+
+  mock_log_suggest "specs" >&3
+}
+```
+
+BATS hides the output of a passing test, so the example writes to file descriptor 3. Copy the parts you need into the test, in place of the `mock_command` lines:
+
+```bash
+mock_git="$(mock_command "git")"
+
+spec="$(mock_spec_add "${mock_git}")"
+mock_spec_arg "${spec}" 1 equals "checkout"
+mock_spec_arg "${spec}" 2 equals "main"
+mock_spec_count "${spec}" 2
+mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.
+# TODO: Set the output: mock_spec_set_output "${spec}" "..."
+```
+
+Each `TODO` marks an exit status or output that the log can't supply. Until you fill it in, the mock exits with `0` and prints nothing.
+
+The argument selects the form. Without one, the function prints all 3:
+
+| Form    | Prints                                                                                                         |
+|---------|----------------------------------------------------------------------------------------------------------------|
+| `specs` | [Argument specifications](#argument-specifications), 1 for each distinct call, so a repeated call adds nothing |
+| `steps` | A `STEPS` array for the [step runner](steps.md), with 1 command step for each call and the call sequence       |
+| `calls` | A `mock_assert_calls` assertion with every call in order                                                       |
+
+Commands passed to `mock_log_exclude` are left out, so keep that line in the test.
+
+Some calls don't fit every form, and a comment in the suggestion says so:
+
+- A command step can't hold a newline, a carriage return, repeated spaces, a space at either end or an empty argument next to others. It can't hold a lone `*` or the text `__ESCAPED_HASH` either. The suggested step accepts any arguments with `*`, and the `= <call>` step checks the exact ones.
+- Bash on Windows drops a carriage return from the `STEPS` array. Use the `calls` form there.
+- A step can't hold a command name with a space, a `#` or a `=`. Mock it with `mock_command` before the setup phase.
+- A step can't mock a function. Mock it with `mock_function` before the setup phase.
+- A mock made with `mock_create` gets a new name on each run, so its calls can't be matched by name.
 
 ## Strictness
 

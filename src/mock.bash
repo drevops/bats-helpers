@@ -1201,7 +1201,10 @@ _mock_spec_matches() {
   for ((i = 1; i <= arg_num; i++)); do
     position="$(cat "${spec}.arg.${i}.position")"
     matcher="$(cat "${spec}.arg.${i}.matcher")"
-    value="$(cat "${spec}.arg.${i}.value")"
+
+    # 'read' keeps the trailing newlines that command substitution strips, and
+    # fails at the end of a file without a NUL byte.
+    IFS= read -r -d '' value <"${spec}.arg.${i}.value" || true
 
     negate=0
     if [ "${matcher#not_}" != "${matcher}" ]; then
@@ -2238,6 +2241,29 @@ _mock_log_line() {
 }
 
 ##
+# Prints the arguments of one recorded call.
+#
+# Arguments:
+#   1. line: Call serialised by '_mock_log_line'.
+#
+# Outputs:
+#   STDOUT: The original arguments, each followed by a NUL byte.
+##
+_mock_log_args() {
+  local rest="${1#"${1%% \'*}"}"
+
+  # Octal escapes leave the quotes that delimit the arguments as the only ones.
+  rest="${rest//\\\\/\\0134}"
+  rest="${rest//\\\'/\\0047}"
+
+  while [ -n "${rest}" ]; do
+    rest="${rest# \'}"
+    printf '%b\0' "${rest%%\'*}"
+    rest="${rest#*\'}"
+  done
+}
+
+##
 # Appends a line to the call log.
 #
 # Runs inside the mock's own process, so it must not call 'flunk'.
@@ -2339,7 +2365,7 @@ _mock_log_filtered() {
     skip=0
 
     for candidate in "${excluded[@]}"; do
-      [ "${line%% *}" = "${candidate}" ] && skip=1
+      [ "${line%% \'*}" = "${candidate}" ] && skip=1
     done
 
     [ "${skip}" = "1" ] && continue
@@ -2373,6 +2399,378 @@ _mock_log_calls_of() {
   done <"${log}"
 
   return 0
+}
+
+##
+## Suggestions.
+##
+
+##
+# Prints test code that accepts the recorded calls.
+#
+# The log holds no response, so the code marks with 'TODO' each place that needs
+# the exit status and the output of the real command.
+#
+# Arguments:
+#   1. form: One of 'specs' for argument specifications, 'steps' for the step
+#      runner or 'calls' for 'mock_assert_calls'. Optional, defaults to all of
+#      them.
+#
+# Outputs:
+#   STDOUT: The code, without the calls that 'mock_log_exclude' excluded.
+##
+mock_log_suggest() {
+  local form="${1-}"
+
+  case "${form}" in
+    '' | specs | steps | calls) ;;
+    *)
+      flunk "Form '${form}' is not known. Use 'specs', 'steps' or 'calls'."
+      return 1
+      ;;
+  esac
+
+  # A quote after a space opens the first argument in the log.
+  local name
+  while IFS= read -r name; do
+    case "${name}" in
+      *" '"*)
+        flunk "Command name '${name}' holds a quote after a space, so its calls cannot be read from the log."
+        return 1
+        ;;
+    esac
+  done < <(_mock_names)
+
+  local log
+  log="$(_mock_log_filtered)" || return 1
+
+  if [ -z "${log}" ]; then
+    echo "# No calls were recorded."
+    return 0
+  fi
+
+  local -a calls=()
+  mapfile -t calls <<<"${log}"
+
+  case "${form}" in
+    specs) _mock_suggest_specs "${calls[@]}" ;;
+    steps) _mock_suggest_steps "${calls[@]}" ;;
+    calls) _mock_suggest_calls "${calls[@]}" ;;
+    *)
+      echo "# Argument specifications."
+      _mock_suggest_specs "${calls[@]}"
+      echo
+      echo "# Step runner."
+      _mock_suggest_steps "${calls[@]}"
+      echo
+      echo "# Call sequence."
+      _mock_suggest_calls "${calls[@]}"
+      ;;
+  esac
+}
+
+##
+# Prints argument specifications that accept calls.
+#
+# Arguments:
+#   1+. Calls, each serialised by '_mock_log_line'.
+#
+# Outputs:
+#   STDOUT: The code that creates each mock, and 1 specification for each
+#           distinct call.
+##
+_mock_suggest_specs() {
+  local -A known=()
+  local -A named=()
+  local -A variables=()
+  local -a names=()
+  local -a distinct=()
+  local call
+  local name
+
+  for call in "$@"; do
+    [ -n "${known["${call}"]-}" ] && continue
+    known["${call}"]=1
+    distinct+=("${call}")
+
+    name="${call%% \'*}"
+    [ -n "${named["${name}"]-}" ] && continue
+    named["${name}"]=1
+    names+=("${name}")
+  done
+
+  local kind
+  local variable
+  local base
+  local suffix
+  local separator=""
+
+  for name in "${names[@]}"; do
+    kind="$(_mock_suggest_kind "${name}")"
+
+    base="$(_mock_suggest_variable "${name}")"
+    [ "${kind}" = "unnamed" ] && base="mock_unnamed"
+
+    variable="${base}"
+    suffix=2
+    while [ -n "${variables["${variable}"]-}" ]; do
+      variable="${base}_${suffix}"
+      suffix=$((suffix + 1))
+    done
+    variables["${variable}"]=1
+
+    printf '%s' "${separator}"
+    separator=$'\n'
+
+    case "${kind}" in
+      function) printf 'mock_function %s %s\n' "$(_mock_suggest_quote "${name}")" "${variable}" ;;
+      unnamed) echo "${variable}=\"\$(mock_create)\"" ;;
+      *) echo "${variable}=\"\$(mock_command $(_mock_suggest_quote "${name}"))\"" ;;
+    esac
+
+    for call in "${distinct[@]}"; do
+      [ "${call%% \'*}" = "${name}" ] || continue
+
+      echo
+      _mock_suggest_spec "${variable}" "${call}"
+    done
+  done
+}
+
+##
+# Prints the argument specification that accepts one call.
+#
+# Arguments:
+#   1. variable: Name of the variable that holds the mock.
+#   2. call: Call serialised by '_mock_log_line'.
+#
+# Outputs:
+#   STDOUT: The code.
+##
+_mock_suggest_spec() {
+  local variable="${1}"
+  local call="${2}"
+  local position=0
+  local argument
+
+  echo "spec=\"\$(mock_spec_add \"\${${variable}}\")\""
+
+  while IFS= read -r -d '' argument; do
+    position=$((position + 1))
+    printf '%s\n' "mock_spec_arg \"\${spec}\" ${position} equals $(_mock_suggest_quote "${argument}")"
+  done < <(_mock_log_args "${call}")
+
+  echo "mock_spec_count \"\${spec}\" ${position}"
+
+  # shellcheck disable=SC2016 # The variables are part of the printed code.
+  printf '%s\n' \
+    'mock_spec_set_status "${spec}" 0 # TODO: Set the exit status.' \
+    '# TODO: Set the output: mock_spec_set_output "${spec}" "..."'
+}
+
+##
+# Prints step runner steps that accept calls.
+#
+# Arguments:
+#   1+. Calls, each serialised by '_mock_log_line'.
+#
+# Outputs:
+#   STDOUT: The 'STEPS' array: 1 command step for each call, then the sequence
+#           of the calls.
+##
+_mock_suggest_steps() {
+  local call
+  local name
+  local kind
+  local step_args
+  local argument
+  local -a arguments=()
+  local -A noted=()
+
+  echo "declare -a STEPS=("
+
+  for call in "$@"; do
+    name="${call%% \'*}"
+    kind="$(_mock_suggest_kind "${name}")"
+
+    # The step runner ends the name at a space, the command at a '#' and the
+    # name in its list of mocks at a '='.
+    case "${name}" in
+      *[\ \#=]*) kind="unsupported" ;;
+    esac
+
+    if [ "${kind}" != "command" ]; then
+      [ -n "${noted["${name}"]-}" ] && continue
+      noted["${name}"]=1
+
+      case "${kind}" in
+        function) echo "  # A step cannot mock the function '${name}'. Mock it with 'mock_function'." ;;
+        unnamed) echo "  # A step cannot mock '${name}': 'mock_create' picks a new name on each run." ;;
+        *) echo "  # A step cannot hold the name '${name}'. Mock it with 'mock_command'." ;;
+      esac
+
+      continue
+    fi
+
+    arguments=()
+    while IFS= read -r -d '' argument; do
+      arguments+=("${argument}")
+    done < <(_mock_log_args "${call}")
+
+    if ! step_args="$(_mock_suggest_step_args "${arguments[@]}")"; then
+      echo "  # A command step cannot hold these arguments, so '*' accepts any. The '=' step checks them."
+      step_args="*"
+    fi
+
+    printf '  %s # TODO: Set the exit status and the output.\n' "$(_mock_suggest_quote "@${name}${step_args:+ ${step_args}} # 0")"
+  done
+
+  echo
+
+  for call in "$@"; do
+    case "${call}" in
+      *$'\r'*) echo "  # Bash on Windows drops the carriage return from this step. Use the 'calls' form there." ;;
+    esac
+
+    printf '  %s\n' "$(_mock_suggest_quote "= ${call}")"
+  done
+
+  echo ")"
+}
+
+##
+# Writes call arguments as the step runner reads them.
+#
+# Arguments:
+#   1+. Arguments the command was called with.
+#
+# Outputs:
+#   STDOUT: The arguments, separated by spaces.
+#
+# Returns:
+#   0 when the step runner reads the same arguments back, 1 when it does not.
+##
+_mock_suggest_step_args() {
+  local IFS=' '
+  local joined="$*"
+
+  # The step runner collapses spaces, reads one line, takes a lone '*' as a
+  # wildcard and holds the place of an escaped '#' with '__ESCAPED_HASH__'.
+  # Bash on Windows drops a carriage return from an array literal.
+  case "${joined}" in
+    '*' | ' '* | *' ' | *'  '* | *$'\n'* | *$'\r'* | *__ESCAPED_HASH*) return 1 ;;
+  esac
+
+  printf '%s' "${joined//\#/\\#}"
+}
+
+##
+# Prints the assertion that accepts a sequence of calls.
+#
+# Arguments:
+#   1+. Calls, each serialised by '_mock_log_line'.
+#
+# Outputs:
+#   STDOUT: The code.
+##
+_mock_suggest_calls() {
+  local call
+  local name
+  local expected=""
+  local -A noted=()
+
+  for call in "$@"; do
+    expected="${expected} "$'\\\n'"  $(_mock_suggest_quote "${call}")"
+
+    name="${call%% \'*}"
+    [ -n "${noted["${name}"]-}" ] && continue
+    noted["${name}"]=1
+
+    if [ "$(_mock_suggest_kind "${name}")" = "unnamed" ]; then
+      echo "# The name '${name}' changes on each run, because 'mock_create' picks it."
+    fi
+  done
+
+  printf 'mock_assert_calls%s\n' "${expected}"
+}
+
+##
+# Prints how the mock of a recorded name was created.
+#
+# Arguments:
+#   1. name: Name the call log holds.
+#
+# Outputs:
+#   STDOUT: 'command', 'function', or 'unnamed' for a mock that 'mock_create'
+#           created.
+##
+_mock_suggest_kind() {
+  local name="${1}"
+  local mock
+
+  while IFS= read -r mock; do
+    [ "$(cat "${mock}.name")" = "${name}" ] || continue
+
+    if [ "${mock##*/}" = "${name}" ]; then
+      echo "unnamed"
+      return 0
+    fi
+
+    if [ -e "${mock}.function" ]; then
+      echo "function"
+      return 0
+    fi
+  done < <(_mock_paths)
+
+  echo "command"
+}
+
+##
+# Prints a variable name for the mock of a command.
+#
+# Arguments:
+#   1. name: Command name.
+#
+# Outputs:
+#   STDOUT: The variable name.
+##
+_mock_suggest_variable() {
+  # Other locales count accented letters as part of the ranges.
+  local LC_ALL=C
+
+  printf 'mock_%s\n' "${1//[!a-zA-Z0-9_]/_}"
+}
+
+##
+# Quotes a value as Bash source code on one line.
+#
+# Arguments:
+#   1. value: Value to quote.
+#
+# Outputs:
+#   STDOUT: The quoted value.
+##
+_mock_suggest_quote() {
+  local value="${1}"
+
+  case "${value}" in
+    *[[:cntrl:]]*)
+      printf '%q' "${value}"
+      return 0
+      ;;
+    *\'*) ;;
+    *[\\\"\$\`]*)
+      printf "'%s'" "${value}"
+      return 0
+      ;;
+  esac
+
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  value="${value//\$/\\\$}"
+  value="${value//\`/\\\`}"
+
+  printf '"%s"' "${value}"
 }
 
 ##
