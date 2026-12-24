@@ -643,6 +643,15 @@ EOF
   assert_failure
   assert_output_contains "Variable name 'a[\$(id)]' is not valid."
 
+  # The function stays in place when the variable cannot be assigned.
+  local -r mock_frozen_path=""
+  local variable
+  for variable in mock_frozen_path _mock_function_path; do
+    mock_function "deploy" "${variable}" 2>"${BATS_TEST_TMPDIR}/error" || true
+    assert_file_contains "${BATS_TEST_TMPDIR}/error" "Variable '${variable}' cannot be assigned."
+    assert_equal "original" "$(deploy)"
+  done
+
   run mock_function "a/b" mock_deploy
   assert_failure
   assert_output_contains "Function name 'a/b' is not supported."

@@ -377,6 +377,12 @@ mock_function() {
     return 1
   fi
 
+  # The function must stay in place when the path cannot be handed over.
+  if [ "${2}" = "_mock_function_path" ] || ! (printf -v "${2}" '%s' '') 2>/dev/null; then
+    flunk "Variable '${2}' cannot be assigned."
+    return 1
+  fi
+
   _mock_function_validate "${1}" || return 1
 
   local _mock_function_path
