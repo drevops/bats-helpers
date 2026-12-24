@@ -57,7 +57,7 @@ These stay:
 
 ## Keep a variable
 
-Pass the names of the variables your tests need. A kept variable stays exactly as it was, even when it's 1 that `env_isolate` sets:
+Pass the names of the variables your tests need. A kept variable stays exactly as it was, even when `env_isolate` normally sets it:
 
 ```bash
 setup() {

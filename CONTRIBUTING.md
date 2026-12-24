@@ -4,7 +4,7 @@ Thank you for considering a contribution to BATS helpers. Follow this guide to i
 
 ## Reporting an issue
 
-Search the [existing issues](https://github.com/drevops/bats-helpers/issues) before opening a new one. A report is most useful when it names the BATS version and the operating system, and includes a minimal test that reproduces the behaviour.
+Search the [existing issues](https://github.com/drevops/bats-helpers/issues) before opening a new one. A report is most useful when it names the BATS version and the operating system, and includes a minimal test that reproduces the behavior.
 
 ## Shell
 
@@ -45,10 +45,10 @@ npm install --package-lock-only --ignore-scripts --prefix tests/lowest
 
 [`AGENTS.md`](AGENTS.md) holds the conventions this library is written to: how helpers are named, how failure messages are worded, and how file headers and function docblocks are laid out. Read it before adding a helper.
 
-Two rules that are easy to miss:
+2 rules are easy to miss:
 
 - A helper is named `<subject>_<verb>` after the module that owns it, because Bash has no namespaces and the prefix is the namespace. The `assert_*` family is the exception and keeps the verb first.
-- Every assertion is tested for both its positive and its negative behaviour, in one `@test` per assertion.
+- Every assertion is tested for both its positive and its negative behavior, in one `@test` per assertion.
 
 ## Submit a change
 

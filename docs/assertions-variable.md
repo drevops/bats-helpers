@@ -13,7 +13,7 @@ assert_variable_exported APP_ENV
 assert_array_equal hosts "web 1" "web 2"
 ```
 
-Call the function under test directly, as above. `run` calls it in a subshell, so the variables it sets don't reach your test:
+Call the function under test directly, as in this example. `run` calls it in a subshell, so the variables it sets don't reach your test:
 
 ```bash
 # Fails, because 'hosts' was set in the subshell.
@@ -32,7 +32,7 @@ assert_variable_set hosts
 | `assert_variable_readonly`       | Asserts that a variable is read-only                                      | `name`                   |
 | `assert_variable_not_readonly`   | Asserts that a variable is not read-only                                  | `name`                   |
 
-A variable with an empty value is set, and so is an empty array. A variable that is only declared, as with `local name` or `export name`, is not set.
+A variable with an empty value is set, and so is an empty array. A variable that is only declared, as with `local name` or `export name`, isn't set.
 
 A failure shows the declaration of the variable, with its attributes and value:
 

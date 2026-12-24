@@ -1,10 +1,10 @@
 # Match modes
 
-How a needle is read, and whether case matters, is chosen by picking the assertion - there are no options to pass. Every combination has a name, so a call site says what it compares without being read against a flag elsewhere in the file.
+The name of an assertion says how it reads the needle, which is the text to look for, and whether case matters. To change the match mode, pick another assertion.
 
-The modes below apply to every assertion family. The matching engine behind them is in [`src/assert.string.bash`](../src/assert.string.bash).
+The modes apply to every assertion family. The matching code is in [`src/assert.string.bash`](../src/assert.string.bash).
 
-Three things vary. **How the needle is read** is the verb:
+The verb says **how the needle is read**:
 
 | Verb             | The needle is                             |
 |------------------|-------------------------------------------|
@@ -12,9 +12,9 @@ Three things vary. **How the needle is read** is the verb:
 | `starts_with`    | A literal prefix                          |
 | `ends_with`      | A literal suffix                          |
 | `matches`        | An extended regular expression            |
-| `matches_format` | A format string, see below                |
+| `matches_format` | A [format string](#format-strings)         |
 
-**Whether it must be present** is the `not_` prefix, and **whether case matters** is the `_case` suffix. Absent the suffix, the match ignores case, which is what the library has always done:
+The `not_` prefix **negates the match**. The `_case` suffix makes it **case-sensitive**. Without the suffix, the match ignores case:
 
 ```bash
 assert_output_contains            "Deleted 12 files"    # ignores case
@@ -30,7 +30,7 @@ assert_string_starts_with_case    "${line}" "WARNING"
 assert_file_not_matches_case      "${log}" 'FATAL'
 ```
 
-The same twelve names exist for each of `string`, `output`, `stderr` and `file`, and the four prefix and suffix forms for `string`. A needle is only ever a needle, so one that looks like an option needs no escaping:
+`string`, `output`, `stderr` and `file` each have these 12 names for `contains`, `matches` and `matches_format`. The prefix and suffix assertions exist for `string` only. A needle that looks like an option needs no escaping:
 
 ```bash
 assert_output_contains "usage: --verbose enables logging"
@@ -38,7 +38,7 @@ assert_output_contains "usage: --verbose enables logging"
 
 ## Format strings
 
-**Prefer a literal assertion.** A literal needle cannot be broken by a character that happens to be a regular expression operator, and its failure report can be read straight against the value it did not match. Reach for `matches` only for the part of a value that genuinely varies between runs - a timestamp, a PID, a duration, a version - and leave the rest literal. Where the only variation is a number or a word, `matches_format` says so without a regular expression:
+**Prefer a literal assertion.** Its needle can hold any character, and its failure report is easier to compare with the value. When part of a value varies between runs, use `matches_format` if a placeholder fits that part, such as a number or a word. Use `matches` for anything else, such as a timestamp:
 
 | Placeholder | Matches                                   |
 |-------------|-------------------------------------------|
@@ -47,7 +47,7 @@ assert_output_contains "usage: --verbose enables logging"
 | `%s`        | A run of non-whitespace characters        |
 | `%%`        | A literal `%`                             |
 
-Everything outside a placeholder is matched literally, so a format string escapes nothing of its own:
+Everything outside a placeholder is literal and needs no escaping:
 
 ```bash
 assert_output_matches_format "Deleted %d files in %fs"
@@ -56,7 +56,7 @@ assert_file_matches_format "${log}" "user %s logged in"
 
 ## Anchoring
 
-The prefix and suffix assertions, and the `^` and `$` anchors of a regular expression, all apply to the whole value rather than to each of its lines:
+The prefix and suffix assertions, and `^` and `$` in a regular expression, apply to the whole value and not to each of its lines:
 
 ```bash
 # The whole output is 'Done', not merely one of its lines.
@@ -65,7 +65,7 @@ assert_output_matches '^Done$'
 
 ## Line endings
 
-A needle without a carriage return matches CRLF text as it matches LF text. Every carriage return that precedes a line feed is dropped from the value before the match, and so is one that ends it, which is what a captured CRLF value keeps of its last line ending. A carriage return anywhere else is part of the text:
+A needle without a carriage return matches CRLF text as it matches LF text. Before the match, a carriage return is dropped from the value when it precedes a line feed or ends the value. A carriage return anywhere else is part of the text:
 
 ```bash
 # Both pass whether the output ends its lines with LF or with CRLF.
@@ -83,17 +83,17 @@ assert_output_contains $'\r'
 assert_output_not_contains $'\r'
 ```
 
-The equality assertions compare bytes, so a CRLF value does not equal its LF counterpart. That covers `assert_equal`, `assert_output`, `assert_stderr`, `assert_line`, `assert_any_line`, the file and directory equality assertions, the snapshot and template assertions, and the `equals` mock matcher.
+The equality assertions compare bytes, so a CRLF value doesn't equal its LF counterpart. That covers `assert_equal`, `assert_output`, `assert_stderr`, `assert_line`, `assert_any_line`, the file and directory equality assertions, the snapshot and template assertions and the `equals` mock matcher.
 
 ## Failures
 
-A needle that is not a usable regular expression is reported as an error rather than as a mismatch, so a `not_matches` assertion fails on it too:
+A needle that isn't a valid regular expression is an error, so a `not_matches` assertion fails on it too:
 
 ```text
 Invalid regular expression '['.
 ```
 
-The failure report names the mode and the case sensitivity that were in force, and calls out the case sensitivity when the other choice would have decided the assertion the other way:
+The failure report names the mode and the case sensitivity. A note says when the opposite case sensitivity would have changed the result:
 
 ```text
 -- String does not contain substring --

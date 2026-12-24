@@ -34,34 +34,16 @@
 
 ## ✨ Features
 
-- Assertions for command output, its individual lines, exit status, standard error, strings, numbers, variables, arrays, files, directories, git repositories and JSON documents.
-- Detection of the variables that a function leaks because of a missing `local`.
-- Literal, regular expression and format matching, with case sensitivity as an explicit choice.
-- Explicit removal of colours and other ANSI escape sequences, so coloured output can be asserted on as plain text.
-- Snapshot assertions that keep long expected values in files beside the test, with placeholders and an update mode.
-- Template assertions that match single lines of an expected block with a pattern, or let them be missing or repeated, while every other line stays literal.
-- Assertions for testing your own assertions, by their verdict, title and message.
-- Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
-- Mocking of shell functions through the same API, with the original function restored on request.
-- Opt-in recording of what a mock receives on standard input, asserted for each call.
-- An ordered log of every mocked call, asserted as a full sequence, as a partial order or by the number of calls.
-- Suggested argument specifications, steps and call assertions, generated from the recorded calls.
-- Mock expectations that fail the test when they go unused or when an unanticipated call arrives.
-- An opt-in setting that stops the script under test at an unanticipated call, before it can run a fallback.
-- An opt-in sandbox mode where an unmocked command is denied by name, with an allow-list for the commands that must run for real and a report of everything that left the mock boundary.
-- Step runner for sequences of mocked calls and output assertions.
-- Deferred cleanup registered next to the code that created the thing it removes.
-- Retry for anything asynchronous, bounded by an attempt count, a delay and an optional deadline.
-- Background processes started under a name, waited for by their output and stopped after the test.
-- Data provider for running one function over many test cases, with named cases, per-case arity, a chosen assertion, expected exit statuses and matrix expansion.
-- Fixture and file utilities for building and restoring test sandboxes.
-- Loading of single functions from a script, so each one is tested without running the script.
-- Listing of the commands a script refers to, to show what a test needs to mock.
-- A plain-text archive for declaring a whole fixture file tree inline in the test, serialising a directory back to it, and asserting a directory against it with per-file diffs.
-- Git repositories and commits created in 1 call each, unaffected by the git configuration of the machine.
-- Isolation from the environment of the machine, with new home and temporary directories, a fixed locale and timezone, and no personal git config.
-- Skips for a missing command or the wrong platform, with a clear reason and a setting that turns them into failures in CI.
-- TUI helper for driving interactive scripts with scripted answers or key presses, on STDIN or in a pseudo-terminal, bounded by a deadline and asserted against the prompts the script printed.
+- **Assertions** for command output and exit statuses, strings, numbers, variables, arrays, files, git repositories and JSON documents.
+- **Match modes** in the name of each assertion: literal, regular expression or format string, with or without case.
+- **Snapshots and templates** for long output, with placeholders for the parts that vary.
+- **Failure reports** with aligned values, diffs and the same text on every machine, for your own assertions too.
+- **Command and function mocking** with responses for each call or argument, and an ordered log of every call.
+- **Sandbox mode** that denies every command your test forgot to mock.
+- **Step runner and data provider** for sequences of mocked calls and for tables of test cases.
+- **Fixtures** for file trees and git repositories, with cleanup after each test.
+- **Interactive scripts and background processes** driven from a test, with deadlines and retries.
+- **Isolated tests** that load single functions from a script and ignore the environment of the machine.
 
 ## 📦 Installation
 
@@ -108,7 +90,7 @@ load _loader.bash
 
 ## 📖 Documentation
 
-Each page documents one module of the library, and names the variables that module reads beside the behaviour they change. Match modes are the one exception, describing what every assertion family shares. The [API reference](#-api-reference) below links every public function into the page that documents it.
+Each page documents 1 module of the library, with the variables that module reads. [Match modes](docs/match-modes.md) describes what every assertion family shares. The [API reference](#-api-reference) links each public function to the page that documents it.
 
 | Page                                              | Source                                                  | Covers                                                               |
 |---------------------------------------------------|---------------------------------------------------------|----------------------------------------------------------------------|
@@ -140,7 +122,7 @@ Each page documents one module of the library, and names the variables that modu
 
 ## 🧩 API reference
 
-This table lists every public function. Each name links to the file that defines the function, and the link under each description opens the page that documents it. Functions whose names start with an underscore are internal, are not part of the public API, and may change or disappear in any release without notice.
+This table lists every public function. Each name links to the file that defines the function, and the link under each description opens the page that documents it. Functions whose names start with an underscore are internal and can change or disappear in any release without notice.
 
 | Function | Description |
 |----------|-------------|

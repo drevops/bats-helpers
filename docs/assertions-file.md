@@ -50,7 +50,7 @@ Source: [`src/assert.file.bash`](../src/assert.file.bash)
 | `assert_symlink_target`          | Asserts that a symbolic link points to a target        |
 | `assert_symlink_not_target`      | Asserts that a symbolic link does not point to a target |
 
-The six file `contains`, `matches` and `matches_format` assertions and the four directory `contains_string` and `matches` assertions each have a `_case` twin that matches case-sensitively - `assert_file_contains_case`, `assert_dir_matches_case` and so on. See [Match modes](match-modes.md).
+The 6 file `contains`, `matches` and `matches_format` assertions and the 4 directory `contains_string` and `matches` assertions each have a `_case` twin that matches case-sensitively - `assert_file_contains_case`, `assert_dir_matches_case` and so on. See [Match modes](match-modes.md).
 
 | Variable                          | Read by                                                               | Description                                                                             |
 |-----------------------------------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
@@ -115,20 +115,29 @@ assert_symlink_not_target "${dir}/config.yml" "${root}/shared/config.yml"
 
 ## Comparing files
 
-`assert_files_equal_ignore_spaces` and `assert_files_not_equal_ignore_spaces` compare two text files ignoring blank lines and whitespace changes:
+`assert_files_equal_ignore_spaces` and `assert_files_not_equal_ignore_spaces` compare 2 text files ignoring blank lines and whitespace changes:
 
 ```bash
 assert_files_equal_ignore_spaces "${file1}" "${file2}"
 assert_files_not_equal_ignore_spaces "${file1}" "${file2}"
 ```
 
-When 2 text files differ, `assert_files_equal` and `assert_files_equal_ignore_spaces` report the difference as a unified diff, its 2 sides labelled `file` and `other file` after the rows that name the paths.
+When 2 text files differ, `assert_files_equal` and `assert_files_equal_ignore_spaces` report the difference as a unified diff. Its 2 sides are labeled `file` and `other file`, after the rows that name the paths.
 
 `assert_dirs_equal` compares symlinks by their target instead of following them. It fails when it can't read a directory, and when it meets an entry that is neither a regular file nor a symlink, such as a named pipe. Empty directories aren't compared.
 
 ## Searching a directory
 
-`assert_dir_contains_string` and `assert_dir_not_contains_string` read the string as a literal substring, and `assert_dir_matches` and `assert_dir_not_matches` read it as an extended regular expression; all four ignore case and have the usual `_case` twins - see [Match modes](match-modes.md). The contents of each file are matched as one string, so a needle may span lines and `^` and `$` anchor to the whole file. A needle without a carriage return matches a CRLF file as it matches an LF one - see [Line endings](match-modes.md#line-endings). The search is recursive over regular files, skips binary files - those holding a NUL byte - and always excludes `.git`, `.idea`, `vendor` and `node_modules`; a failed negated assertion lists the matching files in a `files` row of its report. Set `BATS_HELPERS_ASSERT_DIR_EXCLUDE` to an array of additional directory names to exclude:
+`assert_dir_contains_string` and `assert_dir_not_contains_string` read the string as a literal substring. `assert_dir_matches` and `assert_dir_not_matches` read it as an extended regular expression. All 4 ignore case and have `_case` twins, as described in [Match modes](match-modes.md).
+
+The search covers the regular files in the directory and its subdirectories:
+
+- The contents of each file are matched as 1 string, so a needle can span lines, and `^` and `$` anchor to the whole file.
+- A needle without a carriage return matches a CRLF file as it matches an LF one. See [Line endings](match-modes.md#line-endings).
+- Binary files, which hold a NUL byte, are skipped.
+- `.git`, `.idea`, `vendor` and `node_modules` are always excluded.
+
+A failed negated assertion lists the matching files in a `files` row of its report. Set `BATS_HELPERS_ASSERT_DIR_EXCLUDE` to an array of additional directory names to exclude:
 
 ```bash
 declare -a BATS_HELPERS_ASSERT_DIR_EXCLUDE=("build" "dist")

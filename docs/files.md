@@ -19,9 +19,9 @@ Source: [`src/file.bash`](../src/file.bash)
 
 ## File backups
 
-`file_add_var` backs a file up before modifying it and `file_restore` puts that backup back. Backups are written below `${BATS_TEST_TMPDIR}/bats-helpers-backup`, mirroring the source path, so BATS removes them together with the rest of the test sandbox and concurrent runs cannot overwrite each other's backups.
+`file_add_var` backs a file up before modifying it, and `file_restore` puts that backup back. Backups go to `${BATS_TEST_TMPDIR}/bats-helpers-backup`, under the same path as the source file. BATS removes them with the rest of the test sandbox, and concurrent runs can't overwrite each other's backups.
 
-Set `BATS_HELPERS_FILE_BACKUP_DIR` to store them elsewhere. Only the default location carries the guarantees above - a directory outside `${BATS_TEST_TMPDIR}` is not removed by BATS and is shared with concurrent runs:
+Set `BATS_HELPERS_FILE_BACKUP_DIR` to store them elsewhere. Keep the directory inside `${BATS_TEST_TMPDIR}`, because BATS doesn't remove other directories and concurrent runs share them:
 
 ```bash
 export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/backups"

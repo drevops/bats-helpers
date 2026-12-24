@@ -1,8 +1,6 @@
 # Step runner
 
-Mocking by hand means setting up a mock for each command call with its expected arguments, return value, possible output and call index, then running the code under test and asserting against each mock in turn. For a large script, keeping those two halves in step becomes a tedious task.
-
-The step runner sets up and processes a sequence of string and mocked command assertions, so both halves are declared once in one array.
+The step runner takes a list of mocked commands and output assertions, creates the mocks, and checks the whole list after your script has run. Use it to test a script that runs many commands, where separate mocks and assertions are hard to keep in sync.
 
 Source: [`src/steps.bash`](../src/steps.bash)
 
@@ -12,7 +10,7 @@ Source: [`src/steps.bash`](../src/steps.bash)
 
 | Variable                   | Description                                                                  |
 |----------------------------|------------------------------------------------------------------------------|
-| `STEPS`                    | Array of steps to process. Declared with `declare -a` above the call         |
+| `STEPS`                    | Array of steps to process. Declare it with `declare -a` before the call      |
 | `BATS_HELPERS_STEPS_DEBUG` | Set to `1` to print every parsing and matching decision to file descriptor 3 |
 
 Consider this example:
@@ -71,30 +69,30 @@ A step can be one of the following types:
 
 `@<command> [<args>|*] # <mock_status> [ # <mock_output> [ # <mock_side_effect> ]]`
 
-Mock a command with the given status, optional output, and optional side effect.
+Mock a command with the given status, optional output and optional side effect.
 
 - `<command>` - the command to mock:
-  - Steps for the same command can be mocked multiple times
-  - Calls to the same command will use the same mock
+  - Add 1 step for each call: the first step answers the first call, the second step answers the second
+  - All steps of a command share 1 mock
 - `<args>` - arguments to match (optional):
   - Match is exact
   - Use `*` as wildcard to accept any arguments
 - `<mock_status>` - exit status to return (optional):
   - If not specified, `0` exit code will be used
-  - Can be omitted and the output given in its place, unless that output is all digits, which parses as a status
+  - To leave it out, write the output in its place, unless that output is all digits, which parses as a status
 - `<mock_output>` - output to return (optional):
   - Backslash escapes are expanded, so `\n` gives a multi-line response, `\t` a tab and `\\` a literal backslash
-- `<mock_side_effect>` - Bash code executed when mock is called (optional):
+- `<mock_side_effect>` - Bash code to run when the mock is called (optional):
   - Useful for creating files/directories, setting env vars, logging, simulating complex behaviors
-  - Executed in the context of the mock, not the test
+  - Runs in the process of the mock, so it can't change variables of the test
   - Runs after output is generated but before exit status is returned
   - Chain multiple commands with `;` or `&&`
   - Use `${BATS_TEST_TMPDIR}` for temporary files
   - Each invocation of the same command can have different side effects
 
-A step may contain at most three `#` characters and no consecutive `##`. Escape a literal `#` in the arguments as `\#`.
+A step can have at most 3 `#` characters and no consecutive `##`. Escape a literal `#` in the arguments as `\#`.
 
-A step is a single line. The parser splits it at the first newline, so a step carrying one is rejected rather than losing everything after it; continue a long step with a trailing `\` instead. The output is the one field that expands backslash escapes, which is what gives a mock a multi-line response:
+A step is a single line, and a step that holds a newline is rejected. Continue a long step with a trailing `\`. To return a multi-line response, write `\n` in the output:
 
 ```bash
 declare -a STEPS=(
@@ -102,7 +100,7 @@ declare -a STEPS=(
 )
 ```
 
-The arguments and the side effect are used as written, so a backslash in either reaches the mock unchanged. Setting a response through [`mock_set_output`](mocking.md) directly expands nothing either - there, ANSI-C quoting writes the newline.
+The arguments and the side effect are used as written, so a backslash in them stays unchanged. [`mock_set_output`](mocking.md#argument-specifications) doesn't expand escapes either.
 
 ### Substring presence
 
@@ -114,15 +112,15 @@ Assert that the output contains the given substring.
 
 `- <substring>`
 
-Assert that the output does not contain the specified substring. Starts with `- ` (minus followed by a space).
+Assert that the output doesn't contain the given substring. Start the step with `- ` (a minus and a space).
 
 ### Expected call
 
 `= <call>`
 
-Add a call to the expected sequence. Starts with `= ` (equals followed by a space), and the call is written in the serialisation the [call log](mocking.md#call-log) documents. All such steps together are the complete ordered sequence of mocked calls, asserted once during the assert phase.
+Add a call to the expected sequence. Start the step with `= ` (an equals sign and a space), then write the call in the format of the [call log](mocking.md#call-log). Together, these steps are the complete ordered sequence of mocked calls.
 
-A `@` step orders the calls of one command; these steps order the calls of every command against each other:
+The `@` steps of a command check the order of its own calls. The `=` steps check the order across all commands:
 
 ```bash
 declare -a STEPS=(
@@ -140,7 +138,7 @@ run ./deploy.sh
 steps_run "assert" "${mocks}"
 ```
 
-The assert phase also verifies the expectations of every mock it created, so a command called more times than the steps declare fails the run, and a declared step that is never consumed fails it too.
+The assert phase also verifies every mock it created. It fails when a command is called more times than the steps declare, and when a declared step is never used.
 
 ## Generated steps
 

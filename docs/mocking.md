@@ -1,15 +1,11 @@
 # Mocking
 
-This Bats helper library provides command and function mocking functionality for BATS.
-
-It allows to mock commands and shell functions and check how they were called.
-
-This is a very powerful feature that allows to test complex scenarios as unit tests.
+Replace commands and shell functions with mocks, set how the mocks respond and check how they were called. A mock lets you test a script as a unit, without running the commands it depends on.
 
 Source: [`src/mock.bash`](../src/mock.bash)
 
 > [!NOTE]
-> To run multiple mock assertions in a more convenient way, check out the [Step runner](steps.md) helper.
+> To declare mocks and assertions together as a list, use the [Step runner](steps.md).
 
 ## Setup functions
 
@@ -73,9 +69,9 @@ Source: [`src/mock.bash`](../src/mock.bash)
 
 ## Mock directory
 
-`mock_setup` writes the mocks to `${BATS_TEST_TMPDIR}/bats-helpers-mock` and puts that directory first on `PATH`, so BATS removes the mocks together with the rest of the test sandbox and concurrent runs cannot delete each other's mocks.
+`mock_setup` writes the mocks to `${BATS_TEST_TMPDIR}/bats-helpers-mock` and puts that directory first on `PATH`. BATS removes the mocks with the rest of the test sandbox, and concurrent runs can't delete each other's mocks.
 
-Set `BATS_HELPERS_MOCK_TMPDIR` to store them elsewhere; the mocks are written to a `bats-helpers-mock` directory below it. The guarantees above come from staying within the test sandbox - a directory outside `${BATS_TEST_TMPDIR}` is not removed by BATS and is shared with concurrent runs:
+Set `BATS_HELPERS_MOCK_TMPDIR` to write the mocks to a `bats-helpers-mock` directory elsewhere. Keep the directory inside `${BATS_TEST_TMPDIR}`, because BATS doesn't remove other directories and concurrent runs share them:
 
 ```bash
 export BATS_HELPERS_MOCK_TMPDIR="${BATS_TEST_TMPDIR}/mocks"
@@ -171,14 +167,14 @@ assert_string_contains "$(mock_get_call_stdin "${mock_curl}")" "done"
 
 Each call has its own record, and both functions use the last call unless you pass a call index. They fail when the mock didn't record the call, so turn recording on before the code under test runs. Pass `0` as the second argument of `mock_set_record_stdin` to turn it off again.
 
-A side effect and a [forwarded command](#argument-specifications) receive the same input from the start.
+A side effect and a [forwarded command](#argument-specifications) can still read the whole input.
 
 > [!WARNING]
 > A recording mock reads STDIN to its end on every call. It waits for as long as the caller keeps STDIN open. Inside a `while read` loop, it consumes the lines meant for the next iterations. Mocks don't read STDIN until you turn recording on.
 
 ## Call log
 
-Every mock appends each of its calls to one log shared by the whole test, so the order in which *different* commands ran is assertable. For a script whose correctness is its order of operations, that is usually the assertion that matters most:
+Every mock adds its calls to 1 log for the whole test, so you can assert the order in which different commands ran:
 
 ```bash
 mock_command "git" >/dev/null
@@ -192,11 +188,11 @@ mock_assert_calls \
   "git 'checkout' 'main'"
 ```
 
-A mismatch is reported as a unified diff, so the failure shows what ran instead of only that the two sequences differ.
+A mismatch is reported as a unified diff.
 
-Each line is the command name followed by its arguments, every argument wrapped in single quotes. The quotes are not optional: they keep an empty argument visible as `''` and an argument holding whitespace a single field. Inside the quotes four characters are escaped, so no two distinct arguments serialise the same way:
+Each line is the command name followed by its arguments, each in single quotes. The quotes are required. They keep an empty argument visible as `''` and an argument with spaces in 1 piece. Inside the quotes, 4 characters are escaped:
 
-| Character    | Serialised as |
+| Character    | Written as    |
 |--------------|---------------|
 | `\`          | `\\`          |
 | `'`          | `\'`          |
@@ -222,7 +218,7 @@ mock_assert_calls_in_order \
 
 It takes the same call format as `mock_assert_calls`. List a call twice to require it twice. A failure names the first call that wasn't found, the expected call before it and the log. The assertion also fails when it gets no calls, or when a call names a command that was never mocked.
 
-`mock_assert_no_calls` asserts that nothing ran at all, and `mock_assert_called` and `mock_assert_not_called` ask about one command. The last two take a command name rather than a mock path and fail when no mock is registered under that name, so a typo cannot pass by describing a command that was never mocked:
+`mock_assert_no_calls` asserts that nothing ran at all. `mock_assert_called` and `mock_assert_not_called` check 1 command, by its name. They fail when that command was never mocked, so a typo can't pass:
 
 ```bash
 mock_command "git" >/dev/null
@@ -243,7 +239,7 @@ mock_assert_call_count_at_most "curl" 3
 
 A failure reports the expected count, the actual count and the recorded calls of that command. These assertions also fail for a command that was never mocked.
 
-A command that runs constantly - a logger, an echo - would otherwise have to appear in every expected sequence in the suite. `mock_log_exclude` keeps such a command recorded and visible to `mock_log_print` and to the assertions that take a command name, while `mock_assert_calls`, `mock_assert_calls_in_order` and `mock_assert_no_calls` skip it:
+Some commands, such as a logger, run so often that they would clutter every expected sequence. Exclude them with `mock_log_exclude`. `mock_assert_calls`, `mock_assert_calls_in_order` and `mock_assert_no_calls` then skip the command. It stays visible to `mock_log_print` and to the assertions that take a command name:
 
 ```bash
 mock_command "logger" >/dev/null
@@ -252,7 +248,7 @@ mock_log_exclude "logger"
 
 ## Argument specifications
 
-A response set with a call index answers the first call, the second call, and so on, which means the test has to know the order in which the script happens to invoke the command. An argument specification selects the response by what the call passes instead, so reordering the script without changing its behaviour leaves the test standing:
+A response set with a call index depends on the order in which the script calls the command. An argument specification selects the response by the arguments of the call, so the test keeps passing when the script changes that order:
 
 ```bash
 mock_git="$(mock_command "git")"
@@ -268,17 +264,17 @@ mock_spec_set_status "${push}" 1
 mock_spec_set_stderr "${push}" "rejected"
 ```
 
-Both forms coexist. A call is answered by the first specification that accepts it, in the order the specifications were added; a call that none of them accepts falls back to the response for that call index, and then to the response set without one.
+You can use call indexes and specifications on 1 mock. The first specification that accepts the call answers it, in the order you added them. When none accepts it, the mock uses the response for that call index, then forwarding if `mock_set_forward` is on, then the response set without an index.
 
-A response is written literally, whichever form sets it, so a value such as `-n`, or one holding a backslash, reaches the caller unchanged. A multi-line response is written with ANSI-C quoting:
+A response is written literally, so a value such as `-n` or one with a backslash stays unchanged. Write a multi-line response with ANSI-C quoting:
 
 ```bash
 mock_set_output "${mock_curl}" $'AccessDenied\n403'
 ```
 
-The [step runner](steps.md#command) expands the escapes in its output field instead, since a step is a single line and cannot carry a newline.
+The output field of a [step](steps.md#command) expands escapes instead, because a step is a single line.
 
-The first argument of `mock_spec_arg` after the specification is the position: a one-based argument index, or `*` for "some argument". The second is the matcher:
+After the specification that `mock_spec_add` returned, `mock_spec_arg` takes a position and a matcher. The position is an argument index that starts at 1, or `*` for any argument. The matchers are:
 
 | Matcher       | Accepts when the argument                     |
 |---------------|-----------------------------------------------|
@@ -289,7 +285,12 @@ The first argument of `mock_spec_arg` after the specification is the position: a
 | `matches`     | matches the value as an extended regexp       |
 | `present`     | exists, whatever its value. Takes no value    |
 
-Every matcher takes a `not_` prefix. At a numeric position it negates that one argument; at `*` it requires that *no* argument matches, which is the negation of "some argument matches". `starts_with`, `ends_with`, `contains` and `matches` ignore case, and each takes a `_case` suffix to match case-sensitively, exactly as the [assertions](match-modes.md) do; `equals` compares exactly, as `assert_equal` does, and `present` reads no needle, so neither takes the suffix:
+Matchers have 2 variants:
+
+- Every matcher takes a `not_` prefix. At an index, it negates the match of that argument. At `*`, it requires that no argument matches.
+- `starts_with`, `ends_with`, `contains` and `matches` ignore case, and take a `_case` suffix to match case-sensitively, as the [assertions](match-modes.md) do. `equals` compares exactly and `present` reads no value, so neither takes the suffix.
+
+The following constraints use them:
 
 ```bash
 # Argument 2 is not a tag.
@@ -302,7 +303,7 @@ mock_spec_arg "${spec}" '*' not_equals "--force"
 mock_spec_arg "${spec}" 1 contains_case "Accept"
 ```
 
-The four needle matchers read line endings as the assertions do: a value without a carriage return matches a CRLF argument as it matches an LF one, while `equals` compares bytes. See [Line endings](match-modes.md#line-endings).
+`starts_with`, `ends_with`, `contains` and `matches` also read line endings as the assertions do: a value without a carriage return matches a CRLF argument as it matches an LF one. `equals` compares bytes. See [Line endings](match-modes.md#line-endings).
 
 `mock_spec_count` pins how many arguments the call carries:
 
@@ -310,9 +311,9 @@ The four needle matchers read line endings as the assertions do: a value without
 mock_spec_count "${spec}" 2
 ```
 
-A numeric position may be constrained only once per specification. Constraining it twice is rejected when the specification is configured rather than silently resolved at call time, since the outcome would otherwise depend on which of the two constraints was consulted first. Repeating `*` is allowed, and each repetition is a separate requirement.
+You can constrain each argument index once per specification, and a second constraint on it is an error. You can repeat `*`, and each repetition is a separate requirement.
 
-`mock_set_forward` runs the real command for the calls no specification accepts, which is what makes partial mocking possible:
+To mock only some calls of a command, use `mock_set_forward`. It runs the real command for the calls that no specification accepts:
 
 ```bash
 mock_curl="$(mock_command "curl")"
@@ -413,9 +414,9 @@ Some calls don't fit every form, and a comment in the suggestion says so:
 ## Strictness
 
 > [!IMPORTANT]
-> Mocks are strict by default. Once a response carrying a call index or an argument specification has declared an expectation, a call that the expectations do not cover fails the test rather than being answered with the default status and output. Set `BATS_HELPERS_MOCK_STRICT=0` to make a whole suite permissive.
+> Mocks are strict by default. After you set a response with a call index or add an argument specification, any call they don't cover fails. Set `BATS_HELPERS_MOCK_STRICT=0` to turn this off for a whole suite.
 
-A mock with no configured response records calls without constraining them. Configuring a response *with* a call index, or adding an argument specification, declares an expectation - a statement that the call arrives. From then on the mock rejects the calls its expectations do not cover, rather than answering them with the default status and output and letting the script take a path the test does not know about:
+A mock without responses accepts every call and records it. A response with a call index, or an argument specification, declares an expectation: that the call arrives. From then on, the mock rejects the calls that its expectations don't cover:
 
 ```bash
 mock_git="$(mock_command "git")"
@@ -428,7 +429,7 @@ git status
 git log
 ```
 
-When the mock carries argument specifications, the diagnostic lists what each of them required, so the mismatch reads beside the call that caused it:
+When the mock has argument specifications, the message lists what each of them requires:
 
 ```text
 Mock 'git' received a call that no expectation covers: git 'log' '--oneline'
@@ -436,7 +437,7 @@ Mock 'git' received a call that no expectation covers: git 'log' '--oneline'
   specification 2: argument 1 equals 'push', some argument not_equals '--force', variable GIT_DIR present
 ```
 
-A response set *without* a call index is a catch-all that answers everything, so it exempts the mock from strictness. That is the per-mock escape hatch, `mock_set_strict "${mock_git}" 0` is the explicit one, and `BATS_HELPERS_MOCK_STRICT` is the suite-wide one:
+A response set without a call index answers every call, so it turns strictness off for that mock. `mock_set_strict "${mock_git}" 0` does the same explicitly. To turn strictness off for a whole suite, use `BATS_HELPERS_MOCK_STRICT`:
 
 ```bash
 setup() {
@@ -445,9 +446,9 @@ setup() {
 }
 ```
 
-The strictness of a mock is fixed when the mock is created, so a suite-wide default has to be set before the first `mock_command` call.
+The variable is read when a mock is created, so set it before the first `mock_command` call.
 
-The other half of a mock that verifies nothing is an expectation that is never satisfied: a test can declare a response for a call that never arrives and still pass. `mock_verify` reports both that and any call that arrived unexpectedly. Call it from `teardown()` to cover every test in a file:
+A test can pass although an expected call never arrived. `mock_verify` reports the missing calls and the rejected ones. Call it from `teardown()` to cover every test in a file:
 
 ```bash
 teardown() {
@@ -455,11 +456,11 @@ teardown() {
 }
 ```
 
-With no arguments it verifies every mock of the test; with arguments it verifies only the mocks named. The [step runner](steps.md) calls it for its own mocks at the end of the assert phase.
+Without arguments, it verifies every mock of the test. Pass mocks to verify only those. The [step runner](steps.md) calls it for its own mocks at the end of the assert phase.
 
 ### Stopping the script on a rejected call
 
-A rejected call only fails with a non-zero status, so a script that handles the failure carries on down its fallback path, and the test can fail far from the real cause. `mock_set_strict_stop` ends the script at the rejected call instead:
+A rejected call fails with a non-zero status. A script that handles the failure carries on with its fallback, and the test can fail far from the real cause. `mock_set_strict_stop` ends the script at the rejected call instead:
 
 ```bash
 mock_git="$(mock_command "git")"
@@ -480,14 +481,14 @@ The mock never signals a BATS process, so the remaining tests always run. That s
 
 - Code that runs in the test's own shell, such as a function loaded from a script, isn't stopped, even under `run`. The rejected call only fails.
 - A script that traps `SIGTERM` without exiting carries on.
-- A process that isn't an ancestor of the call, such as the other commands of a pipeline or a background job, isn't signalled.
+- A process that isn't an ancestor of the call, such as the other commands of a pipeline or a background job, isn't signaled.
 - A process that has outlived the script that started it isn't stopped, and neither is one that runs as another user.
 - A script that discards STDERR discards the diagnostic too. `mock_verify` still reports the call.
-- A process with `/bats-exec-` in its command line is taken for BATS, and neither it nor anything that started it is signalled.
+- A process with `/bats-exec-` in its command line is taken for BATS, and neither it nor anything that started it is signaled.
 
 ## Sandbox mode
 
-Mocks are prepended to `PATH`, so a command the test forgot to mock resolves to the real one on the machine. A test that misses a network call, a package manager or a destructive command runs it for real, slowly and non-hermetically. Sandbox mode replaces `PATH` with the mock directory and a directory of the commands the test allowed, so a command that is neither mocked nor allowed does not run:
+When a test forgets to mock a command, the real one runs. Sandbox mode prevents this. It replaces `PATH` with the mock directory and a directory of allowed commands, so any other command is denied:
 
 ```bash
 setup() {
@@ -515,14 +516,14 @@ setup() {
 | `mock_sandbox_report`             | Prints the denied and the escaped commands                      | `[kind]`         | Report  |
 | `mock_path_check`                 | Warns when `PATH` changed after `mock_setup`                    | None             | None    |
 
-The mode is off until `mock_sandbox_enable` is called, so a suite that does not call it is unaffected. Calling it from `setup` turns it on for a whole file, and `mock_sandbox_disable` reopens the real `PATH` mid-test. BATS runs each test in its own process, so nothing has to be restored at the end of one.
+Call `mock_sandbox_enable` from `setup` to turn the mode on for a whole file. `mock_sandbox_disable` restores the real `PATH` during a test. You don't need to restore anything at the end of a test, because BATS runs each test in its own process.
 
 > [!WARNING]
-> This is not a security boundary. An absolute path reaches the real command whatever `PATH` holds, so `/usr/bin/curl` and `./script.sh` still run. The mode catches the command a test forgot to mock, not a command determined to run.
+> This isn't a security boundary. The mode catches commands that a test forgot to mock. A command called by its path, such as `/usr/bin/curl` or `./script.sh`, still runs.
 
 ### Allowing a command to run for real
 
-Some commands have to run: a `date` the test cannot predict, a `tar` that has to produce a real archive. `mock_sandbox_allow` puts them back within reach, and every call reaching one is recorded so that it stays visible:
+Some commands have to run, such as a `tar` that produces a real archive. `mock_sandbox_allow` lets them run for real and records each call:
 
 ```bash
 mock_sandbox_enable "date" "tar"
@@ -531,22 +532,24 @@ mock_sandbox_enable "date" "tar"
 mock_sandbox_allow "git"
 ```
 
-An allowed command has to have a file on `PATH` when it is allowed, so a typo is reported at that line rather than as a puzzling failure later. A shell builtin never needs allowing: the shell answers it without a `PATH` lookup, so the mode never denies it.
+An allowed command has to be a file on `PATH` when you allow it, so a typo fails at that line. Shell builtins always run and don't need to be allowed.
 
-The commands the library and the BATS harness run stay available, because the assertions, the file and fixture helpers, the retry and TUI runners, the generated mocks and `run` itself are built out of them: `bash`, `cat`, `chmod`, `cmp`, `cp`, `diff`, `dirname`, `find`, `grep`, `head`, `id`, `ln`, `ls`, `mkdir`, `mktemp`, `readlink`, `rm`, `sed`, `sleep`, `sort`, `stat`, `touch`, `uname` and `wc`. Mocking one of them shadows the sandbox entry, since the mock directory still comes first on `PATH`. `git`, `tar` and `jq` are deliberately not in that set, so [git assertions](assertions-git.md), [git fixtures](fixtures.md#git-repositories), `fixture_export_codebase` and [JSON assertions](assertions-json.md) need them allowed to run inside the mode.
+The commands that the library and BATS need stay available: `bash`, `cat`, `chmod`, `cmp`, `cp`, `diff`, `dirname`, `find`, `grep`, `head`, `id`, `ln`, `ls`, `mkdir`, `mktemp`, `readlink`, `rm`, `sed`, `sleep`, `sort`, `stat`, `touch`, `uname` and `wc`. You can still mock any of them.
 
-A [forwarding mock](#argument-specifications) reaches the real command the same way, so `mock_set_forward` inside the sandbox needs its command allowed as well.
+`git`, `tar` and `jq` aren't on that list. Allow them for [git assertions](assertions-git.md), [git fixtures](fixtures.md#git-repositories), `fixture_export_codebase` and [JSON assertions](assertions-json.md).
+
+A [forwarding mock](#argument-specifications) runs the real command, so allow its command too.
 
 ### What escaped
 
-`mock_sandbox_report` names every command that left the mock boundary, each one once, in the order they were first seen:
+`mock_sandbox_report` lists each command that was denied or ran for real, once, in the order they first appeared:
 
 ```text
 Command 'aws' is not mocked and the mock sandbox denied it
 Command 'date' ran for real, allowed by the mock sandbox
 ```
 
-Pass `denied` or `allowed` to print one kind alone. `mock_verify` reads both: a denied command fails the verification, because it is a hole in the test, while an allowed one is printed to file descriptor 3, because it ran as the test asked and only has to stay visible.
+Pass `denied` or `allowed` to print 1 kind. `mock_verify` reads both. A denied command fails the verification, and an allowed one is printed to file descriptor 3:
 
 ```bash
 teardown() {
@@ -554,19 +557,19 @@ teardown() {
 }
 ```
 
-Without that call a script that swallows the failed command's exit status leaves the test passing, so wire `mock_verify` up whenever the mode is on.
+Call `mock_verify` from `teardown()` in every file that uses the mode. Otherwise a test passes when its script ignores the exit status of a denied command.
 
-The message reaches a Bash script under test, not only the test shell, because the mode installs an exported `command_not_found_handle`. A lookup that never consults it - `exec`, a compiled program starting a child, or a shell that does not implement the hook - fails with a plain `command not found` and exit status `127`, and leaves no entry in the report.
+Bash scripts that the test runs print the same message, because the mode exports a `command_not_found_handle` function. Some lookups never call that function: `exec`, a compiled program that starts another one and a shell that doesn't support it. Those fail with `command not found` and exit status `127`, and the report doesn't list them.
 
 ### When PATH is rewritten
 
-Code under test that rewrites `PATH` disables the mocking silently, and the test then passes while exercising the real system - the same failure the sandbox exists to prevent, arriving through a different door. `mock_setup` records the `PATH` it produced and `mock_verify` compares it, so the rewrite is reported rather than left to be guessed at:
+When the code under test rewrites `PATH`, the mocks can stop working and the real commands run instead. `mock_setup` records `PATH` and `mock_verify` compares it, so you get a warning:
 
 ```text
 Warning: 'PATH' changed after 'mock_setup' and no longer holds the mock directory '/.../bats-helpers-mock'. Mocked commands are not found and the real commands run instead.
 ```
 
-A change that leaves the mock directory in place is reported too, in its own words, since the mocks still answer but everything else may resolve differently. Both go to file descriptor 3, and neither fails the test on its own. `mock_path_check` performs the same check on demand.
+A change that keeps the mock directory on `PATH` gives a different warning, because other commands can still resolve differently. Both warnings go to file descriptor 3 and don't fail the test. To run the check at any time, call `mock_path_check`.
 
 ## Example
 

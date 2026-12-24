@@ -1,6 +1,6 @@
 # Migration
 
-Every name below still works and will keep working until `v2.1`. Each one prints a notice on file descriptor 3 when it is used, naming its replacement, so it shows up in the BATS output without being captured by `run` or by command substitution:
+Every name below still works and will keep working until `v2.1`. When you use one, it prints a notice that names its replacement. The notice goes to file descriptor 3, so `run` and command substitutions don't capture it:
 
 ```text
 Deprecated: 'assert_not_git_repo' will be removed in v2.1. Use 'assert_git_not_repo' instead.
@@ -12,7 +12,9 @@ Set `BATS_HELPERS_DEPRECATION_QUIET` to any non-empty value to silence those not
 export BATS_HELPERS_DEPRECATION_QUIET=1
 ```
 
-A deprecated variable is used only when its replacement is unset or empty, so exporting the replacement as an empty string falls back to the old name rather than taking precedence. `BATS_HELPERS_ASSERT_DIR_EXCLUDE` is the exception: it holds an array, and a value test would read element 0 alone and fall back wrongly for an array such as `('' 'foo')`, so it falls back only when the replacement is *unset*. A declared empty array takes precedence over `ASSERT_DIR_EXCLUDE` rather than falling back to it.
+A deprecated variable is used only when its replacement is unset or empty. An empty replacement falls back to the old name.
+
+`BATS_HELPERS_ASSERT_DIR_EXCLUDE` is the exception, because it holds an array. It falls back only when it's *unset*, so a declared empty array takes precedence over `ASSERT_DIR_EXCLUDE`.
 
 ## Functions
 
@@ -32,7 +34,7 @@ A deprecated variable is used only when its replacement is unset or empty, so ex
 | `run_steps` | `steps_run` | |
 | `setup_mock` | `mock_setup` | |
 
-Apart from the two `contains` renames, each replacement keeps the arguments, the standard output and the return semantics, so a call is updated by swapping the name alone. `assert_contains` and `assert_not_contains` take the needle first, while their replacements take the haystack first, so those two swap their arguments as well:
+Each replacement keeps the arguments, the standard output and the return semantics, so you only change the name. The 2 `contains` functions are the exception. The old ones take the needle first and the replacements take the string first, so swap the arguments as well:
 
 ```bash
 assert_contains "needle" "some needle in a haystack"
@@ -51,18 +53,18 @@ assert_string_contains "some needle in a haystack" "needle"
 | `BATS_FIXTURE_EXPORT_CODEBASE_ENABLED` | `BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED` | |
 | `BATS_HELPERS_BACKUP_DIR` | `BATS_HELPERS_FILE_BACKUP_DIR` | Renamed so the name carries its owning module, as every other variable does. |
 
-`mock_setup` exports `BATS_HELPERS_MOCK_TMPDIR` rather than `BATS_MOCK_TMPDIR`. The old name is still read as an input, but it is no longer written, so a test that reads the mock directory back after `mock_setup` has to read the new name. `_mock_resolve_tmp` also names the new variable when it cannot resolve a directory, so a test asserting on `Set BATS_MOCK_TMPDIR to a writable directory` has to be updated.
+`mock_setup` reads `BATS_MOCK_TMPDIR` but exports only `BATS_HELPERS_MOCK_TMPDIR`. Update a test that reads the mock directory after `mock_setup` to use the new name. The error message for a missing directory names the new variable too, so update a test that asserts on `Set BATS_MOCK_TMPDIR to a writable directory`.
 
 ## Arguments and values
 
 | Deprecated | Replacement | Notes |
 | --- | --- | --- |
-| `assert_failure --status <n>` | `assert_failure_status <n>` | Behaviour is unchanged. `--status 0` was already an error; use `assert_success`. |
+| `assert_failure --status <n>` | `assert_failure_status <n>` | Behavior is unchanged. `--status 0` was already an error; use `assert_success`. |
 | `assert_files_equal <a> <b> 1` | `assert_files_equal_ignore_spaces <a> <b>` | Only the `1` form is deprecated. `assert_files_equal <a> <b>` and `assert_files_equal <a> <b> 0` stay as they are. |
 | `assert_files_not_equal <a> <b> 1` | `assert_files_not_equal_ignore_spaces <a> <b>` | As above. |
 | `nothing` as a TUI answer | an empty string | `declare -a answers=("nothing")` becomes `declare -a answers=("")`. |
 
-An empty string is what sends a blank line now, and `nothing` still sends one while printing a notice. Once that special case is removed, `nothing` will reach the script as the seven characters it spells, so a script that legitimately expects that answer becomes testable:
+An empty string sends a blank line. `nothing` also sends one and prints a notice. After that special case is removed, `nothing` will reach the script as text:
 
 ```bash
 tui_run "My site" "nothing" "yes"
@@ -70,9 +72,9 @@ tui_run "My site" "nothing" "yes"
 tui_run "My site" "" "yes"
 ```
 
-## Behaviour changes
+## Behavior changes
 
-These are not renames: the name is unchanged and no notice is printed, so review call sites when upgrading.
+These names are unchanged and print no notice, so review the calls when you upgrade.
 
 | Surface | Before | Now |
 | --- | --- | --- |
