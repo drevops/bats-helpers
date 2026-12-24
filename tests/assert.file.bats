@@ -147,7 +147,8 @@ load _test_helper
   done
 
   mkdir "${BATS_TEST_TMPDIR}/sticky"
-  for mode in 1777 1007 1000; do
+  # The last mode lets BATS remove the directory.
+  for mode in 1000 1007 1777; do
     chmod "${mode}" "${BATS_TEST_TMPDIR}/sticky"
     assert_file_mode "${BATS_TEST_TMPDIR}/sticky" "${mode}"
   done
