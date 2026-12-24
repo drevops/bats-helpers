@@ -71,16 +71,16 @@ load _test_helper
 }
 
 @test "assert_variable_not_exported" {
-  export exported_variable="value"
+  export exported_value="value"
   local plain="value"
 
   assert_variable_not_exported plain
   assert_variable_not_exported missing_variable
 
-  run assert_variable_not_exported exported_variable
+  run assert_variable_not_exported exported_value
   assert_failure
   assert_output_contains_case "-- Variable is exported, but should not be --"
-  assert_output_contains_case 'declaration : declare -x exported_variable="value"'
+  assert_output_contains_case 'declaration : declare -x exported_value="value"'
 }
 
 @test "assert_variable_readonly" {
