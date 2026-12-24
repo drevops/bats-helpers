@@ -20,6 +20,7 @@ Deprecated functions, variables and arguments are not documented here. They live
 | [JSON assertions](assertions-json.md)            | [`src/assert.json.bash`](../src/assert.json.bash)          | JSON documents and the values at their paths                       |
 | [Snapshot assertions](assertions-snapshot.md)    | [`src/assert.snapshot.bash`](../src/assert.snapshot.bash)  | Values compared with files stored beside the test, and their update mode |
 | [Template assertions](assertions-template.md)    | [`src/assert.template.bash`](../src/assert.template.bash)  | Values compared with an expected block whose lines can carry patterns |
+| [Testing assertions](assertions-assertion.md)   | [`src/assert.assertion.bash`](../src/assert.assertion.bash) | Whether a custom assertion passes, fails, and with which message  |
 | [Match modes](match-modes.md)                    | [`src/assert.string.bash`](../src/assert.string.bash)      | How a needle is read, and whether case matters                     |
 | [Failure reporting](failure-reporting.md)        | [`src/assert.base.bash`](../src/assert.base.bash)          | The shape of every failure report, and how to raise one            |
 

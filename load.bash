@@ -18,6 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/src/assert.git.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/assert.json.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/assert.snapshot.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/assert.template.bash"
+source "$(dirname "${BASH_SOURCE[0]}")/src/assert.assertion.bash"
 
 source "$(dirname "${BASH_SOURCE[0]}")/src/cleanup.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/retry.bash"

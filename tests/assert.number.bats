@@ -13,11 +13,8 @@ load _test_helper
   assert_number_greater_than 0.1 -0.1
   assert_number_greater_than 09 08
 
-  run assert_number_greater_than 5 5
-  assert_failure
-
-  run assert_number_greater_than 1.50 1.5
-  assert_failure
+  assert_assertion_fails_with_title "Number is not greater than the bound" assert_number_greater_than 5 5
+  assert_assertion_fails_with_title "Number is not greater than the bound" assert_number_greater_than 1.50 1.5
 
   run assert_number_greater_than -2.5 -1.25
   assert_failure
@@ -46,8 +43,7 @@ load _test_helper
   assert_number_less_than -0.1 0
   assert_number_less_than 08 9
 
-  run assert_number_less_than 1.5 1.50
-  assert_failure
+  assert_assertion_fails_with_title "Number is not less than the bound" assert_number_less_than 1.5 1.50
 
   run assert_number_less_than 6 5
   assert_failure
@@ -101,11 +97,8 @@ load _test_helper
   assert_number_within 1 -1 2
   assert_number_within 1.50 1.5 0
 
-  run assert_number_within 1 -1 1.99
-  assert_failure
-
-  run assert_number_within 1.4 1.5 0
-  assert_failure
+  assert_assertion_fails_with_title "Number is not within the tolerance of the expected number" assert_number_within 1 -1 1.99
+  assert_assertion_fails_with_title "Number is not within the tolerance of the expected number" assert_number_within 1.4 1.5 0
 
   run assert_number_within 0.35 0.33 0.01
   assert_failure
@@ -154,33 +147,13 @@ load _test_helper
     assert_output_not_contains_case "-- Number is"
   done
 
-  run assert_number_less_than 1 abc
-  assert_failure
-  assert_output_contains_case "Bound 'abc' is not a decimal number."
-
-  run assert_number_between abc 1 2
-  assert_failure
-  assert_output_contains_case "Value 'abc' is not a decimal number."
-
-  run assert_number_between 1 abc 2
-  assert_failure
-  assert_output_contains_case "Minimum 'abc' is not a decimal number."
-
-  run assert_number_between 1 1 abc
-  assert_failure
-  assert_output_contains_case "Maximum 'abc' is not a decimal number."
-
-  run assert_number_within abc 1 2
-  assert_failure
-  assert_output_contains_case "Value 'abc' is not a decimal number."
-
-  run assert_number_within 1 abc 2
-  assert_failure
-  assert_output_contains_case "Expected value 'abc' is not a decimal number."
-
-  run assert_number_within 1 1 abc
-  assert_failure
-  assert_output_contains_case "Tolerance 'abc' is not a decimal number."
+  assert_assertion_fails_contains_case "Bound 'abc' is not a decimal number." assert_number_less_than 1 abc
+  assert_assertion_fails_contains_case "Value 'abc' is not a decimal number." assert_number_between abc 1 2
+  assert_assertion_fails_contains_case "Minimum 'abc' is not a decimal number." assert_number_between 1 abc 2
+  assert_assertion_fails_contains_case "Maximum 'abc' is not a decimal number." assert_number_between 1 1 abc
+  assert_assertion_fails_contains_case "Value 'abc' is not a decimal number." assert_number_within abc 1 2
+  assert_assertion_fails_contains_case "Expected value 'abc' is not a decimal number." assert_number_within 1 abc 2
+  assert_assertion_fails_contains_case "Tolerance 'abc' is not a decimal number." assert_number_within 1 1 abc
 }
 
 @test "A value is never evaluated as an arithmetic expression" {
@@ -219,9 +192,7 @@ load _test_helper
   assert_number_greater_than 1.5 1.45
   assert_number_within 0.3 0.1 0.2
 
-  run assert_number_greater_than 1,5 1
-  assert_failure
-  assert_output_contains_case "Value '1,5' is not a decimal number."
+  assert_assertion_fails_contains_case "Value '1,5' is not a decimal number." assert_number_greater_than 1,5 1
 }
 
 @test "Number assertions run inside the mock sandbox" {
