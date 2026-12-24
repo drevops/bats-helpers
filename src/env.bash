@@ -209,6 +209,9 @@ _env_unset_functions() {
   while read -r _ _ name; do
     case "${kept}" in *" ${name} "*) continue ;; esac
 
+    # The wrapper of a mocked function belongs to the test.
+    _mock_function_index "${name}" >/dev/null && continue
+
     case "${name}" in
       bats_* | _mock_sandbox_deny | command_not_found_handle) ;;
       *) unset -f "${name}" ;;

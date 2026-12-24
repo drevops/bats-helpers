@@ -50,6 +50,7 @@ These stay:
 
 - `PATH` and `PWD`. Use the [mock sandbox](mocking.md#sandbox-mode) to control which commands run.
 - Variables that start with `BATS_`, which include the settings of this library.
+- Functions replaced with [`mock_function`](mocking.md#mocking-functions).
 - `NO_COLOR` and `SCRIPT_FILE`. The library reads them in the test shell, but the programs your test runs don't receive them.
 - The variables that Windows programs need to start, such as `SYSTEMROOT`.
 - The variables that `kcov` uses to measure coverage.

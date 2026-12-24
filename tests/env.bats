@@ -271,6 +271,21 @@ print_env() {
   assert_output_contains "is not mocked and the mock sandbox is enabled"
 }
 
+@test "env_isolate keeps a mocked function" {
+  notify() { echo "original"; }
+  local mock_notify=""
+  mock_function "notify" mock_notify
+  mock_set_output "${mock_notify}" "mocked"
+
+  env_isolate
+
+  assert_equal "mocked" "$(notify)"
+  assert_equal "mocked" "$(bash -c 'notify')"
+
+  mock_function_restore "notify"
+  assert_equal "original" "$(notify)"
+}
+
 @test "env_isolate ignores the git configuration of the machine" {
   machine="${BATS_TEST_TMPDIR}/machine"
   fixture_create_dir "${machine}" <<'FIXTURE'
