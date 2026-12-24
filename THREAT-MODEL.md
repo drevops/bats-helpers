@@ -87,7 +87,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/fixture.bash`, `src/file.bash`, `src/assert.file.bash`, `src/assert.git.bash`
 - reached by: P3, P4
-- input: P4 controls directory names, archives and expressions. P3 controls the files and symlinks already in a directory.
+- input: P4 controls directory names, archives, `path=content` pairs and expressions. P3 controls the files and symlinks already in a directory.
 - invariants:
   - I17 A fixture archive names only relative paths without `..`, `.` or empty components. Enforced: `src/fixture.bash` `_fixture_validate_path`.
   - I18 A fixture file is never written through a symlink below the fixture directory. Enforced: `src/fixture.bash` `_fixture_validate_target`.
@@ -96,7 +96,9 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I24 Backups are created under umask 077. Enforced: `src/file.bash` `file_add_var`.
   - I25 Git assertions run with the repository's file system monitor and hooks turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
   - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
-- sinks: `rm -rf` in `fixture_prepare_dir`, file writes in `fixture_create_dir`, sourcing `./.env` and `eval` in `file_read_env`
+  - I30 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
+  - I31 A git fixture runs no hooks. Enforced: `src/fixture.bash` `_fixture_git` `core.hooksPath`.
+- sinks: `rm -rf` in `fixture_prepare_dir`, file writes in `_fixture_write_files`, `git add` and `git commit` in `fixture_create_commit`, sourcing `./.env` and `eval` in `file_read_env`
 
 ### S5 Runners and cleanup
 
