@@ -25,6 +25,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `mock_set_status`       | Sets the exit status of the mock                           | `mock`, `status`, `[call_index]` | None      |
 | `mock_set_side_effect`  | Sets shell code to run when the mock executes              | `mock`, `code`, `[call_index]`   | None      |
 | `mock_set_strict`       | Rejects the calls the mock's expectations do not cover     | `mock`, `[enabled]`              | None      |
+| `mock_set_strict_stop`  | Stops the script under test when the mock rejects a call   | `mock`, `[enabled]`              | None      |
 | `mock_set_forward`      | Runs the real command for calls no specification accepts   | `mock`, `[enabled]`              | None      |
 | `mock_set_record_stdin` | Records what the mock receives on STDIN                    | `mock`, `[enabled]`              | None      |
 | `mock_spec_add`         | Adds an argument specification to the mock                 | `mock`                           | Spec      |
@@ -67,6 +68,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 | `BATS_HELPERS_MOCK_TMPDIR`         | `mock_setup`, `mock_create`   | Directory the mocks are written below. Defaults to `${BATS_TEST_TMPDIR}`, and `mock_setup` exports the resolved path  |
 | `BATS_HELPERS_MOCK_USER`           | `mock_get_call_user`          | User a mock call is reported as. Defaults to `id -un`                                                                |
 | `BATS_HELPERS_MOCK_STRICT`         | `mock_create`                 | Set to `0` to answer the calls a mock's expectations do not cover. Defaults to `1`, and is read when the mock is created |
+| `BATS_HELPERS_MOCK_STRICT_STOP`    | `mock_create`                 | Set to `1` to [stop the script under test](#stopping-the-script-on-a-rejected-call) when a mock rejects a call. Defaults to `0`, and is read when the mock is created |
 | `BATS_HELPERS_MOCK_SANDBOX_REPORT` | The sandbox denial handler    | Path to the sandbox report. Exported by `mock_sandbox_enable` so that a denial recorded in a child process reaches it |
 
 ## Mock directory
@@ -454,6 +456,34 @@ teardown() {
 ```
 
 With no arguments it verifies every mock of the test; with arguments it verifies only the mocks named. The [step runner](steps.md) calls it for its own mocks at the end of the assert phase.
+
+### Stopping the script on a rejected call
+
+A rejected call only fails with a non-zero status, so a script that handles the failure carries on down its fallback path, and the test can fail far from the real cause. `mock_set_strict_stop` ends the script at the rejected call instead:
+
+```bash
+mock_git="$(mock_command "git")"
+mock_set_status "${mock_git}" 0 1
+mock_set_strict_stop "${mock_git}"
+
+# deploy.sh runs 'git fetch || use_cached_copy' as its second call to git, and
+# never reaches 'use_cached_copy'.
+run ./deploy.sh
+assert_failure_status 143
+```
+
+It's off by default. To turn it on for a whole suite, export `BATS_HELPERS_MOCK_STRICT_STOP=1` before the first mock is created. `mock_set_strict_stop "${mock_git}" 0` turns it off for 1 mock.
+
+The mock prints its diagnostic, then sends `SIGTERM` to the script and to each process between the script and the mock, such as a subshell, a pipeline or a command substitution. The script exits with status `143`, and its `EXIT` trap still runs. It works under `run`, `tui_run`, `tui_run_pty` and `process_start`.
+
+The mock never signals a BATS process, so the remaining tests always run. That sets some limits:
+
+- Code that runs in the test's own shell, such as a function loaded from a script, isn't stopped, even under `run`. The rejected call only fails.
+- A script that traps `SIGTERM` without exiting carries on.
+- A process that isn't an ancestor of the call, such as the other commands of a pipeline or a background job, isn't signalled.
+- A process that has outlived the script that started it isn't stopped, and neither is one that runs as another user.
+- A script that discards STDERR discards the diagnostic too. `mock_verify` still reports the call.
+- A process with `/bats-exec-` in its command line is taken for BATS, and neither it nor anything that started it is signalled.
 
 ## Sandbox mode
 

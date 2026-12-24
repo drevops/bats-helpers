@@ -74,7 +74,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/mock.bash`, `src/steps.bash`
 - reached by: P3, P4
-- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. The arguments and environment of a call select its response. P4 controls mock names, names of mocked functions, responses (exit status, output and STDERR text), side effects and `STEPS`. Child Bash processes inherit the wrapper of a mocked function.
+- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. The arguments and environment of a call select its response. P3 also controls the command lines of its own processes, so it can make one look like the harness and avoid being stopped; the rejected call still fails and is recorded. P4 controls mock names, names of mocked functions, responses (exit status, output and STDERR text), side effects and `STEPS`. Child Bash processes inherit the wrapper of a mocked function.
 - invariants:
   - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
   - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
@@ -86,7 +86,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I37 The name of a constrained variable is a plain identifier, so reading it never evaluates an array subscript. Enforced: `src/mock.bash` `mock_spec_env`.
   - I39 Each recorded argument in suggested code is quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_suggest_quote`.
   - I40 A recorded argument can't add a status, output or side effect to a suggested step. Its `#` is escaped, and arguments that the step runner can't read back become `*`. Enforced: `src/mock.bash` `_mock_suggest_step_args`.
-- sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory
+  - I41 A mock that stops the script under test signals only its own ancestors below the first BATS or `src/tui.py` process, and signals nothing when no ancestor is one. Enforced: `src/mock.bash` `_mock_strict_stop`.
+- sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory, `kill` in `_mock_strict_stop`
 
 ### S4 Files and fixtures
 
