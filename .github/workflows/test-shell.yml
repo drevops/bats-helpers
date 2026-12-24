@@ -178,7 +178,7 @@ jobs:
       - name: Install tooling
         # Bash is not installed until this step has run.
         shell: sh
-        run: apk add -q bash nodejs npm git jq
+        run: apk add -q bash nodejs npm git jq python3
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

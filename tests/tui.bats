@@ -339,7 +339,7 @@ sensitive'
   run tui_assert_prompts "Answer1"
 
   assert_failure
-  assert_output_contains "No script has been run. Run 'tui_run' first."
+  assert_output_contains "No script has been run. Run 'tui_run' or 'tui_run_pty' first."
 }
 
 @test "tui_assert_prompts with an empty prompt" {
@@ -362,4 +362,288 @@ sensitive'
   run _tui_prompts_assert_match
   assert_failure
   assert_output_contains "A case sensitivity flag is required."
+}
+
+##
+## Pseudo-terminal.
+##
+
+# Python has no pseudo-terminal support on Windows.
+skip_without_pty() {
+  # LCOV_EXCL_START
+  case "$(uname)" in
+    MINGW* | MSYS* | CYGWIN*) skip "Pseudo-terminals are not available on this platform." ;;
+  esac
+  # LCOV_EXCL_STOP
+}
+
+@test "tui_run_pty" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+
+  tui_run_pty "Answer1" "custom answer1" "answer2" ""
+
+  assert_success
+  assert_output_contains_case "Answer1 [default answer1]: custom answer1"
+  assert_output_contains_case "Answer2 [default answer2]: "
+  assert_equal "custom answer1" "${lines[-2]}"
+  assert_equal "default answer2" "${lines[-1]}"
+  assert_equal 2 "${BATS_HELPERS_TUI_ANSWERS}"
+
+  tui_assert_prompts "answer1" "answer2"
+  tui_assert_prompts_case "Answer1" "Answer2"
+
+  run tui_assert_prompts_case "answer1 [" "answer2 ["
+  assert_failure
+}
+
+@test "tui_run_pty passes the answers verbatim" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+
+  tui_run_pty "Answer1" "it's 100% of %s" "Answer2" 'literal\nnewline'
+
+  assert_equal "it's 100% of %s" "${lines[-2]}"
+  assert_equal 'literal\nnewline' "${lines[-1]}"
+}
+
+@test "tui_run_pty provides a terminal of a fixed size" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_terminal.sh"
+  export COLUMNS=33 LINES=11 TERM=dumb
+  unset LC_ALL LC_CTYPE LANG
+
+  tui_run_pty
+
+  assert_success
+  assert_output 'terminal: 0
+terminal: 1
+terminal: 2
+size: 24 80
+variables: xterm unset unset unset
+arguments: 0
+controlling terminal'
+  tui_assert_prompts
+
+  export LC_CTYPE=C
+  tui_run_pty
+  assert_output_contains_case "variables: xterm unset unset C"
+}
+
+@test "tui_run_pty publishes the exit status" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_terminal.sh"
+  export TERMINAL_STATUS=7
+
+  tui_run_pty
+
+  assert_equal 7 "${status}"
+}
+
+@test "tui_run_pty publishes the status of a script ended by a signal" {
+  skip_without_pty
+  printf '%s\n' '#!/usr/bin/env bash' 'kill -TERM "$$"' >"${BATS_TEST_TMPDIR}/signalled script.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/signalled script.sh"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/signalled script.sh"
+
+  tui_run_pty
+
+  assert_equal 143 "${status}"
+}
+
+@test "tui_run_pty keeps all of a long output" {
+  skip_without_pty
+  # shellcheck disable=SC2016 # The script expands the variables.
+  printf '%s\n' '#!/usr/bin/env bash' 'for ((i = 1; i <= 20000; i++)); do echo "row ${i}"; done' >"${BATS_TEST_TMPDIR}/long.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/long.sh"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/long.sh"
+
+  tui_run_pty
+
+  assert_equal 20000 "${#lines[@]}"
+  assert_equal "row 20000" "${lines[19999]}"
+}
+
+@test "tui_run_pty drives a menu with keys" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_menu.sh"
+
+  tui_run_pty "> First" "$(tui_keys down)" "> Second" "$(tui_keys down)" "> Third" "$(tui_keys up)" "> Second" "$(tui_keys enter)"
+  assert_success
+  assert_output_contains_case "Selected Second"
+
+  tui_run_pty "Pick an item" "$(tui_keys down down enter)"
+  assert_success
+  assert_output_contains_case "Selected Third"
+}
+
+@test "tui_run_pty triggers the trap of the script with Ctrl-C" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_menu.sh"
+
+  tui_run_pty "> First" "$(tui_keys down)" "> Second" "$(tui_keys ctrl-c)"
+
+  assert_equal 3 "${status}"
+  assert_output_contains "Interrupted at Second"
+}
+
+@test "tui_run_pty sends the bytes of every key" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_keys.sh"
+
+  export KEYS_COUNT=18
+  tui_run_pty "Press keys" "$(tui_keys up down right left home end)"
+  assert_output_contains_case "bytes: 1b5b411b5b421b5b431b5b441b5b481b5b46"
+
+  export KEYS_COUNT=22
+  tui_run_pty "Press keys" "$(tui_keys delete page-up page-down enter tab escape space backspace ctrl-a ctrl-j ctrl-z y '*')"
+  assert_output_contains_case "bytes: 1b5b337e1b5b357e1b5b367e0d091b207f010a1a792a"
+}
+
+@test "tui_run_pty sends cursor keys in the form the script asked for" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_keys.sh"
+  export KEYS_COUNT=6
+
+  export KEYS_MODE='\033[?1h'
+  tui_run_pty "Press keys" "$(tui_keys up home)"
+  assert_output_contains "bytes: 1b4f411b4f48"
+
+  export KEYS_MODE='\033[?1h\033[?1l'
+  tui_run_pty "Press keys" "$(tui_keys up home)"
+  assert_output_contains "bytes: 1b5b411b5b48"
+}
+
+@test "tui_run_pty with an unknown key" {
+  export SCRIPT_FILE="tests/fixtures/tui_script_menu.sh"
+
+  run tui_run_pty "> First" "$(tui_keys down entr)"
+  assert_failure
+  assert_output_contains "Key 'entr' is not valid."
+
+  run tui_run_pty "> First" "$(tui_keys)"
+  assert_failure
+  assert_output_contains "Key '' is not valid."
+}
+
+@test "tui_run_pty with a prompt that does not appear" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  export BATS_HELPERS_TUI_TIMEOUT=2
+
+  run tui_run_pty "Answer1" "one" "Answer3" "three"
+
+  assert_failure
+  assert_output_contains "Prompt did not appear within the deadline"
+  assert_output_contains "Answer3"
+  assert_output_contains "1 of 2"
+  assert_output_matches_format "%d second(s)"
+  assert_output_contains "Static script output"
+  assert_output_contains "Answer2 [default answer2]:"
+}
+
+@test "tui_run_pty with a script that prompts more times than it has answers" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  export BATS_HELPERS_TUI_TIMEOUT=2
+
+  run tui_run_pty "Answer1" "one"
+
+  assert_failure
+  assert_output_contains "Script did not finish within the deadline"
+  assert_output_contains "Answer2 [default answer2]:"
+}
+
+@test "tui_run_pty with a script that exits before its prompt" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_terminal.sh"
+  export TERMINAL_STATUS=7
+
+  # The deadline is longer than the test may take, so waiting for it shows.
+  local start="${SECONDS}"
+  run tui_run_pty "Answer1" "one"
+
+  assert_failure
+  assert_output_contains "Script exited before its prompt appeared"
+  assert_output_contains "0 of 1"
+  assert_output_contains 'status (1 line):
+7'
+  assert_output_contains "size: 24 80"
+  [ "$((SECONDS - start))" -lt 30 ]
+}
+
+@test "tui_run_pty ends the processes the script started at the deadline" {
+  skip_without_pty
+  export SCRIPT_FILE="tests/fixtures/tui_script_worker.sh"
+  export WORKER_PID_FILE="${BATS_TEST_TMPDIR}/worker.pid"
+  export BATS_HELPERS_TUI_TIMEOUT=2
+
+  run tui_run_pty
+  assert_failure
+  assert_output_contains "Script did not finish within the deadline"
+
+  worker_pid="$(cat "${WORKER_PID_FILE}")"
+  retry_run 20 0.1 process_is_gone "${worker_pid}"
+}
+
+@test "tui_run_pty ends a script that ignores the first signal" {
+  skip_without_pty
+  # shellcheck disable=SC2016 # The script expands the variables.
+  printf '%s\n' '#!/usr/bin/env bash' 'trap "" TERM HUP' 'echo "$$" >"${WORKER_PID_FILE}"' 'while true; do sleep 0.1; done' >"${BATS_TEST_TMPDIR}/stubborn.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/stubborn.sh"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/stubborn.sh"
+  export WORKER_PID_FILE="${BATS_TEST_TMPDIR}/worker.pid"
+  export BATS_HELPERS_TUI_TIMEOUT=1
+
+  run tui_run_pty
+  assert_failure
+
+  worker_pid="$(cat "${WORKER_PID_FILE}")"
+  retry_run 20 0.1 process_is_gone "${worker_pid}"
+}
+
+@test "tui_run_pty with invalid arguments" {
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+
+  run tui_run_pty "Answer1"
+  assert_failure
+  assert_output_contains "Every prompt requires an answer."
+
+  run tui_run_pty "" "one"
+  assert_failure
+  assert_output_contains "Prompt must not be empty."
+
+  export BATS_HELPERS_TUI_TIMEOUT=0
+  run tui_run_pty
+  assert_failure
+  assert_output_contains "Timeout must be greater than zero."
+
+  unset SCRIPT_FILE
+  run tui_run_pty
+  assert_failure
+  assert_output_contains "SCRIPT_FILE is not set."
+}
+
+@test "tui_run_pty without python3" {
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  mock_sandbox_enable
+
+  run tui_run_pty "Answer1" "one"
+
+  assert_failure
+  assert_output_contains "Running a script in a pseudo-terminal requires 'python3', which is not on 'PATH'."
+}
+
+@test "tui_run_pty when python3 cannot open a pseudo-terminal" {
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  local mock_python
+  mock_python="$(mock_command "python3")"
+  mock_set_output "${mock_python}" "No module named 'termios'"
+  mock_set_status "${mock_python}" 1
+
+  run tui_run_pty "Answer1" "one"
+
+  assert_failure
+  assert_output_contains "Script could not be run in a pseudo-terminal"
+  assert_output_contains "No module named 'termios'"
 }

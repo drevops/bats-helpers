@@ -35,6 +35,206 @@ tui_run() {
   ## Input validation.
   ##
 
+  _tui_validate || return 1
+
+  local timeout="${BATS_HELPERS_TUI_TIMEOUT:-60}"
+  local dir="${BATS_TEST_TMPDIR}"
+
+  ##
+  ## Runner.
+  ##
+
+  local -a answers=("$@")
+  local input=""
+  local answer
+
+  for answer in "${answers[@]}"; do
+    if [ "${answer}" = "nothing" ]; then
+      [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: the 'nothing' answer will be removed in v2.1. Use an empty string instead." >&3
+      answer=""
+    fi
+
+    input="${input}${answer}"$'\n'
+  done
+
+  BATS_HELPERS_TUI_ANSWERS="${#answers[@]}"
+
+  local script_path
+  script_path="$(_tui_script_path)"
+
+  local input_file="${dir%/}/bats-helpers-tui.in"
+  local output_file="${dir%/}/bats-helpers-tui.out"
+  local expiry_file="${dir%/}/bats-helpers-tui.expiry"
+
+  # Written with '%s' rather than '%b' so that an apostrophe, a '%' directive, a
+  # backslash escape or a space reaches the script literally.
+  printf '%s' "${input}" >"${input_file}"
+  rm -f "${expiry_file}"
+
+  run _tui_exec "${script_path}" "${input_file}" "${output_file}" "${expiry_file}" "${timeout}"
+
+  ##
+  ## Failure report.
+  ##
+
+  [ -f "${expiry_file}" ] || return 0
+
+  local elapsed
+  elapsed="$(cat "${expiry_file}")"
+
+  format_error "Script did not finish within the deadline" \
+    "script" "${SCRIPT_FILE}" \
+    "deadline" "${timeout} second(s)" \
+    "elapsed" "${elapsed} second(s)" \
+    "output" "${output-}" | flunk
+}
+
+##
+# Runs a TUI script in a pseudo-terminal, answering each prompt as it appears.
+#
+# The script sees a terminal of 80 columns and 24 rows on STDIN, STDOUT and
+# STDERR, with 'TERM' set to 'xterm'. The terminal echoes what is typed.
+#
+# Each prompt is searched for, ignoring case, in the output after the prompt
+# before it. An answer is submitted followed by Enter, and one built by
+# 'tui_keys' is sent as it is.
+#
+# Fails at the deadline when a prompt has not appeared or the script is still
+# running, and without waiting for the deadline when the script exits before a
+# prompt has appeared.
+#
+# Arguments:
+#   1+. prompt answer: Prompt to wait for and the answer to it, given as a pair
+#       each. Optional.
+#
+# Globals:
+#   SCRIPT_FILE: Path to the script to run. Relative paths resolve against the
+#     current directory.
+#   BATS_HELPERS_TUI_TIMEOUT: Seconds the script is given to finish. Defaults
+#     to 60.
+#   BATS_HELPERS_TUI_ANSWERS: Set to the number of answers.
+#   BATS_TEST_TMPDIR: Per-test sandbox holding the report of the run.
+#   output: Set by 'run' to what the script printed.
+#   status: Set by 'run' to the exit status of the script.
+#
+# Examples:
+#   tui_run_pty "Site name" "My site" "Profile" "$(tui_keys down enter)"
+##
+tui_run_pty() {
+  ##
+  ## Input validation.
+  ##
+
+  _tui_validate || return 1
+
+  if [ "$(($# % 2))" -ne 0 ]; then
+    flunk "Every prompt requires an answer."
+    return 1
+  fi
+
+  local -a prompts=()
+  local -a steps=()
+
+  while [ "$#" -gt 0 ]; do
+    if [ -z "${1}" ]; then
+      flunk "Prompt must not be empty."
+      return 1
+    fi
+
+    prompts+=("${1}")
+    steps+=("wait" "${1}")
+
+    case "${2}" in
+      $'\x1f'*) _tui_add_keys "${2}" || return 1 ;;
+      *) steps+=("send" "${2}"$'\r') ;;
+    esac
+
+    shift 2
+  done
+
+  if ! type -P python3 >/dev/null; then
+    flunk "Running a script in a pseudo-terminal requires 'python3', which is not on 'PATH'. Install it, or allow it with 'mock_sandbox_allow' when the mock sandbox is enabled."
+    return 1
+  fi
+
+  ##
+  ## Runner.
+  ##
+
+  local timeout="${BATS_HELPERS_TUI_TIMEOUT:-60}"
+  local report_file="${BATS_TEST_TMPDIR%/}/bats-helpers-tui.report"
+
+  BATS_HELPERS_TUI_ANSWERS="${#prompts[@]}"
+
+  rm -f "${report_file}"
+
+  run _tui_exec_pty "$(_tui_script_path)" "${report_file}" "${timeout}" "${steps[@]}"
+
+  if [ ! -f "${report_file}" ]; then
+    format_error "Script could not be run in a pseudo-terminal" "script" "${SCRIPT_FILE}" "reason" "${output-}" | flunk
+    return 1
+  fi
+
+  ##
+  ## Failure report.
+  ##
+
+  local -a report=()
+  mapfile -t report <"${report_file}"
+
+  local state="${report[0]}"
+  local matched="${report[1]}"
+  local count="${#prompts[@]}"
+
+  [ "${state}" = "finished" ] && [ "${matched}" -eq "${count}" ] && return 0
+
+  local title="Script did not finish within the deadline"
+  local -a rows=("script" "${SCRIPT_FILE}")
+
+  if [ "${matched}" -lt "${count}" ]; then
+    title="Prompt did not appear within the deadline"
+    rows+=("prompt" "${prompts[matched]}" "matched" "${matched} of ${count}")
+  fi
+
+  if [ "${state}" = "finished" ]; then
+    title="Script exited before its prompt appeared"
+    rows+=("status" "${status}")
+  else
+    rows+=("deadline" "${timeout} second(s)" "elapsed" "${report[2]} second(s)")
+  fi
+
+  format_error "${title}" "${rows[@]}" "output" "${output-}" | flunk
+}
+
+##
+# Prints an answer for 'tui_run_pty' that presses keys rather than submits text.
+#
+# The keys are 'up', 'down', 'left', 'right', 'enter', 'tab', 'escape', 'space',
+# 'backspace', 'delete', 'home', 'end', 'page-up', 'page-down', 'ctrl-a' to
+# 'ctrl-z', and any single character. 'tui_run_pty' reports any other name.
+#
+# Arguments:
+#   1+. keys: Keys to press, one per argument, in order.
+#
+# Outputs:
+#   STDOUT: The answer.
+##
+tui_keys() {
+  # A failure inside a command substitution does not reach the caller, so the
+  # names are passed on and validated by the function that receives them.
+  printf '\x1f%s' "$@"
+}
+
+##
+# Validates what every run of a script requires.
+#
+# Globals:
+#   SCRIPT_FILE: Path to the script to run.
+#   BATS_HELPERS_TUI_TIMEOUT: Seconds the script is given to finish. Defaults
+#     to 60.
+#   BATS_TEST_TMPDIR: Per-test sandbox.
+##
+_tui_validate() {
   if [ -z "${SCRIPT_FILE-}" ]; then
     flunk "SCRIPT_FILE is not set."
     return 1
@@ -62,62 +262,114 @@ tui_run() {
     return 1
   fi
 
-  local dir="${BATS_TEST_TMPDIR-}"
-
-  if [ -z "${dir}" ]; then
+  if [ -z "${BATS_TEST_TMPDIR-}" ]; then
     flunk "TUI sandbox cannot be resolved: 'BATS_TEST_TMPDIR' is not set."
     return 1
   fi
+}
 
-  ##
-  ## Runner.
-  ##
-
-  local -a answers=("$@")
-  local input=""
-  local answer
-
-  for answer in "${answers[@]}"; do
-    if [ "${answer}" = "nothing" ]; then
-      [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: the 'nothing' answer will be removed in v2.1. Use an empty string instead." >&3
-      answer=""
-    fi
-
-    input="${input}${answer}"$'\n'
-  done
-
-  BATS_HELPERS_TUI_ANSWERS="${#answers[@]}"
-
+##
+# Prints the path that runs the script without a lookup on PATH.
+#
+# Globals:
+#   SCRIPT_FILE: Path to the script to run.
+#
+# Outputs:
+#   STDOUT: The path.
+##
+_tui_script_path() {
   # A bare './' would break an absolute path, and omitting it would look up a
   # relative one on PATH.
-  local script_path="${SCRIPT_FILE}"
-  [ "${script_path#/}" = "${script_path}" ] && script_path="./${script_path}"
+  case "${SCRIPT_FILE}" in
+    /*) printf '%s\n' "${SCRIPT_FILE}" ;;
+    *) printf '%s\n' "./${SCRIPT_FILE}" ;;
+  esac
+}
 
-  local input_file="${dir%/}/bats-helpers-tui.in"
-  local output_file="${dir%/}/bats-helpers-tui.out"
-  local expiry_file="${dir%/}/bats-helpers-tui.expiry"
+##
+# Adds the keys of an answer to the steps of a run.
+#
+# Arguments:
+#   1. answer: Answer built by 'tui_keys'.
+#
+# Globals:
+#   steps: Array of the calling function that the keys are appended to.
+##
+_tui_add_keys() {
+  local remaining="${1}"
+  local key
+  local sequence
+  local code
 
-  # Written with '%s' rather than '%b' so that an apostrophe, a '%' directive, a
-  # backslash escape or a space reaches the script literally.
-  printf '%s' "${input}" >"${input_file}"
-  rm -f "${expiry_file}"
+  while [ -n "${remaining}" ]; do
+    remaining="${remaining#$'\x1f'}"
+    key="${remaining%%$'\x1f'*}"
+    remaining="${remaining:${#key}}"
 
-  run _tui_exec "${script_path}" "${input_file}" "${output_file}" "${expiry_file}" "${timeout}"
+    case "${key}" in
+      up) sequence=$'\e[A' ;;
+      down) sequence=$'\e[B' ;;
+      right) sequence=$'\e[C' ;;
+      left) sequence=$'\e[D' ;;
+      home) sequence=$'\e[H' ;;
+      end) sequence=$'\e[F' ;;
+      delete) sequence=$'\e[3~' ;;
+      page-up) sequence=$'\e[5~' ;;
+      page-down) sequence=$'\e[6~' ;;
+      enter) sequence=$'\r' ;;
+      tab) sequence=$'\t' ;;
+      escape) sequence=$'\e' ;;
+      space) sequence=' ' ;;
+      backspace) sequence=$'\x7f' ;;
+      ctrl-[a-z])
+        # A control character is the lower 5 bits of its letter.
+        printf -v code '%d' "'${key#ctrl-}"
+        printf -v code '%03o' "$((code & 31))"
+        printf -v sequence '%b' "\\0${code}"
+        ;;
+      ?) sequence="${key}" ;;
+      *)
+        flunk "Key '${key}' is not valid. Use a single character or a name that 'tui_keys' supports, such as 'down', 'enter' or 'ctrl-c'."
+        return 1
+        ;;
+    esac
 
-  ##
-  ## Failure report.
-  ##
+    steps+=("send" "${sequence}")
+  done
+}
 
-  [ -f "${expiry_file}" ] || return 0
+##
+# Runs a script in a pseudo-terminal, terminating it at a deadline.
+#
+# Arguments:
+#   1. script_path: Script to run.
+#   2. report_file: File the report of the run is written to. Left absent when
+#      the pseudo-terminal could not be used.
+#   3. timeout: Seconds the script is given to finish.
+#   4+. kind value: Steps of the run, given as a kind and a value each: 'wait'
+#       and a prompt, or 'send' and the input to type.
+#
+# Outputs:
+#   STDOUT: Everything the script printed.
+#
+# Returns:
+#   The exit status of the script.
+##
+_tui_exec_pty() {
+  local script_path="${1}"
+  local report_file="${2}"
+  local timeout="${3}"
+  shift 3
 
-  local elapsed
-  elapsed="$(cat "${expiry_file}")"
+  # Python sets 'LC_CTYPE' in the C locale, so the original value is restored
+  # for the script. Bash starts the script because it also runs one that has no
+  # interpreter line.
+  # shellcheck disable=SC2016 # The inner shell expands the variables.
+  local launcher='export LC_CTYPE="${1}" TERM=xterm; [ -n "${1}" ] || unset LC_CTYPE; unset COLUMNS LINES; exec "${0}"'
 
-  format_error "Script did not finish within the deadline" \
-    "script" "${SCRIPT_FILE}" \
-    "deadline" "${timeout} second(s)" \
-    "elapsed" "${elapsed} second(s)" \
-    "output" "${output-}" | flunk
+  # Isolated mode keeps 'PYTHONPATH' and the current directory out of the
+  # module lookup.
+  python3 -I "${BASH_SOURCE[0]%/*}/tui.py" "${report_file}" "${timeout}" "$(($# / 2))" "$@" "${BASH}" -c "${launcher}" "${script_path}" "${LC_CTYPE-}" </dev/null 3>&-
 }
 
 ##
@@ -248,8 +500,8 @@ tui_assert_prompts_case() {
 #   2+. prompts: Expected prompts, in the order the script printed them.
 #
 # Globals:
-#   BATS_HELPERS_TUI_ANSWERS: Number of answers the last 'tui_run' submitted.
-#   output: Output captured by the last 'tui_run'.
+#   BATS_HELPERS_TUI_ANSWERS: Number of answers of the last run.
+#   output: Output captured by the last run.
 ##
 _tui_prompts_assert_match() {
   if [ "$#" -lt 1 ]; then
@@ -261,7 +513,7 @@ _tui_prompts_assert_match() {
   shift
 
   if [ -z "${BATS_HELPERS_TUI_ANSWERS-}" ]; then
-    flunk "No script has been run. Run 'tui_run' first."
+    flunk "No script has been run. Run 'tui_run' or 'tui_run_pty' first."
     return 1
   fi
 
