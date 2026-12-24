@@ -107,7 +107,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 ### S5 Runners and cleanup
 
-- paths: `load.bash`, `src/cleanup.bash`, `src/tui.bash`, `src/retry.bash`, `src/process.bash`, `src/dataprovider.bash`, `src/assert.base.bash`, `src/assert.command.bash`, `src/assert.json.bash`, `src/assert.line.bash`, `src/assert.string.bash`
+- paths: `load.bash`, `src/cleanup.bash`, `src/tui.bash`, `src/retry.bash`, `src/process.bash`, `src/dataprovider.bash`, `src/assert.base.bash`, `src/assert.command.bash`, `src/assert.json.bash`, `src/assert.line.bash`, `src/assert.number.bash`, `src/assert.string.bash`
 - reached by: P3, P4
 - input: P4 controls the commands to run, answers and test cases. P3 controls the output and exit status that assertions read, and the state files of a background process, which name the process group to signal.
 - invariants:
@@ -117,6 +117,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I29 ASCII control characters other than newline and tab are made visible in report values and in messages passed to `flunk` as arguments. Enforced: `src/assert.base.bash` `_report_escape_control`.
   - I32 A JSON path enters a `jq` program only when it matches a grammar of keys and indexes, which excludes string interpolation. Enforced: `src/assert.json.bash` `_json_validate_path`.
   - I33 A process name can't leave the process directory of the test, which is created under umask 077. The directory is used only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/process.bash` `_process_dir`, `process_start`.
+  - I35 A value under a number assertion enters Bash arithmetic only when it holds nothing but a sign, digits and 1 dot, so it's never evaluated as an expression. Enforced: `src/assert.number.bash` `_number_normalize`.
 - sinks: `eval` in `cleanup_run`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 
 ## Global invariants
