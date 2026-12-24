@@ -225,30 +225,30 @@ _file_assert_symlink_target() {
 }
 
 ##
-# Asserts that a file has a permission mode.
+# Asserts that a file or a directory has exactly a permission mode.
 #
-# The actual mode is masked with the standard umask before comparison, so the
-# group and other write bits are ignored.
+# Every bit is compared, including the setuid, setgid and sticky bits.
 #
 # Arguments:
-#   1. file: Path to check.
-#   2. perm: Expected three-digit octal mode, such as '644'.
+#   1. file: Path to check. A symlink is not followed.
+#   2. perm: Expected octal mode of 3 digits, such as '644', or of 4 when
+#      the setuid, setgid or sticky bit is set, such as '4755'.
 ##
 assert_file_mode() {
   local file="${1}"
   local perm="${2}"
   local mode
-  local parsed
+
   assert_file_exists "${file}" || return 1
 
-  mode="$(_file_stat '%a' '%Lp' -- "${file}")" || return 1
-  parsed="$(printf "%.3o\n" $((0${mode} & ~0022)))"
+  # BSD '%Lp' leaves out the setuid, setgid and sticky bits, which '%Mp' holds.
+  mode="$(_file_stat '%a' '%Mp%03Lp' -- "${file}")" || return 1
+  # GNU prints no leading zeros, and BSD always prints the special bits digit.
+  mode="$(printf '%03o' "0${mode}")"
 
-  if [ "${parsed}" != "${perm}" ]; then
-    format_error "File does not have the expected permissions" "file" "${file}" "expected" "${perm}" "actual" "${parsed}" | flunk
-  else
-    return 0
-  fi
+  [ "${mode}" = "${perm}" ] && return 0
+
+  format_error "File does not have the expected permissions" "file" "${file}" "expected" "${perm}" "actual" "${mode}" | flunk
 }
 
 ##

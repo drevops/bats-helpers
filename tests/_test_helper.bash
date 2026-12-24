@@ -52,25 +52,6 @@ skip_without_modes() {
 }
 
 ##
-# Asserts that a path has exactly the given permission bits.
-#
-# Unlike 'assert_file_mode', it compares the group and other write bits too.
-#
-# Arguments:
-#   1. path: Path to check.
-#   2. mode: Expected three-digit octal mode.
-##
-assert_exact_mode() {
-  local path="${1}"
-  local mode="${2}"
-  local actual
-
-  actual="$(_file_stat '%a' '%Lp' -- "${path}")"
-
-  assert_equal "${mode}" "${actual}"
-}
-
-##
 # Runs a command with shell tracing on and appends the trace to a file.
 #
 # Arguments:

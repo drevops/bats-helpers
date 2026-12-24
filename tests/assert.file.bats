@@ -137,42 +137,68 @@ load _test_helper
     MINGW* | MSYS* | CYGWIN*) skip "POSIX file modes are not representable on this filesystem." ;;
   esac
 
-  fixture_prepare_dir "${BATS_TEST_TMPDIR}/fixture_mode"
-  echo "some existing text" >"${BATS_TEST_TMPDIR}/fixture_mode/1.txt"
-  chmod 644 "${BATS_TEST_TMPDIR}/fixture_mode/1.txt"
-  assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/1.txt" "644"
-  chmod 664 "${BATS_TEST_TMPDIR}/fixture_mode/1.txt"
-  assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/1.txt" "644"
-  chmod 755 "${BATS_TEST_TMPDIR}/fixture_mode/1.txt"
-  assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/1.txt" "755"
-  chmod 775 "${BATS_TEST_TMPDIR}/fixture_mode/1.txt"
-  assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/1.txt" "755"
-  chmod 777 "${BATS_TEST_TMPDIR}/fixture_mode/1.txt"
-  assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/1.txt" "755"
+  local file="${BATS_TEST_TMPDIR}/1.txt"
+  local mode
+  echo "some existing text" >"${file}"
 
-  run assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/non_existing.txt" "644"
-  assert_failure
-  assert_output_contains "does not exist"
-  assert_output_not_contains "has permissions"
+  for mode in 0 600 644 664 666 755 775 777 4755; do
+    chmod "${mode}" "${file}"
+    assert_file_mode "${file}" "$(printf '%03d' "${mode}")"
+  done
 
-  run assert_file_mode "${BATS_TEST_TMPDIR}/fixture_mode/1.txt" "644"
+  mkdir "${BATS_TEST_TMPDIR}/sticky"
+  # The last mode lets BATS remove the directory.
+  for mode in 1000 1007 1777; do
+    chmod "${mode}" "${BATS_TEST_TMPDIR}/sticky"
+    assert_file_mode "${BATS_TEST_TMPDIR}/sticky" "${mode}"
+  done
+
+  run assert_file_mode "${BATS_TEST_TMPDIR}/non_existing.txt" "644"
   assert_failure
+  assert_output_contains "-- File does not exist --"
 }
 
-@test "assert_file_mode reads the mode with the dialect 'stat' supports" {
-  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+@test "assert_file_mode reports the exact mode of a file that has another one" {
+  case "$(uname)" in
+    MINGW* | MSYS* | CYGWIN*) skip "POSIX file modes are not representable on this filesystem." ;;
+  esac
 
-  # GNU 'stat' on macOS.
-  uname() { echo "Darwin"; }
-  stat() {
-    [ "${1}" = "-c" ] || return 1
-    echo "755"
-  }
-  assert_file_mode "${BATS_TEST_TMPDIR}/file.txt" "755"
+  local file="${BATS_TEST_TMPDIR}/1.txt"
+  local pair
+  echo "some existing text" >"${file}"
 
-  run assert_file_mode "${BATS_TEST_TMPDIR}/file.txt" "644"
-  assert_failure
-  assert_output_contains "actual   : 755"
+  for pair in "666 644" "664 644" "775 755" "777 755" "4755 755" "755 4755"; do
+    chmod "${pair% *}" "${file}"
+    run assert_file_mode "${file}" "${pair#* }"
+    assert_failure
+    assert_output_contains "-- File does not have the expected permissions --"
+    assert_output_contains "expected : ${pair#* }"
+    assert_output_contains "actual   : ${pair% *}"
+  done
+}
+
+@test "assert_file_mode reads the same mode with every 'stat' dialect" {
+  local file="${BATS_TEST_TMPDIR}/file.txt"
+  local row gnu_mode bsd_mode expected
+  echo "text" >"${file}"
+
+  for row in "0 0000 000" "7 0007 007" "644 0644 644" "666 0666 666" "1007 1007 1007" "1777 1777 1777" "2755 2755 2755" "4755 4755 4755"; do
+    read -r gnu_mode bsd_mode expected <<<"${row}"
+
+    # GNU 'stat' prints no leading zeros.
+    stat() {
+      [ "${1} ${2}" = "-c %a" ] || return 1
+      echo "${gnu_mode}"
+    }
+    assert_file_mode "${file}" "${expected}"
+
+    # BSD 'stat' prints 4 digits with this format.
+    stat() {
+      [ "${1} ${2}" = "-f %Mp%03Lp" ] || return 1
+      echo "${bsd_mode}"
+    }
+    assert_file_mode "${file}" "${expected}"
+  done
 }
 
 @test "assert_file_executable" {
