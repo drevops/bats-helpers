@@ -237,7 +237,7 @@ push="$(mock_spec_add "${mock_git}")"
 mock_spec_arg "${push}" 1 equals "push"
 mock_spec_arg "${push}" '*' equals "--force"
 mock_spec_set_status "${push}" 1
-mock_spec_set_output "${push}" "rejected"
+mock_spec_set_stderr "${push}" "rejected"
 ```
 
 Both forms coexist. A call is answered by the first specification that accepts it, in the order the specifications were added; a call that none of them accepts falls back to the response for that call index, and then to the response set without one.
