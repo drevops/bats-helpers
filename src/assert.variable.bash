@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 ##
 # @file
-# Assertions for shell variables and arrays, taken by name.
+# Assertions for shell variables and arrays, taken by name, and for the
+# variables a function leaks.
 #
 # Every local is prefixed with '_variable_' or '_array_'. A plain name would
 # hide the variable under test, and fails to declare when a read-only global
@@ -163,6 +164,59 @@ assert_array_not_has_length() {
 }
 
 ##
+# Asserts that a function does not add, change or remove a variable outside it.
+#
+# The function is called directly, so its other effects stay in the test. It
+# has to succeed.
+#
+# Arguments:
+#   1. function: Name of the function.
+#   2+. args: Arguments of the function. Optional.
+#
+# Examples:
+#   assert_function_not_leaks version_bump "1.2.3"
+##
+assert_function_not_leaks() {
+  _variable_assert_not_leaked " " "$@"
+}
+
+##
+# Asserts that a function adds, changes or removes only the listed variables.
+#
+# A listed variable does not have to change.
+#
+# Arguments:
+#   1. names: Names of the variables, separated by whitespace.
+#   2. function: Name of the function.
+#   3+. args: Arguments of the function. Optional.
+#
+# Examples:
+#   assert_function_not_leaks_except "APP_ENV hosts" load_config "app.conf"
+##
+assert_function_not_leaks_except() {
+  local -a _variable_names=()
+  # 'read' returns non-zero at the end of the text.
+  IFS=$' \t\n' read -r -d '' -a _variable_names <<<"${1-}" || true
+
+  if [ "${#_variable_names[@]}" -eq 0 ]; then
+    flunk "At least one variable name is required."
+    return 1
+  fi
+
+  local _variable_allowed=" "
+  local _variable_name
+
+  for _variable_name in "${_variable_names[@]}"; do
+    _variable_validate_name "${_variable_name}" || return 1
+    _variable_allowed="${_variable_allowed}${_variable_name} "
+  done
+
+  shift
+
+  _variable_assert_not_leaked "${_variable_allowed}" "$@"
+}
+
+##
 ## Variable processing.
 ##
 
@@ -246,12 +300,7 @@ _variable_is_set() {
 #   STDOUT: The declaration. Nothing when the variable does not exist.
 ##
 _variable_declaration() {
-  case "${1}" in
-    '' | [0-9]* | *[!A-Za-z0-9_]*)
-      flunk "Variable name '${1}' is not valid."
-      return 1
-      ;;
-  esac
+  _variable_validate_name "${1}" || return 1
 
   local _variable_text
   _variable_text="$(declare -p "${1}" 2>/dev/null)" || true
@@ -264,6 +313,258 @@ _variable_declaration() {
   esac
 
   printf '%s\n' "${_variable_text}"
+}
+
+##
+# Fails when a variable name is not a plain identifier.
+#
+# Arguments:
+#   1. name: Name to check.
+##
+_variable_validate_name() {
+  case "${1}" in
+    '' | [0-9]* | *[!A-Za-z0-9_]*)
+      flunk "Variable name '${1}' is not valid."
+      return 1
+      ;;
+  esac
+}
+
+##
+## Leak detection.
+##
+
+##
+# Asserts that a function leaks no variables other than the allowed ones.
+#
+# Arguments:
+#   1. allowed: Names of the variables to ignore, each between spaces.
+#   2. function: Name of the function.
+#   3+. args: Arguments of the function. Optional.
+##
+_variable_assert_not_leaked() {
+  local _variable_allowed="${1}"
+  shift
+
+  if [ "$#" -eq 0 ]; then
+    flunk "A function name is required."
+    return 1
+  fi
+
+  if ! declare -F -- "${1}" >/dev/null; then
+    flunk "Function '${1}' is not defined."
+    return 1
+  fi
+
+  local _variable_path="${PATH-}"
+  local -a _variable_names=()
+  local -A _variable_state=()
+
+  _variable_run_untrapped _variable_snapshot "before" "${_variable_allowed}"
+
+  # In an '||' list, Bash would ignore 'errexit' inside the function.
+  "$@"
+  local _variable_status="$?"
+
+  _variable_run_untrapped _variable_snapshot "after" "${_variable_allowed}"
+
+  # The report runs external commands, and the function can leak these.
+  local PATH="${_variable_path}"
+  local IFS=$' \t\n'
+
+  local _variable_added=""
+  local _variable_changed=""
+  local _variable_removed=""
+  local _variable_expected=""
+  local _variable_actual=""
+
+  _variable_run_untrapped _variable_compare
+
+  local -a _variable_rows=("function" "${1}")
+
+  if [ -n "${_variable_added}" ]; then
+    _variable_rows+=("added" "${_variable_added%$'\n'}")
+  fi
+
+  if [ -n "${_variable_removed}" ]; then
+    _variable_rows+=("removed" "${_variable_removed%$'\n'}")
+  fi
+
+  if [ -n "${_variable_changed}" ]; then
+    _variable_rows+=("changed" "${_variable_changed%$'\n'}" "expected" "${_variable_expected%$'\n'}" "actual" "${_variable_actual%$'\n'}")
+  fi
+
+  if [ "${#_variable_rows[@]}" -gt 2 ]; then
+    format_error "Function leaks variables, but should not" "${_variable_rows[@]}" | flunk
+    return 1
+  fi
+
+  if [ "${_variable_status}" -ne 0 ]; then
+    format_error "Function failed, but should have succeeded" "function" "${1}" "status" "${_variable_status}" | flunk
+    return 1
+  fi
+}
+
+##
+# Runs a function without the 'DEBUG' trap of bats-core.
+#
+# With 'functrace' on, the trap runs for each command of the function, which
+# is slow in a loop over every variable.
+#
+# Arguments:
+#   1. function: Name of the function.
+#   2+. args: Arguments of the function. Optional.
+##
+_variable_run_untrapped() {
+  case "$-" in
+    *T*)
+      set +T
+      "$@"
+      set -T
+      ;;
+    *) "$@" ;;
+  esac
+}
+
+##
+# Compares the recorded declarations.
+#
+# The caller's variables are resolved through Bash dynamic scoping.
+#
+# Globals:
+#   _variable_names, _variable_state: Filled by '_variable_snapshot'.
+#   _variable_added, _variable_removed: Declarations of the variables added or
+#     removed, 1 per line. Appended to.
+#   _variable_changed: Names of the variables changed, 1 per line. Appended to.
+#   _variable_expected, _variable_actual: Declarations of the changed variables
+#     before and after, 1 per line. Appended to.
+##
+_variable_compare() {
+  local _variable_name
+  local _variable_before
+  local _variable_after
+
+  for _variable_name in "${_variable_names[@]}"; do
+    _variable_before="${_variable_state["before:${_variable_name}"]-}"
+    _variable_after="${_variable_state["after:${_variable_name}"]-}"
+
+    if [ -z "${_variable_before}" ]; then
+      _variable_added="${_variable_added}${_variable_after}"$'\n'
+      continue
+    fi
+
+    if [ -z "${_variable_after}" ]; then
+      _variable_removed="${_variable_removed}${_variable_before}"$'\n'
+      continue
+    fi
+
+    case "${_variable_after}" in "${_variable_before}") continue ;; esac
+
+    _variable_changed="${_variable_changed}${_variable_name}"$'\n'
+    _variable_expected="${_variable_expected}${_variable_before}"$'\n'
+    _variable_actual="${_variable_actual}${_variable_after}"$'\n'
+  done
+}
+
+##
+# Records the declaration of every variable.
+#
+# The caller's variables are resolved through Bash dynamic scoping.
+#
+# Arguments:
+#   1. phase: 'before' or 'after'.
+#   2. allowed: Names of the variables to leave out, each between spaces.
+#
+# Globals:
+#   _variable_names: Array the caller declares. The names not recorded before
+#     are appended to it.
+#   _variable_state: Associative array the caller declares, filled with the
+#     declarations by 'phase:name'.
+##
+_variable_snapshot() {
+  local _variable_name
+  local _variable_text
+
+  while IFS= read -r -d '' _variable_name && IFS= read -r -d '' _variable_text; do
+    _variable_text="${_variable_text%$'\n'}"
+
+    case "${_variable_text}" in
+      '') continue ;;
+      "declare -A"*=*) _variable_describe_map "${_variable_name}" ;;
+    esac
+
+    if [ -z "${_variable_state["before:${_variable_name}"]+x}" ]; then
+      _variable_names+=("${_variable_name}")
+    fi
+
+    _variable_state["${1}:${_variable_name}"]="${_variable_text}"
+  done < <(_variable_dump "${2}")
+}
+
+##
+# Prints the name and the declaration of every variable.
+#
+# The variables that Bash, bats-core and the library change by themselves are
+# left out.
+#
+# Arguments:
+#   1. allowed: Names of the variables to leave out, each between spaces.
+#
+# Outputs:
+#   STDOUT: The name and the declaration of each variable, each followed by a
+#     null byte.
+##
+_variable_dump() {
+  local -a _variable_dumped=()
+  mapfile -t _variable_dumped < <(compgen -v)
+
+  local _variable_name
+
+  for _variable_name in "${_variable_dumped[@]}"; do
+    case "${_variable_name}" in
+      _ | BASH | BASHOPTS | BASHPID | BASH_* | SHELLOPTS | FUNCNAME | PIPESTATUS | LINENO | HISTCMD) continue ;;
+      RANDOM | SRANDOM | SECONDS | EPOCHSECONDS | EPOCHREALTIME) continue ;;
+      # Bash sets these when the directory or the size of the terminal changes.
+      PWD | OLDPWD | DIRSTACK | COLUMNS | LINES) continue ;;
+      BATS_* | bats_* | _bats_* | __bats_* | _variable_* | _array_*) continue ;;
+    esac
+
+    case "${1}" in *" ${_variable_name} "*) continue ;; esac
+
+    printf '%s\0' "${_variable_name}"
+    declare -p "${_variable_name}" 2>/dev/null || true
+    printf '\0'
+  done
+}
+
+##
+# Describes an associative array in the order of its sorted keys.
+#
+# Bash prints the elements in the order of its hash table, which can differ
+# between 2 arrays that hold the same elements.
+#
+# Arguments:
+#   1. name: Name of the array.
+#
+# Globals:
+#   _variable_text: Declaration the caller holds, rewritten in place.
+##
+_variable_describe_map() {
+  local -a _array_keys=()
+  local -a _array_elements=()
+  _array_load "${1}" || return 1
+
+  _variable_text="${_variable_text%%=*}=("
+
+  local _array_pair
+  local _array_i
+
+  for ((_array_i = 0; _array_i < ${#_array_keys[@]}; _array_i++)); do
+    printf -v _array_pair '[%q]=%q ' "${_array_keys[_array_i]}" "${_array_elements[_array_i]}"
+    _variable_text="${_variable_text}${_array_pair}"
+  done
+
+  _variable_text="${_variable_text% })"
 }
 
 ##

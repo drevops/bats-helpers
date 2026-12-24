@@ -4,7 +4,7 @@
 #
 # The variables under test are passed by name, and some hold code that must not
 # run.
-# shellcheck disable=SC2016,SC2034,SC2190
+# shellcheck disable=SC2016,SC2034,SC2178,SC2190,SC2329
 
 load _test_helper
 
@@ -446,4 +446,378 @@ load _test_helper
   trace_run "${trace}" assert_array_has_key map $'a\nb'
 
   assert_trace_single_line "${trace}" "_array_load"
+}
+
+##
+# Functions under test.
+##
+
+leak_nothing() {
+  local tmp="${1-}"
+  local -a files=("a" "b")
+  local -A ports=([web]=80)
+  local OPTIND=1
+  local IFS=","
+  tmp="${tmp}${files[*]}${ports[web]}"
+}
+
+leak_added() {
+  tmp="${1-value}"
+}
+
+leak_changed() {
+  subject="changed"
+}
+
+leak_removed() {
+  unset subject
+}
+
+@test "assert_function_not_leaks" {
+  local subject="original"
+
+  assert_function_not_leaks leak_nothing
+  assert_function_not_leaks leak_nothing "a b"
+
+  run assert_function_not_leaks leak_added "a b"
+  assert_failure
+  assert_output_contains_case "-- Function leaks variables, but should not --"
+  assert_output_contains_case "function : leak_added"
+  assert_output_contains_case 'added    : declare -- tmp="a b"'
+  assert_output_not_contains_case "changed"
+  assert_output_not_contains_case "removed"
+
+  run assert_function_not_leaks leak_changed
+  assert_failure
+  assert_output_contains_case "changed  : subject"
+  assert_output_contains_case 'expected : declare -- subject="original"'
+  assert_output_contains_case 'actual   : declare -- subject="changed"'
+  assert_output_not_contains_case "added"
+
+  run assert_function_not_leaks leak_removed
+  assert_failure
+  assert_output_contains_case 'removed  : declare -- subject="original"'
+  assert_output_not_contains_case "changed"
+}
+
+@test "assert_function_not_leaks: direct call" {
+  leak_file() {
+    printf '%s|' "$@" >"${BATS_TEST_TMPDIR}/arguments"
+    cat >"${BATS_TEST_TMPDIR}/input"
+    printf 'printed\n'
+  }
+
+  assert_function_not_leaks leak_file "a b" "" "--" "*" <<<"typed"
+  assert_file_contains_case "${BATS_TEST_TMPDIR}/arguments" "a b||--|*|"
+  assert_file_contains_case "${BATS_TEST_TMPDIR}/input" "typed"
+
+  run assert_function_not_leaks leak_file </dev/null
+  assert_success
+  assert_output "printed"
+}
+
+@test "assert_function_not_leaks: several variables" {
+  local first="1"
+  local second="2"
+
+  leak_several() {
+    zebra="z"
+    apple="a"
+    first="one"
+    second="two"
+  }
+
+  run assert_function_not_leaks leak_several
+  assert_failure
+  assert_output_contains_case 'added (2 lines):
+declare -- apple="a"
+declare -- zebra="z"'
+  assert_output_contains_case "changed (2 lines):
+first
+second"
+  assert_output_contains_case '-declare -- first="1"
+-declare -- second="2"
++declare -- first="one"
++declare -- second="two"'
+}
+
+@test "assert_function_not_leaks: values and attributes" {
+  local subject=""
+  local multiline=$'a\nb'
+  local plain="value"
+
+  leak_empty() { unset subject; }
+  leak_line_break() { multiline=$'a\nb\n'; }
+  leak_export() { export plain; }
+  leak_empty_added() { blank=""; }
+  leak_restored() {
+    subject="changed"
+    subject=""
+  }
+
+  assert_function_not_leaks leak_restored
+
+  run assert_function_not_leaks leak_empty
+  assert_failure
+  assert_output_contains_case 'removed  : declare -- subject=""'
+
+  run assert_function_not_leaks leak_line_break
+  assert_failure
+  assert_output_contains_case "multiline"
+
+  run assert_function_not_leaks leak_export
+  assert_failure
+  assert_output_contains_case 'actual   : declare -x plain="value"'
+
+  run assert_function_not_leaks leak_empty_added
+  assert_failure
+  assert_output_contains_case 'declare -- blank=""'
+}
+
+@test "assert_function_not_leaks: indexed arrays" {
+  local -a words=("a" "b c")
+
+  leak_same() { words=("a" "b c"); }
+  leak_element() { words[1]="d"; }
+  leak_appended() { words+=(""); }
+  leak_split() { words=("a" "b" "c"); }
+  leak_index() { words=([0]="a" [2]="b c"); }
+  leak_unset() { unset "words[1]"; }
+  leak_added_array() { added_words=("x"); }
+
+  assert_function_not_leaks leak_same
+
+  local function
+  for function in leak_element leak_appended leak_split leak_index leak_unset; do
+    run assert_function_not_leaks "${function}"
+    assert_failure
+    assert_output_contains_case "changed  : words"
+  done
+
+  run assert_function_not_leaks leak_added_array
+  assert_failure
+  assert_output_contains_case "added    : declare -a added_words="
+}
+
+@test "assert_function_not_leaks: associative arrays" {
+  local -A map=([one]="1" ["a key"]="x y" ["it's"]=$'a\nb' ['$(false)']="")
+
+  leak_same() { map["a key"]="x y"; }
+  leak_element() { map["a key"]="x"; }
+  leak_key() { map[two]=""; }
+  leak_unset() { unset "map[one]"; }
+
+  assert_function_not_leaks leak_same
+
+  local function
+  for function in leak_element leak_key leak_unset; do
+    run assert_function_not_leaks "${function}"
+    assert_failure
+    assert_output_contains_case "changed  : map"
+  done
+}
+
+@test "assert_function_not_leaks: associative array in another hash order" {
+  # Bash prints keys that share a hash bucket in the order they were added.
+  local -A map=([k119]="1" [k230]="2" [k179]="3" [k290]="4")
+
+  leak_reordered() {
+    map=()
+    map[k290]="4"
+    map[k179]="3"
+    map[k230]="2"
+    map[k119]="1"
+  }
+
+  assert_function_not_leaks leak_reordered
+}
+
+@test "assert_function_not_leaks: variables changed by Bash" {
+  change_shell() {
+    local number="${RANDOM}${SECONDS}${LINENO}"
+    cd "${BATS_TEST_TMPDIR}" || return 1
+    [[ ${number} =~ [0-9]+ ]]
+    true | true
+    SECONDS=100
+    set +o noclobber
+    shopt -s nullglob
+    BATS_HELPERS_RETRY_ATTEMPTS=1
+  }
+
+  assert_function_not_leaks change_shell
+}
+
+@test "assert_function_not_leaks: variables Bash sets for a command" {
+  leak_reply() { read -r <<<"text"; }
+  leak_options() { getopts "a" option -a; }
+
+  run assert_function_not_leaks leak_reply
+  assert_failure
+  assert_output_contains_case 'declare -- REPLY="text"'
+
+  run assert_function_not_leaks leak_options
+  assert_failure
+  assert_output_contains_case "OPTIND"
+  assert_output_contains_case 'declare -- option="a"'
+}
+
+@test "assert_function_not_leaks: names bats-core and the library use" {
+  leak_names() {
+    status=3
+    output="text"
+    title="text"
+    keys=("text")
+    message="text"
+  }
+
+  run assert_function_not_leaks leak_names
+  assert_failure
+  assert_output_contains_case "status"
+  assert_output_contains_case "output"
+  assert_output_contains_case 'declare -- title="text"'
+  assert_output_contains_case "declare -a keys="
+  assert_output_contains_case 'declare -- message="text"'
+}
+
+@test "assert_function_not_leaks: leaked variables the report depends on" {
+  # shellcheck disable=SC2123
+  leak_path() { PATH="/nonexistent"; }
+  leak_path_unset() { unset PATH; }
+  leak_ifs() { IFS="_0"; }
+  leak_nounset() {
+    set -u
+    leaked="value"
+  }
+
+  run assert_function_not_leaks leak_path
+  assert_failure
+  assert_output_contains_case "changed  : PATH"
+
+  run assert_function_not_leaks leak_path_unset
+  assert_failure
+  assert_output_contains_case "removed  : declare -x PATH="
+
+  run assert_function_not_leaks leak_ifs
+  assert_failure
+  assert_output_contains_case "-- Function leaks variables, but should not --"
+  assert_output_contains_case 'IFS="_0"'
+
+  run assert_function_not_leaks leak_nounset
+  assert_failure
+  assert_output_contains_case 'added    : declare -- leaked="value"'
+}
+
+@test "assert_function_not_leaks: failing function" {
+  fail_clean() { return 3; }
+  fail_leaking() {
+    leaked="value"
+    return 3
+  }
+  fail_expected() { ! fail_clean; }
+  fail_midway() {
+    false
+    printf 'continued\n'
+  }
+
+  run assert_function_not_leaks fail_clean
+  assert_failure
+  assert_output_contains_case "-- Function failed, but should have succeeded --"
+  assert_output_contains_case "function : fail_clean
+status   : 3"
+
+  run assert_function_not_leaks fail_leaking
+  assert_failure
+  assert_output_contains_case "-- Function leaks variables, but should not --"
+
+  assert_function_not_leaks fail_expected
+
+  # 'errexit' stops the function where it would stop outside the assertion.
+  local stopped
+  set +e
+  stopped="$(
+    set -e
+    assert_function_not_leaks fail_midway
+  )"
+  set -e
+  assert_equal "" "${stopped}"
+}
+
+@test "assert_function_not_leaks_except" {
+  local subject="original"
+
+  leak_both() {
+    leak_added
+    leak_changed
+  }
+
+  assert_function_not_leaks_except "tmp" leak_added "a b"
+  assert_equal "a b" "${tmp}"
+  unset tmp
+
+  assert_function_not_leaks_except $'tmp\t\n subject' leak_both
+  assert_equal "changed" "${subject}"
+
+  assert_function_not_leaks_except "subject" leak_removed
+  assert_function_not_leaks_except "tmp missing_variable" leak_nothing
+
+  unset tmp
+  subject="original"
+  run assert_function_not_leaks_except "subject" leak_both
+  assert_failure
+  assert_output_contains_case 'added    : declare -- tmp="value"'
+  assert_output_not_contains_case "subject"
+
+  run assert_function_not_leaks_except "tm mp" leak_added
+  assert_failure
+  assert_output_contains_case "tmp"
+}
+
+@test "Leak assertions: invalid calls" {
+  local name
+
+  run assert_function_not_leaks
+  assert_failure
+  assert_output_contains_case "A function name is required."
+
+  run assert_function_not_leaks_except "tmp"
+  assert_failure
+  assert_output_contains_case "A function name is required."
+
+  for name in "" "missing_function" "ls" "cd" "-x"; do
+    run assert_function_not_leaks "${name}"
+    assert_failure
+    assert_output_contains_case "Function '${name}' is not defined."
+  done
+
+  run assert_function_not_leaks_except
+  assert_failure
+  assert_output_contains_case "At least one variable name is required."
+
+  run assert_function_not_leaks_except " " leak_added
+  assert_failure
+  assert_output_contains_case "At least one variable name is required."
+
+  for name in "1a" "*" "words[0]"; do
+    run assert_function_not_leaks_except "tmp ${name}" leak_added
+    assert_failure
+    assert_output_contains_case "Variable name '${name}' is not valid."
+  done
+}
+
+@test "Leak assertions: values are not run as code" {
+  local -A map=(['$(touch "${BATS_TEST_TMPDIR}/ran")']='"; touch "${BATS_TEST_TMPDIR}/ran"; "')
+  local text='$(touch "${BATS_TEST_TMPDIR}/ran")'
+
+  assert_function_not_leaks leak_nothing
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/ran"
+}
+
+@test "Leak assertions: trace" {
+  local trace="${BATS_TEST_TMPDIR}/trace"
+  local multiline=$'a\nb'
+  local -A map=([$'a\nb']=$'c\nd')
+
+  trace_run "${trace}" assert_function_not_leaks leak_nothing
+
+  assert_trace_single_line "${trace}" "_variable_snapshot"
 }
