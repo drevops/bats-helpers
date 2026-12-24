@@ -37,18 +37,24 @@ env_isolate() {
   for _env_name in "$@"; do
     case "${_env_name}" in
       '' | [0-9]* | *[!a-zA-Z0-9_]*)
-        flunk "Variable name '${_env_name}' is not valid."
-        return 1
+        # A function name can hold characters that a variable name cannot.
+        if ! declare -F "${_env_name}" >/dev/null; then
+          flunk "Variable name '${_env_name}' is not valid."
+          return 1
+        fi
         ;;
     esac
 
     _env_kept="${_env_kept}${_env_name} "
   done
 
+  # An inherited function can stand in for a command that creates the
+  # directories.
+  _env_unset_functions "${_env_kept}"
+
   local _env_dir
   _env_dir="$(_env_prepare_dir)" || return 1
 
-  _env_unset_functions "${_env_kept}"
   _env_unset_variables "${_env_kept}"
 
   ##

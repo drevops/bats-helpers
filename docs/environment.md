@@ -79,7 +79,7 @@ setup() {
 
 Git ignores the global and system configuration of the machine. `git config --global` writes to the new home directory, so your test can set what it needs.
 
-Git normally guesses a missing identity from the user and host names, which works on some machines only. After `env_isolate`, a commit without an identity always fails. Set one before the code under test commits:
+Git normally guesses a missing identity from the user and host names, which works on some machines only. After `env_isolate`, a commit without an identity fails on git `2.31` or newer. Older versions still guess. Set one before the code under test commits:
 
 ```bash
 git config --global user.name 'Test'

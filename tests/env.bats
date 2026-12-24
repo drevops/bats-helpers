@@ -127,6 +127,26 @@ print_env() {
   assert_equal "local" "$(local_function)"
 }
 
+@test "env_isolate keeps a function whose name is not a variable name" {
+  kept-function() { echo "kept"; }
+  export -f kept-function
+
+  env_isolate kept-function
+
+  assert_equal "kept" "$(bash -c 'kept-function')"
+}
+
+@test "env_isolate does not run an exported function in place of a command" {
+  # shellcheck disable=SC2329 # Called by name when the isolation is broken.
+  mkdir() { echo "wrapped"; }
+  export -f mkdir
+
+  env_isolate
+
+  assert_equal "${BATS_TEST_TMPDIR}/bats-helpers-env/home" "${HOME}"
+  assert_dir_exists "${HOME}"
+}
+
 @test "env_isolate keeps the named variables" {
   export HOME="${BATS_TEST_TMPDIR}/real-home" CUSTOM="custom value" OTHER="other" GIT_CONFIG_NOSYSTEM="0"
   unset TZ
