@@ -2216,7 +2216,24 @@ EOF
 ##
 
 ##
-# Mocks 'git' so that it rejects 'log', and runs a script that calls it.
+# Mocks 'git' so that it rejects 'log', and writes a script that calls it.
+#
+# Arguments:
+#   1. code: Code of the script.
+#   2. stop: '1' to stop the script on a rejected call. Optional, defaults
+#      to '1'.
+##
+strict_stop_prepare() {
+  mock_git="$(mock_command "git")"
+  mock_set_status "${mock_git}" 0 1
+  mock_set_strict_stop "${mock_git}" "${2:-1}"
+
+  printf '#!/usr/bin/env bash\ngit status\n%s\necho "after"\n' "${1}" >"${BATS_TEST_TMPDIR}/script.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/script.sh"
+}
+
+##
+# Prepares a script with 'strict_stop_prepare' and runs it.
 #
 # Arguments:
 #   1. code: Code of the script.
@@ -2224,13 +2241,7 @@ EOF
 #      to '1'.
 ##
 strict_stop_run() {
-  mock_git="$(mock_command "git")"
-  mock_set_status "${mock_git}" 0 1
-  mock_set_strict_stop "${mock_git}" "${2:-1}"
-
-  printf '#!/usr/bin/env bash\ngit status\n%s\necho "after"\n' "${1}" >"${BATS_TEST_TMPDIR}/script.sh"
-  chmod +x "${BATS_TEST_TMPDIR}/script.sh"
-
+  strict_stop_prepare "$@"
   run "${BATS_TEST_TMPDIR}/script.sh"
 }
 
@@ -2305,6 +2316,23 @@ strict_stop_run() {
   mock_set_strict_stop "${mock_git}"
 
   run bash -c 'git status; git log; echo "after"'
+  assert_success
+  assert_output "after"
+}
+
+@test "mock_set_strict_stop with a STDERR that cannot be written" {
+  local script
+  for script in 'git log 2>&- || echo "fallback"' 'git log 2> >(exec true) || echo "fallback"' 'git log 2>&1 | true || echo "fallback"'; do
+    strict_stop_run "${script}"
+    assert_equal 143 "${status}"
+    assert_output_not_contains "fallback"
+    assert_output_not_contains "after"
+    assert_file_contains "${mock_git}.unexpected" "git 'log'"
+  done
+}
+
+@test "_mock_strict_stop with an ancestor that cannot be identified" {
+  run bash -c 'source "${1}"; _mock_process_command() { :; }; _mock_strict_stop; echo "after"' _ "${BATS_TEST_DIRNAME}/../src/mock.bash"
   assert_success
   assert_output "after"
 }
@@ -2410,7 +2438,8 @@ strict_stop_run() {
   git status
 
   # BATS is not an ancestor of the call, so nothing is signalled.
-  bash -c '(sleep 0.5; git log; touch "${1}") >/dev/null 2>&1 3>&- &' _ "${BATS_TEST_TMPDIR}/fallback"
+  bash -c '(until [ -e "${1}/exited" ]; do sleep 0.1; done; git log; touch "${1}/fallback") >/dev/null 2>&1 3>&- &' _ "${BATS_TEST_TMPDIR}"
+  touch "${BATS_TEST_TMPDIR}/exited"
   retry_run 100 0.1 test -e "${BATS_TEST_TMPDIR}/fallback"
   assert_equal 2 "$(mock_get_call_num "${mock_git}")"
 }
@@ -2422,12 +2451,12 @@ strict_stop_run() {
   esac
   # LCOV_EXCL_STOP
 
-  strict_stop_run 'git log || echo "fallback"'
+  strict_stop_prepare 'git log || echo "fallback"'
   export SCRIPT_FILE="${BATS_TEST_TMPDIR}/script.sh"
 
   tui_run_pty
   assert_equal 143 "${status}"
-  assert_output_contains "received a call that no expectation covers"
+  assert_output_contains "Mock 'git' received a call that no expectation covers: git 'log'"
   assert_output_not_contains "fallback"
 }
 
@@ -2441,7 +2470,9 @@ strict_stop_run() {
 
 @test "_mock_process_is_harness" {
   _mock_process_is_harness "$$"
-  _mock_process_is_harness 99999999
+
+  run _mock_process_is_harness 99999999
+  assert_equal 2 "${status}"
 
   sleep 60 3>&- &
   local pid="$!"

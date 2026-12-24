@@ -1823,10 +1823,14 @@ _mock_strict_reject() {
   local name="${2}"
   local line="${3}"
 
-  echo "Mock '${name}' received a call that no expectation covers: ${line}" >&2
-  _mock_spec_describe_all "${mock}" >&2
-
   printf '%s\n' "${line}" >>"${mock}.unexpected"
+
+  # The caller can close STDERR. The subshell contains the failed write and the
+  # SIGPIPE, so the mock still completes the rejection.
+  (
+    echo "Mock '${name}' received a call that no expectation covers: ${line}"
+    _mock_spec_describe_all "${mock}"
+  ) >&2 || true
 }
 
 ##
@@ -1885,6 +1889,7 @@ _mock_strict_stop_enabled() {
 _mock_strict_stop() {
   local pid="$$"
   local -a pids=()
+  local harness_status
 
   while true; do
     pid="$(_mock_process_parent "${pid}")" || return 0
@@ -1893,7 +1898,13 @@ _mock_strict_stop() {
       '' | 0 | 1 | *[!0-9]*) return 0 ;;
     esac
 
-    _mock_process_is_harness "${pid}" && break
+    harness_status=0
+    _mock_process_is_harness "${pid}" || harness_status="$?"
+
+    case "${harness_status}" in
+      0) break ;;
+      2) return 0 ;;
+    esac
 
     # The outermost process goes first.
     pids=("${pid}" ${pids[@]+"${pids[@]}"})
@@ -1969,19 +1980,21 @@ _mock_process_command() {
 # the command line of the shell that forked it, so the subshells of a test,
 # such as the one that 'run' uses, are recognised too.
 #
-# A process whose command line is not known counts as the harness, so it is
-# never signalled.
-#
 # Runs inside the mock's own process, so it must not call 'flunk'.
 #
 # Arguments:
 #   1. pid: Process to check.
+#
+# Returns:
+#   0 when the process belongs to the harness, 1 when it does not, 2 when its
+#   command line is not known.
 ##
 _mock_process_is_harness() {
   local pid="${1}"
 
   case "$(_mock_process_command "${pid}")" in
-    '' | */bats-exec-* | *' -I '*/tui.py' '*) return 0 ;;
+    '') return 2 ;;
+    */bats-exec-* | *' -I '*/tui.py' '*) return 0 ;;
   esac
 
   return 1
