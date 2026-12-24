@@ -4,18 +4,19 @@ Run one function over many test cases (aka "data provider").
 
 Source: [`src/dataprovider.bash`](../src/dataprovider.bash)
 
-| Function                 | Description                                      | Arguments                                    |
-|--------------------------|--------------------------------------------------|----------------------------------------------|
-| `dataprovider_run`       | Runs the cases held in the `TEST_CASES` array    | `func_name`, `[args_per_row]`, `[assertion]` |
-| `dataprovider_run_cases` | Runs the cases that a function declares          | `func_name`, `cases_func`, `[assertion]`     |
-| `dataprovider_case`      | Declares and runs one case                       | `label`, `[arg...]`, `expected`              |
-| `dataprovider_matrix`    | Expands value lists into their cartesian product | `case_func`, `list_name...`                  |
+| Function                   | Description                                                 | Arguments                                          |
+|----------------------------|-------------------------------------------------------------|----------------------------------------------------|
+| `dataprovider_run`         | Runs the cases held in the `TEST_CASES` array               | `func_name`, `[args_per_row]`, `[assertion]`       |
+| `dataprovider_run_cases`   | Runs the cases that a function declares                     | `func_name`, `cases_func`, `[assertion]`           |
+| `dataprovider_case`        | Declares and runs one case                                  | `label`, `[arg...]`, `expected`                    |
+| `dataprovider_case_status` | Declares and runs one case that also expects an exit status | `label`, `expected_status`, `[arg...]`, `expected` |
+| `dataprovider_matrix`      | Expands value lists into their cartesian product            | `case_func`, `list_name...`                        |
 
 | Variable     | Read by            | Description                                                                                        |
 |--------------|--------------------|----------------------------------------------------------------------------------------------------|
 | `TEST_CASES` | `dataprovider_run` | Array of test cases, each row ending with its expected value. Declared with `declare -a` above the call |
 
-There are three forms. Reach for the **flat array** when every case has the same shape and reads well as a table. Reach for **declared cases** when a case needs a name, when arity differs between cases, or when a value is empty or holds spaces, tabs or newlines. Reach for the **matrix** when the cases are every combination of two or more value lists.
+There are three forms. Reach for the **flat array** when every case has the same shape and reads well as a table. Reach for **declared cases** when a case needs a name, when arity differs between cases, when a value is empty or holds spaces, tabs or newlines, or when a case checks the [exit status and the output](#exit-status-and-output) together. Reach for the **matrix** when the cases are every combination of two or more value lists.
 
 Every form runs the function under test with `run` and then applies an assertion to the case's expected value, so any single-argument assertion in this library is a valid choice: `assert_output`, `assert_output_matches`, `assert_status`, `assert_output_not_contains`, and so on. The default is `assert_output_contains`.
 
@@ -88,6 +89,47 @@ Error: Failed for set 'an empty argument'
 Failed sets: 'an empty argument'
 Total failed test sets: 1
 ```
+
+## Exit status and output
+
+`dataprovider_case` checks 1 expected value, so a function that prints the right error and exits with `0` passes. `dataprovider_case_status` takes the expected exit status after the label and checks it together with the output:
+
+```bash
+# Function to test.
+validate_number() {
+  case "${1}" in
+    '' | *[!0-9]*)
+      echo "Not a number: ${1}"
+      return 1
+      ;;
+  esac
+
+  echo "Valid: ${1}"
+}
+
+provide_cases() {
+  dataprovider_case_status "accepts a number" 0 "42" "Valid: 42"
+  dataprovider_case_status "rejects a word" 1 "abc" "Not a number: abc"
+}
+
+@test "Test validate_number" {
+  dataprovider_run_cases "validate_number" "provide_cases" "assert_output"
+}
+```
+
+The output is checked with the assertion chosen for the run, so choose one that reads the output. Both checks always run, and a failure says whether the status, the output or both were wrong:
+
+```text
+Error: Failed for set 'accepts a number': unexpected output
+Error: Failed for set 'rejects a word': unexpected status and output
+
+Failed sets: 'accepts a number', 'rejects a word'
+Total failed test sets: 2
+```
+
+The status is an integer between 0 and 255. A call with an invalid or missing status fails the run and is reported as a `malformed case`.
+
+A cases function can mix both kinds of call, and `dataprovider_case` leaves the status unchecked. `dataprovider_case_status` also works in the function that a [matrix](#matrix) calls for each combination.
 
 ## Matrix
 
