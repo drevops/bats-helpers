@@ -716,15 +716,20 @@ string_random() {
 #   1. string: String to strip. Optional, read from STDIN when omitted.
 #
 # Outputs:
-#   STDOUT: The string without escape sequences.
+#   STDOUT: The string without escape sequences. A newline is added to
+#           a string given as an argument.
 ##
 string_strip_ansi() {
   local value
+  local terminator=""
 
   if [ "$#" -gt 0 ]; then
     value="${1}"
+    terminator=$'\n'
   else
-    value="$(cat -)"
+    # The marker protects trailing newlines from the command substitution.
+    value="$(cat - && printf 'x')"
+    value="${value%x}"
   fi
 
   # The ECMA-48 byte classes are listed in full, because the characters a range
@@ -736,10 +741,12 @@ string_strip_ansi() {
   local escape_finals="${sequence_finals}${parameters}"
 
   local -a segments
-  mapfile -d $'\033' -t segments <<<"${value}"
+  # 'read' fails at the end of its input, having filled the array.
+  IFS=$'\033' read -d '' -r -a segments <<<"${value}" || true
 
   # The here-string appends a newline to the last segment.
-  segments[-1]="${segments[-1]%$'\n'}"
+  local last=$((${#segments[@]} - 1))
+  segments[last]="${segments[last]%$'\n'}"
 
   local ret="${segments[0]}"
   local pending=""
@@ -797,7 +804,7 @@ string_strip_ansi() {
     esac
   done
 
-  printf '%s\n' "${ret}${pending}"
+  printf '%s' "${ret}${pending}${terminator}"
 }
 
 ##

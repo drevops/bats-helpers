@@ -467,6 +467,13 @@ load _test_helper
   assert_success
   assert_equal $'red\ntext' "${output}"
 
+  # The text keeps exactly the trailing newlines it had.
+  local actual
+  actual="$(printf '\033[31mred\033[0m\n\n\n' | string_strip_ansi && printf 'x')"
+  assert_equal $'red\n\n\nx' "${actual}"
+  actual="$(printf '\033[31mred\033[0m' | string_strip_ansi && printf 'x')"
+  assert_equal 'redx' "${actual}"
+
   run string_strip_ansi "" <<<"unread"
   assert_success
   assert_empty "${output}"
