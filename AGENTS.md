@@ -15,6 +15,7 @@ This is a BATS (Bash Automated Testing System) helpers library that provides ass
   - `assert.*.bash`: Various assertion helpers (base, command, string, line, file, git, json, snapshot); `assert.line.bash` holds assertions for the individual lines of a captured stream
   - `cleanup.bash`: Deferred cleanup that runs once the current test has finished
   - `retry.bash`: Retry runner for conditions that become true shortly
+  - `process.bash`: Background processes that run beside a test
   - `file.bash`: File utilities for creating, trimming, backing up and restoring files
   - `mock.bash`: Command and function mocking - the mock directory, mock creation, function replacement and restoring, responses, argument specifications, strictness, sandbox mode, the ordered call log and its assertions
   - `steps.bash`: Step runner for sequential command and string assertions

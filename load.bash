@@ -18,6 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/src/assert.snapshot.bash"
 
 source "$(dirname "${BASH_SOURCE[0]}")/src/cleanup.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/retry.bash"
+source "$(dirname "${BASH_SOURCE[0]}")/src/process.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/file.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/fixture.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/dataprovider.bash"
