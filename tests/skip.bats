@@ -2,7 +2,7 @@
 #
 # Tests for skipping on missing requirements.
 #
-# shellcheck disable=SC2030,SC2031
+# shellcheck disable=SC2016,SC2030,SC2031
 
 load _test_helper
 
@@ -178,6 +178,30 @@ skip_fixture_run() {
 
   run skip_capture skip_unless_command bats_helpers_one bats_helpers_two
   assert_output "Skipped: Commands 'bats_helpers_one', 'bats_helpers_two' are not available."
+}
+
+@test "Skip helpers keep each comparison on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  BATS_HELPERS_SKIP_FAIL=1 trace_run "${trace}" skip_unless_command $'first\nsecond'
+  OSTYPE=$'first\nsecond' trace_run "${trace}" skip_on_platform linux
+
+  assert_trace_single_line "${trace}" '+ case "${name}" in'
+
+  # A value traced by '[ ]' would open a record that has no closing bracket.
+  while IFS= read -r line; do
+    case "${line}" in
+      '+ [ '* | '++ [ '*) assert_string_ends_with_case "${line}" " ]" ;;
+    esac
+  done <"${trace}"
+}
+
+@test "skip_unless_command does not count a mock found through another spelling" {
+  mock_command bats_helpers_mocked >/dev/null
+  PATH="${PATH}:${BATS_HELPERS_MOCK_TMPDIR}/."
+
+  run skip_capture skip_unless_command bats_helpers_mocked
+  assert_output "Skipped: Command 'bats_helpers_mocked' is not available."
 }
 
 @test "Platform helpers with invalid arguments" {

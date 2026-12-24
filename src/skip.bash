@@ -31,10 +31,12 @@ skip_unless_command() {
   local name
 
   for name in "$@"; do
-    if [ -z "${name}" ]; then
-      flunk "Command name must not be empty."
-      return 1
-    fi
+    case "${name}" in
+      '')
+        flunk "Command name must not be empty."
+        return 1
+        ;;
+    esac
 
     _skip_command_available "${path}" "${name}" && continue
 
@@ -201,7 +203,9 @@ _skip_platform_listed() {
 
   local listed
   for listed in "$@"; do
-    [ "${listed}" = "${platform}" ] && return 0
+    case "${platform}" in
+      "${listed}") return 0 ;;
+    esac
   done
 
   return 1
