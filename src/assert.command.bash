@@ -841,6 +841,7 @@ output_strip_ansi() {
     *$'\n') keep_empty_lines=1 ;;
   esac
 
+  # shellcheck disable=SC2154
   for line in "${lines[@]}" "${stderr_lines[@]}"; do
     [ -n "${line}" ] || keep_empty_lines=1
   done

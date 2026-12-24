@@ -782,7 +782,7 @@ string_strip_ansi() {
         ;;
       '['*)
         rest="${segment:1}"
-        rest="${rest#"${rest%%[!${parameters}]*}"}"
+        rest="${rest#"${rest%%[!"${parameters}"]*}"}"
         finals="${sequence_finals}"
         ;;
       *)
@@ -791,7 +791,7 @@ string_strip_ansi() {
         ;;
     esac
 
-    rest="${rest#"${rest%%[!${intermediates}]*}"}"
+    rest="${rest#"${rest%%[!"${intermediates}"]*}"}"
 
     if [ -z "${rest}" ]; then
       ret+=$'\033'"${segment}"
