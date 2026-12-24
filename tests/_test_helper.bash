@@ -65,13 +65,7 @@ assert_exact_mode() {
   local mode="${2}"
   local actual
 
-  # LCOV_EXCL_START
-  if [ "$(uname)" = "Darwin" ]; then
-    actual="$(stat -f '%Lp' "${path}")"
-  else
-    actual="$(stat -c '%a' "${path}")"
-  fi
-  # LCOV_EXCL_STOP
+  actual="$(_file_stat '%a' '%Lp' -- "${path}")"
 
   assert_equal "${mode}" "${actual}"
 }

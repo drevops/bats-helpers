@@ -254,6 +254,14 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_binary_files_equal` | [assert.file.bash](src/assert.file.bash) | Asserts that two binary files are equal | [File assertions](docs/assertions-file.md#files) |
 | `assert_binary_files_not_equal` | [assert.file.bash](src/assert.file.bash) | Asserts that two binary files are not equal | [File assertions](docs/assertions-file.md#files) |
 | `assert_file_mode` | [assert.file.bash](src/assert.file.bash) | Asserts the file permission mode | [File assertions](docs/assertions-file.md#files) |
+| `assert_file_executable` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is executable | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_not_executable` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is not executable | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_empty` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is empty | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_not_empty` | [assert.file.bash](src/assert.file.bash) | Asserts that a file is not empty | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_size` | [assert.file.bash](src/assert.file.bash) | Asserts that a file has a size in bytes | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_not_size` | [assert.file.bash](src/assert.file.bash) | Asserts that a file does not have a size in bytes | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_owner` | [assert.file.bash](src/assert.file.bash) | Asserts that a file belongs to a user | [File attributes](docs/assertions-file.md#file-attributes) |
+| `assert_file_not_owner` | [assert.file.bash](src/assert.file.bash) | Asserts that a file does not belong to a user | [File attributes](docs/assertions-file.md#file-attributes) |
 | `assert_dir_exists` | [assert.file.bash](src/assert.file.bash) | Asserts that a directory exists | [Directories and symlinks](docs/assertions-file.md#directories-and-symlinks) |
 | `assert_dir_not_exists` | [assert.file.bash](src/assert.file.bash) | Asserts that a directory does not exist | [Directories and symlinks](docs/assertions-file.md#directories-and-symlinks) |
 | `assert_dir_empty` | [assert.file.bash](src/assert.file.bash) | Asserts that a directory is empty | [Directories and symlinks](docs/assertions-file.md#directories-and-symlinks) |
@@ -269,6 +277,8 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_dirs_equal` | [assert.file.bash](src/assert.file.bash) | Asserts that two directories are equal | [Directories and symlinks](docs/assertions-file.md#directories-and-symlinks) |
 | `assert_symlink_exists` | [assert.file.bash](src/assert.file.bash) | Asserts that a symbolic link exists | [Directories and symlinks](docs/assertions-file.md#directories-and-symlinks) |
 | `assert_symlink_not_exists` | [assert.file.bash](src/assert.file.bash) | Asserts that a symbolic link does not exist | [Directories and symlinks](docs/assertions-file.md#directories-and-symlinks) |
+| `assert_symlink_target` | [assert.file.bash](src/assert.file.bash) | Asserts that a symbolic link points to a target | [Symlink targets](docs/assertions-file.md#symlink-targets) |
+| `assert_symlink_not_target` | [assert.file.bash](src/assert.file.bash) | Asserts that a symbolic link does not point to a target | [Symlink targets](docs/assertions-file.md#symlink-targets) |
 | `assert_git_repo` | [assert.git.bash](src/assert.git.bash) | Asserts that a directory is a git repository | [Git assertions](docs/assertions-git.md#git-assertions) |
 | `assert_git_not_repo` | [assert.git.bash](src/assert.git.bash) | Asserts that a directory is not a git repository | [Git assertions](docs/assertions-git.md#git-assertions) |
 | `assert_git_clean` | [assert.git.bash](src/assert.git.bash) | Asserts that a git repository is clean | [Git assertions](docs/assertions-git.md#git-assertions) |

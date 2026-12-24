@@ -159,6 +159,345 @@ load _test_helper
   assert_failure
 }
 
+@test "assert_file_mode reads the mode with the dialect 'stat' supports" {
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  # GNU 'stat' on macOS.
+  uname() { echo "Darwin"; }
+  stat() {
+    [ "${1}" = "-c" ] || return 1
+    echo "755"
+  }
+  assert_file_mode "${BATS_TEST_TMPDIR}/file.txt" "755"
+
+  run assert_file_mode "${BATS_TEST_TMPDIR}/file.txt" "644"
+  assert_failure
+  assert_output_contains "actual   : 755"
+}
+
+@test "assert_file_executable" {
+  local file="${BATS_TEST_TMPDIR}/script.sh"
+  local plain="${BATS_TEST_TMPDIR}/plain.txt"
+
+  # Windows derives the executable bit from the shebang.
+  printf '#!/bin/sh\n' >"${file}"
+  chmod 755 "${file}"
+  echo "text" >"${plain}"
+
+  assert_file_executable "${file}"
+
+  run assert_file_executable "${plain}"
+  assert_failure
+  assert_output_contains "-- File is not executable --"
+  assert_output_contains 'file     : ${BATS_TEST_TMPDIR}/plain.txt'
+  assert_output_contains "expected : executable"
+  assert_output_contains "actual   : not executable"
+  assert_output_matches 'mode     : [0-7]{3}'
+
+  run assert_file_executable "${BATS_TEST_TMPDIR}/missing.sh"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_executable "${BATS_TEST_TMPDIR}"
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+}
+
+@test "assert_file_not_executable" {
+  local file="${BATS_TEST_TMPDIR}/script.sh"
+  local plain="${BATS_TEST_TMPDIR}/plain.txt"
+
+  printf '#!/bin/sh\n' >"${file}"
+  chmod 755 "${file}"
+  echo "text" >"${plain}"
+
+  assert_file_not_executable "${plain}"
+
+  run assert_file_not_executable "${file}"
+  assert_failure
+  assert_output_contains "-- File is executable, but should not be --"
+  assert_output_contains "expected : not executable"
+  assert_output_contains "actual   : executable"
+  assert_output_contains "mode     : 755"
+
+  run assert_file_not_executable "${BATS_TEST_TMPDIR}/missing.sh"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_not_executable "${BATS_TEST_TMPDIR}"
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+}
+
+@test "assert_file_empty" {
+  : >"${BATS_TEST_TMPDIR}/empty file.txt"
+  printf 'text' >"${BATS_TEST_TMPDIR}/full.txt"
+
+  assert_file_empty "${BATS_TEST_TMPDIR}/empty file.txt"
+
+  run assert_file_empty "${BATS_TEST_TMPDIR}/full.txt"
+  assert_failure
+  assert_output_contains "-- File is not empty --"
+  assert_output_contains "expected : 0 bytes"
+  assert_output_contains "actual   : 4 bytes"
+
+  run assert_file_empty "${BATS_TEST_TMPDIR}/missing.txt"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_empty "${BATS_TEST_TMPDIR}"
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+}
+
+@test "assert_file_not_empty" {
+  : >"${BATS_TEST_TMPDIR}/empty.txt"
+  printf 'text' >"${BATS_TEST_TMPDIR}/full.txt"
+
+  assert_file_not_empty "${BATS_TEST_TMPDIR}/full.txt"
+
+  run assert_file_not_empty "${BATS_TEST_TMPDIR}/empty.txt"
+  assert_failure
+  assert_output_contains "-- File is empty, but should not be --"
+  assert_output_contains "expected : more than 0 bytes"
+  assert_output_contains "actual   : 0 bytes"
+
+  run assert_file_not_empty "${BATS_TEST_TMPDIR}/missing.txt"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_not_empty "${BATS_TEST_TMPDIR}"
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+}
+
+@test "assert_file_size" {
+  printf '12345678' >"${BATS_TEST_TMPDIR}/file.txt"
+
+  assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 8
+  assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 08
+
+  run assert_file_size "${BATS_TEST_TMPDIR}/file.txt" 9
+  assert_failure
+  assert_output_contains "-- File does not have the expected size in bytes --"
+  assert_output_contains "expected : 9"
+  assert_output_contains "actual   : 8"
+
+  run assert_file_size "${BATS_TEST_TMPDIR}/missing.txt" 8
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_size "${BATS_TEST_TMPDIR}" 8
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+
+  run assert_file_size "${BATS_TEST_TMPDIR}/file.txt" "8K"
+  assert_failure
+  assert_output_contains "File size '8K' is not a whole number of bytes."
+
+  run assert_file_size "${BATS_TEST_TMPDIR}/file.txt"
+  assert_failure
+  assert_output_contains "A file and a size are required."
+}
+
+@test "assert_file_not_size" {
+  printf '12345678' >"${BATS_TEST_TMPDIR}/file.txt"
+
+  assert_file_not_size "${BATS_TEST_TMPDIR}/file.txt" 9
+
+  run assert_file_not_size "${BATS_TEST_TMPDIR}/file.txt" 8
+  assert_failure
+  assert_output_contains "-- File has the size in bytes, but should not --"
+  assert_output_contains "expected : not 8"
+  assert_output_contains "actual   : 8"
+
+  run assert_file_not_size "${BATS_TEST_TMPDIR}/missing.txt" 8
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_not_size "${BATS_TEST_TMPDIR}/file.txt" ""
+  assert_failure
+  assert_output_contains "File size '' is not a whole number of bytes."
+}
+
+@test "assert_file_owner" {
+  local user
+  user="$(id -un)"
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "${user}"
+  assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "$(id -u)"
+  assert_file_owner "${BATS_TEST_TMPDIR}" "${user}"
+
+  run assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" "no-such-user"
+  assert_failure
+  assert_output_contains "-- File does not have the expected owner --"
+  assert_output_contains "expected : no-such-user"
+  assert_output_contains "actual   : ${user}"
+
+  run assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" 99999
+  assert_failure
+  assert_output_contains "expected : 99999"
+  assert_output_contains "actual   : $(id -u)"
+
+  run assert_file_owner "${BATS_TEST_TMPDIR}/missing.txt" "${user}"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_owner "${BATS_TEST_TMPDIR}/file.txt" ""
+  assert_failure
+  assert_output_contains "A file and an owner are required."
+}
+
+@test "assert_file_not_owner" {
+  local user
+  user="$(id -un)"
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  assert_file_not_owner "${BATS_TEST_TMPDIR}/file.txt" "no-such-user"
+  assert_file_not_owner "${BATS_TEST_TMPDIR}/file.txt" 99999
+
+  run assert_file_not_owner "${BATS_TEST_TMPDIR}/file.txt" "${user}"
+  assert_failure
+  assert_output_contains "-- File has the owner, but should not --"
+  assert_output_contains "expected : not ${user}"
+  assert_output_contains "actual   : ${user}"
+
+  run assert_file_not_owner "${BATS_TEST_TMPDIR}/missing.txt" "no-such-user"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+
+  run assert_file_not_owner "${BATS_TEST_TMPDIR}/file.txt"
+  assert_failure
+  assert_output_contains "A file and an owner are required."
+}
+
+@test "File attribute assertions follow symlinks" {
+  printf '#!/bin/sh\n' >"${BATS_TEST_TMPDIR}/script.sh"
+  chmod 755 "${BATS_TEST_TMPDIR}/script.sh"
+  ln -s "script.sh" "${BATS_TEST_TMPDIR}/link"
+
+  assert_file_executable "${BATS_TEST_TMPDIR}/link"
+  assert_file_not_empty "${BATS_TEST_TMPDIR}/link"
+  assert_file_size "${BATS_TEST_TMPDIR}/link" 10
+  assert_file_owner "${BATS_TEST_TMPDIR}/link" "$(id -u)"
+
+  rm "${BATS_TEST_TMPDIR}/script.sh"
+  run assert_file_not_size "${BATS_TEST_TMPDIR}/link" 1
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+}
+
+@test "File attributes are read with the dialect 'stat' supports" {
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  # GNU 'stat' on macOS.
+  uname() { echo "Darwin"; }
+  stat() {
+    [ "${1}" = "-c" ] || return 1
+    echo "gnu ${2}"
+  }
+  assert_equal "gnu %s" "$(_file_stat '%s' '%z' -L -- "${BATS_TEST_TMPDIR}/file.txt")"
+
+  # BSD 'stat' on another platform.
+  uname() { echo "Linux"; }
+  stat() {
+    [ "${1}" = "-f" ] || return 1
+    echo "bsd ${2}"
+  }
+  assert_equal "bsd %z" "$(_file_stat '%s' '%z' -L -- "${BATS_TEST_TMPDIR}/file.txt")"
+}
+
+@test "File attributes that cannot be read fail both forms" {
+  echo "text" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  stat() { return 1; }
+
+  local assertion
+  for assertion in assert_file_size assert_file_not_size assert_file_owner assert_file_not_owner assert_file_mode; do
+    run "${assertion}" "${BATS_TEST_TMPDIR}/file.txt" 644
+    assert_failure
+    assert_output_contains "Unable to read the attributes of file '\${BATS_TEST_TMPDIR}/file.txt'."
+  done
+
+  for assertion in assert_file_empty assert_file_not_empty; do
+    run "${assertion}" "${BATS_TEST_TMPDIR}/file.txt"
+    assert_failure
+    assert_output_contains "Unable to read the attributes of file"
+  done
+}
+
+@test "assert_symlink_target" {
+  local dir="${BATS_TEST_TMPDIR}/links"
+  mkdir "${dir}"
+  echo "text" >"${dir}/file.txt"
+  ln -s "file.txt" "${dir}/relative"
+  ln -s "${dir}/file.txt" "${dir}/absolute"
+
+  assert_symlink_target "${dir}/relative" "file.txt"
+  assert_symlink_target "${dir}/absolute" "${dir}/file.txt"
+
+  run assert_symlink_target "${dir}/relative" "${dir}/file.txt"
+  assert_failure
+  assert_output_contains "-- Symlink does not have the expected target --"
+  assert_output_contains 'file     : ${BATS_TEST_TMPDIR}/links/relative'
+  assert_output_contains 'expected : ${BATS_TEST_TMPDIR}/links/file.txt'
+  assert_output_contains "actual   : file.txt"
+
+  run assert_symlink_target "${dir}/absolute" "file.txt"
+  assert_failure
+
+  # The target does not have to exist.
+  rm "${dir}/file.txt"
+  assert_symlink_target "${dir}/relative" "file.txt"
+
+  run assert_symlink_target "${dir}/missing" "file.txt"
+  assert_failure
+  assert_output_contains "-- Symlink does not exist --"
+
+  echo "text" >"${dir}/regular"
+  run assert_symlink_target "${dir}/regular" "file.txt"
+  assert_failure
+  assert_output_contains "-- Regular file exists, but should be a symlink --"
+
+  run assert_symlink_target "${dir}/relative"
+  assert_failure
+  assert_output_contains "A symlink and a target are required."
+}
+
+@test "assert_symlink_not_target" {
+  local dir="${BATS_TEST_TMPDIR}/links"
+  mkdir "${dir}"
+  echo "text" >"${dir}/file.txt"
+  ln -s "file.txt" "${dir}/relative"
+
+  assert_symlink_not_target "${dir}/relative" "other.txt"
+  assert_symlink_not_target "${dir}/relative" "${dir}/file.txt"
+
+  # The target does not have to exist.
+  rm "${dir}/file.txt"
+  assert_symlink_not_target "${dir}/relative" "other.txt"
+
+  run assert_symlink_not_target "${dir}/relative" "file.txt"
+  assert_failure
+  assert_output_contains "-- Symlink has the target, but should not --"
+  assert_output_contains "expected : not file.txt"
+  assert_output_contains "actual   : file.txt"
+
+  run assert_symlink_not_target "${dir}/missing" "file.txt"
+  assert_failure
+  assert_output_contains "-- Symlink does not exist --"
+
+  echo "text" >"${dir}/regular"
+  run assert_symlink_not_target "${dir}/regular" "file.txt"
+  assert_failure
+  assert_output_contains "-- Regular file exists, but should be a symlink --"
+
+  run assert_symlink_not_target "${dir}/relative" ""
+  assert_failure
+  assert_output_contains "A symlink and a target are required."
+}
+
 @test "assert_file_contains" {
   fixture_prepare_dir "${BATS_TEST_TMPDIR}/fixture_file_assert"
   echo "some existing text" >>"${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt"

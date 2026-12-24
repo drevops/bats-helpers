@@ -166,6 +166,59 @@ assert_symlink_not_exists() {
 }
 
 ##
+# Asserts that a symlink points to a target.
+#
+# The target is compared as it is written in the link, so a relative target
+# does not equal the absolute path of the same file. The target does not have
+# to exist.
+#
+# Arguments:
+#   1. file: Path of the symlink.
+#   2. target: Expected target.
+##
+assert_symlink_target() {
+  _file_assert_symlink_target 0 "$@"
+}
+
+##
+# Asserts that a symlink does not point to a target.
+#
+# The target is compared as it is written in the link. A path that is not a
+# symlink fails the assertion.
+#
+# Arguments:
+#   1. file: Path of the symlink.
+#   2. target: Target the symlink should not have.
+##
+assert_symlink_not_target() {
+  _file_assert_symlink_target 1 "$@"
+}
+
+##
+# Asserts the target of a symlink.
+#
+# Arguments:
+#   1. negate: '1' to assert that the symlink does not have the target.
+#   2. file: Path of the symlink.
+#   3. target: Target to compare with.
+##
+_file_assert_symlink_target() {
+  if [ "$#" -ne 3 ] || [ -z "${3}" ]; then
+    flunk "A symlink and a target are required."
+    return 1
+  fi
+
+  local file="${2}"
+  local actual
+
+  assert_symlink_exists "${file}" || return 1
+
+  actual="$(readlink "${file}")"
+
+  _file_assert_attribute "${1}" "Symlink" "target" "${file}" "${3}" "${actual}"
+}
+
+##
 # Asserts that a file has a permission mode.
 #
 # The actual mode is masked with the standard umask before comparison, so the
@@ -178,20 +231,307 @@ assert_symlink_not_exists() {
 assert_file_mode() {
   local file="${1}"
   local perm="${2}"
+  local mode
   local parsed
   assert_file_exists "${file}" || return 1
 
-  if [ "$(uname)" = "Darwin" ]; then
-    parsed="$(printf "%.3o\n" $(($(stat -f '0%Lp' "${file}") & ~0022)))"
-  else
-    parsed="$(printf "%.3o\n" $(($(stat -c '0%a' "${file}") & ~0022)))"
-  fi
+  mode="$(_file_stat '%a' '%Lp' -- "${file}")" || return 1
+  parsed="$(printf "%.3o\n" $((0${mode} & ~0022)))"
 
   if [ "${parsed}" != "${perm}" ]; then
     format_error "File does not have the expected permissions" "file" "${file}" "expected" "${perm}" "actual" "${parsed}" | flunk
   else
     return 0
   fi
+}
+
+##
+# Asserts that a regular file is executable by the current user.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+##
+assert_file_executable() {
+  _file_assert_executable 0 "$@"
+}
+
+##
+# Asserts that a regular file is not executable by the current user.
+#
+# A file that does not exist fails the assertion.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+##
+assert_file_not_executable() {
+  _file_assert_executable 1 "$@"
+}
+
+##
+# Asserts whether a regular file is executable by the current user.
+#
+# Arguments:
+#   1. negate: '1' to assert that the file is not executable.
+#   2. file: Path to check.
+##
+_file_assert_executable() {
+  local negate="${1}"
+  local file="${2}"
+  local mode
+
+  _file_assert_regular "${file}" || return 1
+
+  if [ "${negate}" = "1" ]; then
+    [ ! -x "${file}" ] && return 0
+  else
+    [ -x "${file}" ] && return 0
+  fi
+
+  mode="$(_file_stat '%a' '%Lp' -L -- "${file}")" || return 1
+
+  if [ "${negate}" = "1" ]; then
+    format_error "File is executable, but should not be" "file" "${file}" "expected" "not executable" "actual" "executable" "mode" "${mode}" | flunk
+    return 1
+  fi
+
+  format_error "File is not executable" "file" "${file}" "expected" "executable" "actual" "not executable" "mode" "${mode}" | flunk
+}
+
+##
+# Asserts that a regular file is empty.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+##
+assert_file_empty() {
+  _file_assert_empty 0 "$@"
+}
+
+##
+# Asserts that a regular file is not empty.
+#
+# A file that does not exist fails the assertion.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+##
+assert_file_not_empty() {
+  _file_assert_empty 1 "$@"
+}
+
+##
+# Asserts whether a regular file is empty.
+#
+# Arguments:
+#   1. negate: '1' to assert that the file is not empty.
+#   2. file: Path to check.
+##
+_file_assert_empty() {
+  local negate="${1}"
+  local file="${2}"
+  local size
+
+  _file_assert_regular "${file}" || return 1
+
+  size="$(_file_stat '%s' '%z' -L -- "${file}")" || return 1
+
+  if [ "${negate}" = "1" ]; then
+    [ "${size}" -ne 0 ] && return 0
+
+    format_error "File is empty, but should not be" "file" "${file}" "expected" "more than 0 bytes" "actual" "0 bytes" | flunk
+    return 1
+  fi
+
+  [ "${size}" -eq 0 ] && return 0
+
+  format_error "File is not empty" "file" "${file}" "expected" "0 bytes" "actual" "${size} bytes" | flunk
+}
+
+##
+# Asserts that a regular file has a size.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+#   2. size: Expected size in bytes.
+##
+assert_file_size() {
+  _file_assert_size 0 "$@"
+}
+
+##
+# Asserts that a regular file does not have a size.
+#
+# A file that does not exist fails the assertion.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+#   2. size: Size in bytes the file should not have.
+##
+assert_file_not_size() {
+  _file_assert_size 1 "$@"
+}
+
+##
+# Asserts the size of a regular file.
+#
+# Arguments:
+#   1. negate: '1' to assert that the file does not have the size.
+#   2. file: Path to check.
+#   3. size: Size in bytes to compare with.
+##
+_file_assert_size() {
+  if [ "$#" -ne 3 ]; then
+    flunk "A file and a size are required."
+    return 1
+  fi
+
+  local file="${2}"
+  local size="${3}"
+  local actual
+
+  case "${size}" in
+    '' | *[!0-9]*)
+      flunk "File size '${size}' is not a whole number of bytes."
+      return 1
+      ;;
+  esac
+
+  _file_assert_regular "${file}" || return 1
+
+  actual="$(_file_stat '%s' '%z' -L -- "${file}")" || return 1
+
+  # The base prefix keeps a leading zero from selecting octal.
+  _file_assert_attribute "${1}" "File" "size in bytes" "${file}" "$((10#${size}))" "${actual}"
+}
+
+##
+# Asserts that a file or a directory belongs to a user.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+#   2. owner: Expected user name, or a numeric user ID.
+##
+assert_file_owner() {
+  _file_assert_owner 0 "$@"
+}
+
+##
+# Asserts that a file or a directory does not belong to a user.
+#
+# A file that does not exist fails the assertion.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+#   2. owner: User name, or a numeric user ID, the file should not belong to.
+##
+assert_file_not_owner() {
+  _file_assert_owner 1 "$@"
+}
+
+##
+# Asserts the owner of a file or a directory.
+#
+# Arguments:
+#   1. negate: '1' to assert that the file does not belong to the user.
+#   2. file: Path to check.
+#   3. owner: User name, or a numeric user ID, to compare with.
+##
+_file_assert_owner() {
+  if [ "$#" -ne 3 ] || [ -z "${3}" ]; then
+    flunk "A file and an owner are required."
+    return 1
+  fi
+
+  local file="${2}"
+  local owner="${3}"
+  local actual
+
+  assert_file_exists "${file}" || return 1
+
+  case "${owner}" in
+    *[!0-9]*) actual="$(_file_stat '%U' '%Su' -L -- "${file}")" || return 1 ;;
+    *) actual="$(_file_stat '%u' '%u' -L -- "${file}")" || return 1 ;;
+  esac
+
+  _file_assert_attribute "${1}" "File" "owner" "${file}" "${owner}" "${actual}"
+}
+
+##
+# Asserts that an attribute of a file has a value.
+#
+# Arguments:
+#   1. negate: '1' to assert that the attribute does not have the value.
+#   2. subject: Noun the failure is reported under - 'File' or 'Symlink'.
+#   3. attribute: Name of the attribute.
+#   4. file: Path the attribute belongs to.
+#   5. expected: Value to compare with.
+#   6. actual: Value the attribute has.
+##
+_file_assert_attribute() {
+  local negate="${1}"
+  local subject="${2}"
+  local attribute="${3}"
+  local file="${4}"
+  local expected="${5}"
+  local actual="${6}"
+
+  if [ "${negate}" = "1" ]; then
+    [ "${actual}" != "${expected}" ] && return 0
+
+    format_error "${subject} has the ${attribute}, but should not" "file" "${file}" "expected" "not ${expected}" "actual" "${actual}" | flunk
+    return 1
+  fi
+
+  [ "${actual}" = "${expected}" ] && return 0
+
+  format_error "${subject} does not have the expected ${attribute}" "file" "${file}" "expected" "${expected}" "actual" "${actual}" | flunk
+}
+
+##
+# Asserts that a path exists and is a regular file.
+#
+# Arguments:
+#   1. file: Path to check. A symlink is followed.
+##
+_file_assert_regular() {
+  local file="${1}"
+
+  assert_file_exists "${file}" || return 1
+
+  [ -f "${file}" ] && return 0
+
+  format_error "File is not a regular file" "file" "${file}" | flunk
+}
+
+##
+# Writes an attribute of a file.
+#
+# GNU and BusyBox 'stat' take a format with '-c', and BSD 'stat' takes one with
+# '-f'. The option is probed, because macOS can have GNU 'stat' on PATH. '-c'
+# is the one probed, because GNU 'stat' accepts '-f' with another meaning.
+#
+# Arguments:
+#   1. format: Format for GNU and BusyBox 'stat'.
+#   2. bsd_format: Format for BSD 'stat'.
+#   3+. args: Remaining arguments of 'stat', ending with the path.
+#
+# Outputs:
+#   STDOUT: The attribute.
+##
+_file_stat() {
+  local format="${1}"
+  local bsd_format="${2}"
+  shift 2
+
+  local -a options=(-f "${bsd_format}")
+
+  if stat -c '%a' / >/dev/null 2>&1; then
+    options=(-c "${format}")
+  fi
+
+  stat "${options[@]}" "$@" && return 0
+
+  flunk "Unable to read the attributes of file '${*: -1}'."
 }
 
 ##
@@ -223,12 +563,7 @@ _file_assert_match() {
   if [ "${negate}" = "1" ]; then
     [ ! -f "${file}" ] && return 0
   else
-    assert_file_exists "${file}" || return 1
-
-    if [ ! -f "${file}" ]; then
-      format_error "File is not a regular file" "file" "${file}" | flunk
-      return 1
-    fi
+    _file_assert_regular "${file}" || return 1
   fi
 
   local contents

@@ -20,9 +20,17 @@ Source: [`src/assert.file.bash`](../src/assert.file.bash)
 | `assert_files_equal_ignore_spaces` | Asserts that two files are equal, ignoring blank lines and whitespace changes |
 | `assert_files_not_equal`         | Asserts that two files are not equal                   |
 | `assert_files_not_equal_ignore_spaces` | Asserts that two files are not equal, ignoring blank lines and whitespace changes |
-| `assert_file_mode`               | Asserts the file permission mode                       |
 | `assert_binary_files_equal`      | Asserts that two binary files are equal                |
 | `assert_binary_files_not_equal`  | Asserts that two binary files are not equal            |
+| `assert_file_mode`               | Asserts the file permission mode                       |
+| `assert_file_executable`         | Asserts that a file is executable                      |
+| `assert_file_not_executable`     | Asserts that a file is not executable                  |
+| `assert_file_empty`              | Asserts that a file is empty                           |
+| `assert_file_not_empty`          | Asserts that a file is not empty                       |
+| `assert_file_size`               | Asserts that a file has a size in bytes                |
+| `assert_file_not_size`           | Asserts that a file does not have a size in bytes      |
+| `assert_file_owner`              | Asserts that a file belongs to a user                  |
+| `assert_file_not_owner`          | Asserts that a file does not belong to a user          |
 
 ## Directories and symlinks
 
@@ -39,6 +47,8 @@ Source: [`src/assert.file.bash`](../src/assert.file.bash)
 | `assert_dirs_equal`              | Asserts that two directories are equal                 |
 | `assert_symlink_exists`          | Asserts that a symbolic link exists                    |
 | `assert_symlink_not_exists`      | Asserts that a symbolic link does not exist            |
+| `assert_symlink_target`          | Asserts that a symbolic link points to a target        |
+| `assert_symlink_not_target`      | Asserts that a symbolic link does not point to a target |
 
 The six file `contains`, `matches` and `matches_format` assertions and the four directory `contains_string` and `matches` assertions each have a `_case` twin that matches case-sensitively - `assert_file_contains_case`, `assert_dir_matches_case` and so on. See [Match modes](match-modes.md).
 
@@ -53,6 +63,35 @@ The six file `contains`, `matches` and `matches_format` assertions and the four 
 ```bash
 assert_file_exists "${dir}/*.txt"
 assert_file_not_exists "${dir}/*.rtf"
+```
+
+## File attributes
+
+The executable, empty, size and owner assertions report the expected and the actual value. A missing file fails both the positive and the negative form:
+
+```bash
+assert_file_executable "${dir}/install.sh"
+assert_file_not_empty "${dir}/install.log"
+assert_file_size "${dir}/archive.tar" 10240
+assert_file_owner "${dir}/config.yml" "www-data"
+```
+
+They follow symlinks. The executable, empty and size assertions need a regular file, so a directory fails them, while the owner assertions also accept a directory. The executable assertions check whether the current user can run the file.
+
+An owner is a user name or a numeric user ID. Use the ID in a container where the user has no name:
+
+```bash
+assert_file_owner "${dir}/config.yml" 1000
+```
+
+## Symlink targets
+
+`assert_symlink_target` and `assert_symlink_not_target` compare the target as it's written in the link, so a relative target and the absolute path of the same file are different. The target doesn't have to exist, but the link does - a path that isn't a symlink fails both assertions:
+
+```bash
+ln -s "../shared/config.yml" "${dir}/config.yml"
+assert_symlink_target "${dir}/config.yml" "../shared/config.yml"
+assert_symlink_not_target "${dir}/config.yml" "${root}/shared/config.yml"
 ```
 
 ## Comparing files
