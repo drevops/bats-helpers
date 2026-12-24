@@ -2365,7 +2365,7 @@ _mock_log_filtered() {
     skip=0
 
     for candidate in "${excluded[@]}"; do
-      [ "${line%% *}" = "${candidate}" ] && skip=1
+      [ "${line%% \'*}" = "${candidate}" ] && skip=1
     done
 
     [ "${skip}" = "1" ] && continue
@@ -2429,6 +2429,17 @@ mock_log_suggest() {
       return 1
       ;;
   esac
+
+  # A quote after a space opens the first argument in the log.
+  local name
+  while IFS= read -r name; do
+    case "${name}" in
+      *" '"*)
+        flunk "Command name '${name}' holds a quote after a space, so its calls cannot be read from the log."
+        return 1
+        ;;
+    esac
+  done < <(_mock_names)
 
   local log
   log="$(_mock_log_filtered)" || return 1
@@ -2582,9 +2593,10 @@ _mock_suggest_steps() {
     name="${call%% \'*}"
     kind="$(_mock_suggest_kind "${name}")"
 
-    # The step runner ends the name at a space and the command at a '#'.
+    # The step runner ends the name at a space, the command at a '#' and the
+    # name in its list of mocks at a '='.
     case "${name}" in
-      *[\ \#]*) kind="unsupported" ;;
+      *[\ \#=]*) kind="unsupported" ;;
     esac
 
     if [ "${kind}" != "command" ]; then

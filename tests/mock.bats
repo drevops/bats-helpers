@@ -3520,10 +3520,12 @@ $(mock_log_suggest "calls")"
   assert_output_contains 'mock_a_b_3="$(mock_command "a.b")"'
 }
 
-@test "mock_log_suggest with a space or a '#' in the command name" {
+@test "mock_log_suggest with a command name that a step cannot hold" {
   mock_command "my tool" >/dev/null
   mock_command "tool#2" >/dev/null
+  mock_command "a=b" >/dev/null
 
+  "a=b" status
   "my tool"
   "my tool" status
   "tool#2" status
@@ -3536,15 +3538,42 @@ $(mock_log_suggest "calls")"
   assert_string_not_contains "${steps}" "@"
   assert_equal 1 "$(grep -c "A step cannot hold the name 'my tool'. Mock it with 'mock_command'." <<<"${steps}")"
   assert_string_contains "${steps}" "A step cannot hold the name 'tool#2'."
+  assert_string_contains "${steps}" "A step cannot hold the name 'a=b'."
 
   mock_setup
   eval "${specs}"
+  "a=b" status
   "my tool"
   "my tool" status
   "tool#2" status
   mock_verify
   eval "${steps}"
   steps_run "assert"
+}
+
+@test "mock_log_suggest with a quote after a space in the command name" {
+  mock_command "a 'b" >/dev/null
+  "a 'b"
+
+  run mock_log_suggest
+  assert_failure
+  assert_output_contains "Command name 'a 'b' holds a quote after a space, so its calls cannot be read from the log."
+}
+
+@test "mock_log_exclude with a space in the command name" {
+  mock_command "my" >/dev/null
+  mock_command "my tool" >/dev/null
+
+  my status
+  "my tool" status
+  "my tool"
+
+  mock_log_exclude "my"
+  mock_assert_calls "my tool 'status'" "my tool"
+
+  mock_log_exclude "my tool"
+  mock_assert_no_calls
+  assert_equal "# No calls were recorded." "$(mock_log_suggest)"
 }
 
 @test "mock_log_suggest with an unknown form" {
