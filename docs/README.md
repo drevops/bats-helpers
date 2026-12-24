@@ -37,7 +37,7 @@ Deprecated functions, variables and arguments are not documented here. They live
 | [Cleanup](cleanup.md)                      | [`src/cleanup.bash`](../src/cleanup.bash)              | Deferred per-test cleanup                                     |
 | [Fixtures](fixtures.md)                    | [`src/fixture.bash`](../src/fixture.bash)              | Building, dumping and asserting file trees and git repositories |
 | [File utilities](files.md)                 | [`src/file.bash`](../src/file.bash)                    | Creating, trimming, backing up and restoring files            |
-| [Scripts](scripts.md)                      | [`src/script.bash`](../src/script.bash)                | Loading functions from a script without running it            |
+| [Scripts](scripts.md)                      | [`src/script.bash`](../src/script.bash)                | Loading functions and listing commands from a script without running it |
 | [Environment](environment.md)              | [`src/env.bash`](../src/env.bash)                      | Isolating a test from the environment of the machine          |
 | [Skipping tests](skip.md)                  | [`src/skip.bash`](../src/skip.bash)                    | Skipping a test when a command or a platform is missing       |
 
