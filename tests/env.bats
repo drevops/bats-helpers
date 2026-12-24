@@ -83,7 +83,7 @@ print_env() {
   assert_equal "cat" "${PAGER}"
   assert_equal "true" "${EDITOR}"
   assert_equal "true" "${VISUAL}"
-  assert_equal "UTC" "$(date +%Z)"
+  assert_equal "+0000" "$(date +%z)"
 }
 
 @test "env_isolate unsets the inherited variables" {
