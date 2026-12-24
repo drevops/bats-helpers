@@ -531,8 +531,9 @@ _string_line_matches() {
 # Asserts that a needle matches a haystack, reporting how on failure.
 #
 # Arguments:
-#   1. subject: What the haystack is - 'string', 'output', 'stderr' or 'file'.
-#      Opens the title with the matching noun and keys the haystack row.
+#   1. subject: What the haystack is - 'string', 'output', 'stderr', 'file' or
+#      'report'. Opens the title with the matching noun and keys the haystack
+#      row.
 #   2. anchor: Where the needle must sit - 'anywhere', 'start' or 'end'.
 #   3. negate: '1' to assert that the needle does not match.
 #   4. mode: How the needle is read - 'literal', 'regex' or 'format'.
@@ -674,7 +675,8 @@ _string_needle_noun() {
 # Names the subject a match assertion reports under.
 #
 # Arguments:
-#   1. subject: What was searched - 'string', 'output', 'stderr' or 'file'.
+#   1. subject: What was searched - 'string', 'output', 'stderr', 'file' or
+#      'report'.
 #
 # Outputs:
 #   STDOUT: The capitalised noun the title opens with.
@@ -689,6 +691,9 @@ _string_subject_noun() {
       ;;
     file)
       printf 'File\n'
+      ;;
+    report)
+      printf 'Report\n'
       ;;
     *)
       printf 'String\n'
