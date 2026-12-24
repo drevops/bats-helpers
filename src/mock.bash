@@ -372,13 +372,16 @@ mock_function() {
   # place, so the only local here carries a prefix.
   : "${1?'Mocked function must be specified'}" "${2?'Variable name must be specified'}"
 
-  if ! [[ ${2} =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
-    flunk "Variable name '${2}' is not valid."
-    return 1
-  fi
+  case "${2}" in
+    '' | [!a-zA-Z_]* | *[!a-zA-Z0-9_]*)
+      flunk "Variable name '${2}' is not valid."
+      return 1
+      ;;
+  esac
 
-  # The function must stay in place when the path cannot be handed over.
-  if [ "${2}" = "_mock_function_path" ] || ! (printf -v "${2}" '%s' '') 2>/dev/null; then
+  # The function must stay in place when the path cannot be handed over. An
+  # attribute such as uppercase changes the value on assignment.
+  if [ "${2}" = "_mock_function_path" ] || ! (printf -v "${2}" '%s' '/Mock' && [ "${!2}" = '/Mock' ]) 2>/dev/null; then
     flunk "Variable '${2}' cannot be assigned."
     return 1
   fi
@@ -413,17 +416,18 @@ mock_function_restore() {
   unset -f "${name}" || return 1
 
   # The definition may hold extended patterns, which do not parse while
-  # 'extglob' is off.
-  local extglob=1
-  shopt -q extglob || extglob=0
+  # 'extglob' is off. An alias would replace words of the definition.
+  local settings
+  settings="$(shopt -p extglob expand_aliases)" || true
   shopt -s extglob
+  shopt -u expand_aliases
 
   # 'eval' would record this file as the source of the function, and
   # '_mock_function_is_required' would then take it for a library function.
   # shellcheck disable=SC1091 # The code comes from the here-string.
   source /dev/stdin <<<"${_BATS_HELPERS_MOCK_FUNCTION_DEFINITIONS[index]}"
 
-  [ "${extglob}" = "1" ] || shopt -u extglob
+  eval "${settings}"
 
   unset "_BATS_HELPERS_MOCK_FUNCTION_NAMES[index]"
   unset "_BATS_HELPERS_MOCK_FUNCTION_DEFINITIONS[index]"
@@ -440,10 +444,12 @@ _mock_function_validate() {
 
   # Bash cannot export a function whose name holds a slash or an equals sign,
   # and the name becomes part of the code that defines the wrapper.
-  if ! [[ ${name} =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.:@%+,-]*$ ]]; then
-    flunk "Function name '${name}' is not supported."
-    return 1
-  fi
+  case "${name}" in
+    '' | [!a-zA-Z0-9_]* | *[!a-zA-Z0-9_.:@%+,-]*)
+      flunk "Function name '${name}' is not supported."
+      return 1
+      ;;
+  esac
 
   if ! declare -F "${name}" >/dev/null; then
     flunk "Function '${name}' is not defined. Define it before mocking it, or mock a command with 'mock_command'."

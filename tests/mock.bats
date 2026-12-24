@@ -566,6 +566,31 @@ EOF
   shopt -q extglob
 }
 
+@test "mock_function_restore ignores aliases" {
+  deploy() { echo "original"; }
+  shopt -s expand_aliases
+  alias echo='echo changed'
+
+  local mock_deploy
+  mock_function "deploy" mock_deploy
+  mock_function_restore "deploy"
+
+  shopt -q expand_aliases
+  unalias echo
+  shopt -u expand_aliases
+  assert_equal "original" "$(deploy)"
+}
+
+@test "mock_function keeps each conditional on 1 trace line" {
+  deploy() { echo "original"; }
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  trace_run "${trace}" mock_function "deploy" $'bad\nname' 2>/dev/null
+  trace_run "${trace}" mock_function $'bad\nname' mock_deploy 2>/dev/null
+
+  assert_trace_single_line "${trace}" '+ _mock_function_validate '
+}
+
 @test "mock_function_restore restores one of several functions" {
   deploy() { echo "original deploy"; }
   ns::build-all() { echo "original build"; }
@@ -645,8 +670,10 @@ EOF
 
   # The function stays in place when the variable cannot be assigned.
   local -r mock_frozen_path=""
+  local -u mock_upper_path
+  local -i mock_integer_path
   local variable
-  for variable in mock_frozen_path _mock_function_path; do
+  for variable in mock_frozen_path mock_upper_path mock_integer_path _mock_function_path; do
     mock_function "deploy" "${variable}" 2>"${BATS_TEST_TMPDIR}/error" || true
     assert_file_contains "${BATS_TEST_TMPDIR}/error" "Variable '${variable}' cannot be assigned."
     assert_equal "original" "$(deploy)"
