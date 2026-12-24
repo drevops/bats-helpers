@@ -27,7 +27,7 @@ assert_json_path_not_exists '.error'
 
 ## Comparing documents
 
-The order of object keys and the whitespace between tokens don't affect equality. The order of array items does. Numbers compare by value, so `1` equals `1.0`.
+The order of object keys and the whitespace between tokens don't affect equality. The order of array items does. Numbers compare by value, so `1` equals `1.0`. `jq` does the comparison, and older versions round integers beyond 2^53, so compare longer identifiers as strings.
 
 The expected value of `assert_json_path_equal` is JSON too, so a string needs its double quotes: `'"1"'` is a string and `'1'` is a number.
 
