@@ -74,7 +74,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `src/mock.bash`, `src/steps.bash`
 - reached by: P3, P4
-- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. P4 controls mock names, names of mocked functions, responses (exit status, output and STDERR text), side effects and `STEPS`. Child Bash processes inherit the wrapper of a mocked function.
+- input: P3 controls the arguments, environment and STDIN of each mocked call. A recording mock replays that STDIN to its side effect or forwarded command. The arguments and environment of a call select its response. P4 controls mock names, names of mocked functions, responses (exit status, output and STDERR text), side effects and `STEPS`. Child Bash processes inherit the wrapper of a mocked function.
 - invariants:
   - I14 Paths written into a generated mock are quoted for the shell. Enforced: `src/mock.bash` `_mock_write`.
   - I15 Each argument in the call log is quoted, with its line breaks escaped. Enforced: `src/mock.bash` `_mock_log_quote`.
@@ -83,7 +83,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I22 A mock writes the records of a call, including its STDIN, under umask 077. Enforced: `src/mock.bash` `_mock_write`.
   - I30 The name of a mocked function matches a fixed character set, and the mock path is quoted, before either enters the wrapper code. Enforced: `src/mock.bash` `_mock_function_validate` and `_mock_function_replace`.
   - I31 The variable that receives the path of a function's mock is a plain identifier, so assigning it never evaluates an array subscript. Enforced: `src/mock.bash` `mock_function`.
-- sinks: `source` of side effect files, `source` of recorded environments in `mock_get_call_env`, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory
+  - I37 The name of a constrained variable is a plain identifier, so reading it never evaluates an array subscript. Enforced: `src/mock.bash` `mock_spec_env`.
+- sinks: `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory
 
 ### S4 Files and fixtures
 
