@@ -548,6 +548,7 @@ EOF
 
 @test "mock_function_restore with an extended pattern in the function" {
   shopt -s extglob
+  # shellcheck disable=SC1091,SC2016 # The code comes from the here-string.
   source /dev/stdin <<<'deploy() { case "${1}" in +(a)) echo "matched" ;; esac; }'
   shopt -u extglob
 
@@ -637,6 +638,7 @@ EOF
   assert_failure
   assert_output_contains "Variable name must be specified"
 
+  # shellcheck disable=SC2016 # The substitution must stay unexpanded.
   run mock_function "deploy" 'a[$(id)]'
   assert_failure
   assert_output_contains "Variable name 'a[\$(id)]' is not valid."

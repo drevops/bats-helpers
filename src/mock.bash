@@ -414,6 +414,7 @@ mock_function_restore() {
 
   # 'eval' would record this file as the source of the function, and
   # '_mock_function_is_required' would then take it for a library function.
+  # shellcheck disable=SC1091 # The code comes from the here-string.
   source /dev/stdin <<<"${_BATS_HELPERS_MOCK_FUNCTION_DEFINITIONS[index]}"
 
   [ "${extglob}" = "1" ] || shopt -u extglob
