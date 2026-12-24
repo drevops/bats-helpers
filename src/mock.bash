@@ -1679,14 +1679,24 @@ _mock_forward_exec() {
 _mock_forward_path() {
   local dir="${1}"
   local path="${2:-${PATH}}"
-  local -a entries=()
   local -a kept=()
 
-  IFS=':' read -ra entries <<<"${path}"
-
+  # An empty entry stands for the current directory, and 'read' drops one at the
+  # end.
+  local rest="${path}:"
   local entry
-  for entry in "${entries[@]}"; do
-    [ "${entry}" = "${dir}" ] && continue
+
+  while [ "${#rest}" -gt 0 ]; do
+    entry="${rest%%:*}"
+    rest="${rest#*:}"
+
+    case "${entry}" in
+      "${dir}") continue ;;
+    esac
+
+    # The same directory can be on PATH under another spelling.
+    [ "${entry}" -ef "${dir}" ] && continue
+
     kept+=("${entry}")
   done
 

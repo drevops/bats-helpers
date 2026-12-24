@@ -1986,6 +1986,20 @@ EOF
   assert_output "text"
 }
 
+@test "_mock_forward_path keeps empty entries and entries that span lines" {
+  assert_equal "/usr/bin:" "$(_mock_forward_path "/mock" "/mock:/usr/bin:")"
+  assert_equal ":/usr/bin" "$(_mock_forward_path "/mock" ":/mock:/usr/bin")"
+  assert_equal "/usr/bin::/bin" "$(_mock_forward_path "/mock" "/usr/bin::/mock:/bin")"
+  assert_equal $'/one\ntwo:/bin' "$(_mock_forward_path "/mock" $'/one\ntwo:/mock:/bin')"
+}
+
+@test "_mock_forward_path removes the directory under another spelling" {
+  local dir="${BATS_TEST_TMPDIR}/mocks"
+  mkdir "${dir}" "${BATS_TEST_TMPDIR}/other"
+
+  assert_equal "${BATS_TEST_TMPDIR}/other" "$(_mock_forward_path "${dir}" "${dir}/.:${BATS_TEST_TMPDIR}/other:${dir}//:${dir}/../mocks")"
+}
+
 @test "_mock_forward_path" {
   PATH="/one:${BATS_HELPERS_MOCK_TMPDIR}:/two" run _mock_forward_path "${BATS_HELPERS_MOCK_TMPDIR}"
   assert_success
