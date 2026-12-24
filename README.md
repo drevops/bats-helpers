@@ -34,7 +34,7 @@
 
 ## ✨ Features
 
-- Assertions for command output, its individual lines, exit status, standard error, strings, files, directories and git repositories.
+- Assertions for command output, its individual lines, exit status, standard error, strings, files, directories, git repositories and JSON documents.
 - Literal, regular expression and format matching, with case sensitivity as an explicit choice.
 - Command mocking with per-call output, exit status and side effects, and responses selected by matched arguments.
 - Opt-in recording of what a mock receives on standard input, asserted for each call.
@@ -52,7 +52,7 @@
 
 ## 📦 Installation
 
-Requires [bats-core](https://github.com/bats-core/bats-core) `1.13` or newer, and Bash `4.0` or newer. macOS ships Bash `3.2`, so install a current one with `brew install bash`.
+Requires [bats-core](https://github.com/bats-core/bats-core) `1.13` or newer, and Bash `4.0` or newer. macOS ships Bash `3.2`, so install a current one with `brew install bash`. The [JSON assertions](docs/assertions-json.md) also need `jq`.
 
 ### NPM
 
@@ -104,6 +104,7 @@ Each page documents one module of the library, and names the variables that modu
 | [String assertions](docs/assertions-string.md)    | [`src/assert.string.bash`](src/assert.string.bash)      | Plain strings, and the string utilities behind the assertions        |
 | [File assertions](docs/assertions-file.md)        | [`src/assert.file.bash`](src/assert.file.bash)          | Files, directories and symbolic links                                |
 | [Git assertions](docs/assertions-git.md)          | [`src/assert.git.bash`](src/assert.git.bash)            | Git repositories and the files they track                            |
+| [JSON assertions](docs/assertions-json.md)        | [`src/assert.json.bash`](src/assert.json.bash)          | JSON documents and the values at their paths                         |
 | [Match modes](docs/match-modes.md)                | [`src/assert.string.bash`](src/assert.string.bash)      | How a needle is read, and whether case matters                       |
 | [Failure reporting](docs/failure-reporting.md)    | [`src/assert.base.bash`](src/assert.base.bash)          | The shape of every failure report, and how to raise one              |
 | [Mocking](docs/mocking.md)                        | [`src/mock.bash`](src/mock.bash)                        | Command mocking, the call log, argument specifications, strictness and sandbox mode |
@@ -267,6 +268,11 @@ Every public function, the file that defines it, and the page that documents it.
 | `assert_git_not_clean` | [assert.git.bash](src/assert.git.bash) | Asserts that a git repository is not clean | [Git assertions](docs/assertions-git.md#git-assertions) |
 | `assert_git_file_tracked` | [assert.git.bash](src/assert.git.bash) | Asserts that a file is tracked in git | [Git assertions](docs/assertions-git.md#git-assertions) |
 | `assert_git_file_not_tracked` | [assert.git.bash](src/assert.git.bash) | Asserts that a file is not tracked in git | [Git assertions](docs/assertions-git.md#git-assertions) |
+| `assert_json_valid` | [assert.json.bash](src/assert.json.bash) | Asserts that a value is a valid JSON document | [JSON assertions](docs/assertions-json.md#json-assertions) |
+| `assert_json_equal` | [assert.json.bash](src/assert.json.bash) | Asserts that a JSON document equals another one | [Comparing documents](docs/assertions-json.md#comparing-documents) |
+| `assert_json_path_equal` | [assert.json.bash](src/assert.json.bash) | Asserts that a path of a JSON document holds a value | [Comparing documents](docs/assertions-json.md#comparing-documents) |
+| `assert_json_path_exists` | [assert.json.bash](src/assert.json.bash) | Asserts that a path exists in a JSON document | [Paths](docs/assertions-json.md#paths) |
+| `assert_json_path_not_exists` | [assert.json.bash](src/assert.json.bash) | Asserts that a path does not exist in a JSON document | [Paths](docs/assertions-json.md#paths) |
 | `cleanup_register` | [cleanup.bash](src/cleanup.bash) | Registers a command to run once the current test has finished | [Cleanup](docs/cleanup.md#cleanup) |
 | `cleanup_run` | [cleanup.bash](src/cleanup.bash) | Runs the registered commands in reverse order. Call from `teardown()` | [Cleanup](docs/cleanup.md#composing-with-your-teardown) |
 | `cleanup_registry_path` | [cleanup.bash](src/cleanup.bash) | Resolves the file the registry is stored in | [Cleanup sandbox](docs/cleanup.md#cleanup-sandbox) |

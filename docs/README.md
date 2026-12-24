@@ -15,6 +15,7 @@ Deprecated functions, variables and arguments are not documented here. They live
 | [String assertions](assertions-string.md)        | [`src/assert.string.bash`](../src/assert.string.bash)      | Plain strings, and the string utilities behind the assertions      |
 | [File assertions](assertions-file.md)            | [`src/assert.file.bash`](../src/assert.file.bash)          | Files, directories and symbolic links                              |
 | [Git assertions](assertions-git.md)              | [`src/assert.git.bash`](../src/assert.git.bash)            | Git repositories and the files they track                          |
+| [JSON assertions](assertions-json.md)            | [`src/assert.json.bash`](../src/assert.json.bash)          | JSON documents and the values at their paths                       |
 | [Match modes](match-modes.md)                    | [`src/assert.string.bash`](../src/assert.string.bash)      | How a needle is read, and whether case matters                     |
 | [Failure reporting](failure-reporting.md)        | [`src/assert.base.bash`](../src/assert.base.bash)          | The shape of every failure report, and how to raise one            |
 

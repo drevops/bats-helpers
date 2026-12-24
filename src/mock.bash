@@ -1591,9 +1591,9 @@ _mock_sandbox_deny() {
 # These stay available inside the sandbox, so that the assertions, the file
 # and fixture helpers, the retry and TUI runners, the generated mocks and
 # 'run' itself keep working there. A test that needs one of them denied mocks
-# it: the mock directory comes first on PATH and shadows the link. 'git' and
-# 'tar' are left out, because a mode that allows them by default answers none
-# of the questions it exists to answer.
+# it: the mock directory comes first on PATH and shadows the link. 'git',
+# 'jq' and 'tar' are left out, because a mode that allows them by default
+# answers none of the questions it exists to answer.
 #
 # Outputs:
 #   STDOUT: The command names, separated by spaces.

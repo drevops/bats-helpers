@@ -13,6 +13,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/src/assert.command.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/assert.line.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/assert.file.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/assert.git.bash"
+source "$(dirname "${BASH_SOURCE[0]}")/src/assert.json.bash"
 
 source "$(dirname "${BASH_SOURCE[0]}")/src/cleanup.bash"
 source "$(dirname "${BASH_SOURCE[0]}")/src/retry.bash"
