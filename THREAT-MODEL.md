@@ -85,7 +85,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 ### S4 Files and fixtures
 
-- paths: `src/fixture.bash`, `src/file.bash`, `src/assert.file.bash`, `src/assert.git.bash`
+- paths: `src/fixture.bash`, `src/file.bash`, `src/assert.file.bash`, `src/assert.git.bash`, `src/assert.snapshot.bash`
 - reached by: P3, P4
 - input: P4 controls directory names, archives, `path=content` pairs and expressions. P3 controls the files and symlinks already in a directory.
 - invariants:
@@ -98,7 +98,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
   - I30 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
   - I31 A git fixture runs no hooks. Enforced: `src/fixture.bash` `_fixture_git` `core.hooksPath`.
-- sinks: `rm -rf` in `fixture_prepare_dir`, file writes in `_fixture_write_files`, `git add` and `git commit` in `fixture_create_commit`, sourcing `./.env` and `eval` in `file_read_env`
+  - I32 A snapshot is written only in update mode, below `__snapshots__` beside the test file, and never through a symlink there. Enforced: `src/assert.snapshot.bash` `_snapshot_write`.
+- sinks: `rm -rf` in `fixture_prepare_dir`, file writes in `_fixture_write_files` and `_snapshot_write`, `git add` and `git commit` in `fixture_create_commit`, sourcing `./.env` and `eval` in `file_read_env`
 
 ### S5 Runners and cleanup
 
