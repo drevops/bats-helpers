@@ -255,7 +255,7 @@ _file_write_backup() {
 
   rm -f "${backup}" || return 1
 
-  if ! (umask 077 && set -C && cat "${file}" >"${backup}"); then
+  if ! (umask 077 && set -C && cat <"${file}" >"${backup}"); then
     flunk "Backup '${backup}' cannot be written."
     return 1
   fi
@@ -286,22 +286,24 @@ file_restore() {
 
   # The path can change after it was validated, so the backup is copied from an
   # open file whose own owner is checked.
-  local descriptor
-  exec {descriptor}<"${backup}" || return 1
-
-  if ! _file_is_owned "${backup}" || [ ! -O "/dev/fd/${descriptor}" ]; then
-    exec {descriptor}<&-
-    flunk "Backup path '${backup}' is a symlink or belongs to another user."
-    return 1
-  fi
-
   local is_new=0
   [ -e "${file}" ] || is_new=1
 
+  local is_owned=1
   local copy_status=0
-  (umask 077 && cp -f "/dev/fd/${descriptor}" "${file}") || copy_status="$?"
+  # shellcheck disable=SC2094 # The ownership check does not write the file.
+  {
+    if ! _file_is_owned "${backup}" || [ ! -O /dev/fd/9 ]; then
+      is_owned=0
+    else
+      (umask 077 && cp -f /dev/fd/9 "${file}") || copy_status="$?"
+    fi
+  } 9<"${backup}" || return 1
 
-  exec {descriptor}<&-
+  if [ "${is_owned}" = "0" ]; then
+    flunk "Backup path '${backup}' is a symlink or belongs to another user."
+    return 1
+  fi
 
   [ "${copy_status}" -eq 0 ] || return "${copy_status}"
 

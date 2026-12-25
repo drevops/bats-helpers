@@ -83,7 +83,7 @@ gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .art
 gh attestation verify .artifacts/tmp/install.sh --repo AlexSkrypnyk/scaffold && bash .artifacts/tmp/install.sh github
 ```
 
-The installer runs only when its attestation shows that Scaffold's own workflow built it. The command needs [GitHub CLI](https://cli.github.com) and a GitHub token in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
+The installer runs only when its attestation shows that Scaffold's own workflow built it. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
 
 After the repository is configured, follow [Harden your project](https://getscaffold.dev/harden) for the security steps that only the project's owner can take, such as earning the OpenSSF Best Practices badge.
 

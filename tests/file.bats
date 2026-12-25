@@ -182,6 +182,17 @@ load _test_helper
   assert_output_not_contains "VAR=value"
 }
 
+@test "file_add_var and file_restore for a file named '-'" {
+  cd "${BATS_TEST_TMPDIR}"
+  echo "line1" >"-"
+
+  file_add_var "-" "VAR" "value" </dev/null
+  assert_equal $'line1\nVAR=value' "$(cat <"-")"
+
+  file_restore "-"
+  assert_equal "line1" "$(cat <"-")"
+}
+
 @test "file_add_var for a missing file" {
   run file_add_var "${BATS_TEST_TMPDIR}/missing.env" "VAR" "value"
   assert_failure

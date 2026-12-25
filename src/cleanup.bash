@@ -113,11 +113,18 @@ cleanup_run() {
 
   # The path can change after it was validated, so the lines are read from an
   # open file whose own owner is checked.
-  local descriptor
-  exec {descriptor}<"${registry}" || return 1
+  local is_owned=1
+  local -a registered=()
+  # shellcheck disable=SC2094 # The ownership check does not write the file.
+  {
+    if ! _file_is_owned "${registry}" || [ ! -O /dev/fd/9 ]; then
+      is_owned=0
+    else
+      mapfile -t registered <&9
+    fi
+  } 9<"${registry}" || return 1
 
-  if ! _file_is_owned "${registry}" || [ ! -O "/dev/fd/${descriptor}" ]; then
-    exec {descriptor}<&-
+  if [ "${is_owned}" = "0" ]; then
     flunk "Cleanup registry '${registry}' is a symlink or belongs to another user."
     return 1
   fi
@@ -126,7 +133,7 @@ cleanup_run() {
   local -a commands=()
   local line
   local signature
-  while IFS= read -r line; do
+  for line in ${registered[@]+"${registered[@]}"}; do
     signature="$(_cleanup_sign "${line#* }")"
 
     if [ -z "${signature}" ] || [ "${line%% *}" != "${signature}" ]; then
@@ -135,9 +142,7 @@ cleanup_run() {
     fi
 
     commands+=("${line#* }")
-  done <&"${descriptor}"
-
-  exec {descriptor}<&-
+  done
 
   if ! rm -f "${registry}"; then
     flunk "Cleanup registry '${registry}' cannot be removed."
