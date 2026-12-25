@@ -24,3 +24,7 @@ indent_size = 4
 
 [*.xml]
 indent_size = 4
+
+# 'shfmt' skips these directories when it searches for shell files.
+[{.artifacts,.logs,node_modules,tests/node_modules,tests/lowest/node_modules}]
+ignore = true
