@@ -56,6 +56,12 @@ fixture_export_codebase() {
 ##
 fixture_prepare_dir() {
   local dir="${1:-"$(pwd)"}"
+
+  # With a trailing slash, 'rm' on macOS removes the target of a symlink.
+  while [ "${#dir}" -gt 1 ] && [ "${dir: -1}" = "/" ]; do
+    dir="${dir%/}"
+  done
+
   rm -rf "${dir}"
   mkdir -p "${dir}"
   assert_dir_exists "${dir}"
@@ -406,10 +412,28 @@ _fixture_git() {
     export GIT_CONFIG_GLOBAL=/dev/null
     _env_isolate_git "" /dev/null
 
+    # The code under test can name commands in the configuration of the
+    # repository. An empty value turns a content filter off, and without a
+    # protocol git runs no command to fetch a missing object.
+    export GIT_NO_LAZY_FETCH=1
+    export GIT_ALLOW_PROTOCOL=""
+
+    filter_count=0
+    while IFS= read -r -d '' filter_key; do
+      filter_value=""
+      case "${filter_key}" in
+        *.required) filter_value="false" ;;
+      esac
+
+      export "GIT_CONFIG_KEY_${filter_count}=${filter_key}" "GIT_CONFIG_VALUE_${filter_count}=${filter_value}"
+      filter_count=$((filter_count + 1))
+    done < <(git -C "${dir}" --git-dir=.git config --null --name-only --get-regexp '^filter\.' 2>/dev/null)
+    export GIT_CONFIG_COUNT="${filter_count}"
+
     # Git reads the ignore and attributes files of the user from their default
     # locations even without a global configuration.
     # A hook left by the code under test would run on, or reject, the commit.
-    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= -c core.hooksPath=/dev/null -c core.fsmonitor=false -c commit.gpgSign=false -c tag.gpgSign=false -c gc.auto=0 -c maintenance.auto=false "$@"
   )
 }
 

@@ -2810,6 +2810,24 @@ FIXTURE
   assert_output "Command 'curl' is not mocked and the mock sandbox denied it"
 }
 
+@test "_mock_sandbox_deny escapes a name with control characters" {
+  mock_sandbox_enable
+  run -127 _mock_sandbox_deny $'one\nallowed two\e[2J'
+  mock_sandbox_disable
+
+  assert_failure_status 127
+  assert_output_not_contains $'\e'
+  assert_equal "1" "${#lines[@]}"
+
+  run mock_sandbox_report 'allowed'
+  assert_success
+  assert_output ""
+
+  run mock_sandbox_report 'denied'
+  assert_success
+  assert_output_contains_case 'one\nallowed two\E[2J'
+}
+
 @test "_mock_sandbox_real_path" {
   assert_equal "$(_mock_forward_path "${BATS_HELPERS_MOCK_TMPDIR}")" "$(_mock_sandbox_real_path)"
 

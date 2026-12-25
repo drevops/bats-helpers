@@ -4,6 +4,17 @@
 # Deferred cleanup for the current test.
 #
 
+# The key signs the lines of the registry. It is never exported, so a subshell
+# of the test has it and a process that the test runs does not.
+if [ -z "${_BATS_HELPERS_CLEANUP_KEY-}" ]; then
+  _BATS_HELPERS_CLEANUP_KEY="$(od -An -N 32 -t x1 /dev/urandom)"
+  _BATS_HELPERS_CLEANUP_KEY="${_BATS_HELPERS_CLEANUP_KEY//[!0-9a-f]/}"
+fi
+
+# The path is resolved before a test can mock the command or change PATH.
+_BATS_HELPERS_CLEANUP_SUM="$(type -P sha256sum || type -P shasum || true)"
+export -n _BATS_HELPERS_CLEANUP_KEY _BATS_HELPERS_CLEANUP_SUM
+
 ##
 # Resolves the file that the current test's cleanup registry is stored in.
 #
@@ -68,15 +79,22 @@ cleanup_register() {
   # newline as well, keeping one registration on one line.
   local line
   line="$(printf '%q ' "$@")"
+  line="${line% }"
+
+  local signature
+  signature="$(_cleanup_sign "${line}")" || return 1
 
   # The subshell scopes the mask that keeps the registry private.
-  (umask 077 && printf '%s\n' "${line% }" >>"${registry}")
+  (umask 077 && printf '%s %s\n' "${signature}" "${line}" >>"${registry}")
 }
 
 ##
 # Runs the commands registered for the current test, in reverse order.
 #
 # Call this function from your test's teardown() method.
+#
+# Only a line that the current test process or its subshells registered runs.
+# Any other line fails the cleanup.
 #
 # The registry is drained before the commands run, so a second call runs
 # nothing and a command that registers another one does not re-enter this
@@ -103,10 +121,19 @@ cleanup_run() {
     return 1
   fi
 
+  local run_status=0
   local -a commands=()
   local line
+  local signature
   while IFS= read -r line; do
-    commands+=("${line}")
+    signature="$(_cleanup_sign "${line#* }")"
+
+    if [ -z "${signature}" ] || [ "${line%% *}" != "${signature}" ]; then
+      flunk "Cleanup registry '${registry}' holds a line that this test did not register: '${line}'." || run_status=1
+      continue
+    fi
+
+    commands+=("${line#* }")
   done <&"${descriptor}"
 
   exec {descriptor}<&-
@@ -116,7 +143,6 @@ cleanup_run() {
     return 1
   fi
 
-  local run_status=0
   local command_status
   local i
   for ((i = ${#commands[@]} - 1; i >= 0; i--)); do
@@ -133,6 +159,38 @@ cleanup_run() {
   done
 
   return "${run_status}"
+}
+
+##
+# Prints the signature of a registry line.
+#
+# Arguments:
+#   1. line: Quoted command.
+#
+# Globals:
+#   _BATS_HELPERS_CLEANUP_KEY: Key of the current test process.
+#   _BATS_HELPERS_CLEANUP_SUM: Path to the checksum command.
+#
+# Outputs:
+#   STDOUT: The signature.
+##
+_cleanup_sign() {
+  local line="${1}"
+
+  if [ -z "${_BATS_HELPERS_CLEANUP_SUM}" ] || [ -z "${_BATS_HELPERS_CLEANUP_KEY}" ]; then
+    flunk "Cleanup needs the 'sha256sum' or 'shasum' command and '/dev/urandom'."
+    return 1
+  fi
+
+  local -a sum=("${_BATS_HELPERS_CLEANUP_SUM}")
+  case "${sum[0]}" in
+    *shasum | *shasum.exe) sum+=(-a 256) ;;
+  esac
+
+  local digest
+  digest="$(printf '%s\n' "${_BATS_HELPERS_CLEANUP_KEY}" "${line}" "${_BATS_HELPERS_CLEANUP_KEY}" | "${sum[@]}")" || return 1
+
+  printf '%s\n' "${digest%% *}"
 }
 
 ##

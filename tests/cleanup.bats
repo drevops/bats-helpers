@@ -234,6 +234,60 @@ two"
   rm "$(cleanup_registry_path)"
 }
 
+@test "cleanup_run runs only the lines that the test registered" {
+  cleanup_register touch "${BATS_TEST_TMPDIR}/marker"
+
+  local registry
+  registry="$(cleanup_registry_path)"
+
+  # A plain line, a line with the signature of another one, and a line that a
+  # process with its own copy of the library registered.
+  printf 'touch %q\n' "${BATS_TEST_TMPDIR}/plain.marker" >>"${registry}"
+  local line
+  IFS= read -r line <"${registry}"
+  printf '%s touch %q\n' "${line%% *}" "${BATS_TEST_TMPDIR}/copied.marker" >>"${registry}"
+  # shellcheck disable=SC2016
+  bash -c 'source "${1}"; cleanup_register touch "${2}"' _ "${BATS_TEST_DIRNAME}/../load.bash" "${BATS_TEST_TMPDIR}/process.marker"
+
+  run cleanup_run
+  assert_failure
+  assert_output_contains "holds a line that this test did not register"
+
+  assert_file_exists "${BATS_TEST_TMPDIR}/marker"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/plain.marker"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/copied.marker"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/process.marker"
+}
+
+@test "The key of the cleanup registry stays in the test process" {
+  assert_string_matches_case "${_BATS_HELPERS_CLEANUP_KEY}" '^[0-9a-f]{64}$'
+
+  run env
+  assert_success
+  assert_output_not_contains "${_BATS_HELPERS_CLEANUP_KEY}"
+}
+
+@test "cleanup_register and cleanup_run with each checksum command" {
+  local name
+  for name in sha256sum shasum; do
+    _BATS_HELPERS_CLEANUP_SUM="$(type -P "${name}" || true)"
+    [ -n "${_BATS_HELPERS_CLEANUP_SUM}" ] || continue
+
+    cleanup_register touch "${BATS_TEST_TMPDIR}/${name}.marker"
+    cleanup_run
+    assert_file_exists "${BATS_TEST_TMPDIR}/${name}.marker"
+  done
+}
+
+@test "cleanup_register without a checksum command" {
+  _BATS_HELPERS_CLEANUP_SUM=""
+
+  run cleanup_register touch "${BATS_TEST_TMPDIR}/marker"
+  assert_failure
+  assert_output_contains "Cleanup needs the 'sha256sum' or 'shasum' command"
+  assert_file_not_exists "$(cleanup_registry_path)"
+}
+
 @test "cleanup_register keeps the registry private" {
   skip_without_modes
 

@@ -130,6 +130,23 @@ _file_is_owned() {
 }
 
 ##
+# Validates that a file to change is not a symlink.
+#
+# A write to a symlink lands on its target.
+#
+# Arguments:
+#   1. file: File to check.
+##
+_file_validate_target() {
+  local file="${1}"
+
+  if [ -L "${file}" ]; then
+    format_error "File is a symlink, but should not be" "file" "${file}" | flunk
+    return 1
+  fi
+}
+
+##
 # Validates that every component of a backup path belongs to the current user.
 #
 # The backup root itself is left out, because it may be a shared directory.
@@ -187,6 +204,8 @@ file_add_var() {
   local name="${2}"
   local value="${3}"
 
+  _file_validate_target "${file}" || return 1
+
   if [ ! -f "${file}" ]; then
     format_error "File does not exist" "file" "${file}" | flunk
     return 1
@@ -227,6 +246,8 @@ file_add_var() {
 ##
 file_restore() {
   local file="${1}"
+
+  _file_validate_target "${file}" || return 1
 
   local backup
   backup="$(file_backup_path "${file}")" || return 1

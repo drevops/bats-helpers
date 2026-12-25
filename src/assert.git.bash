@@ -144,8 +144,9 @@ assert_git_not_clean() {
 # Runs git on a repository without running the commands the repository sets.
 #
 # The repository may come from the code under test, and its own configuration
-# can name an fsmonitor command and hooks that an inspection would run. Content
-# filters have no such switch, so they still run.
+# can name an fsmonitor command and hooks that an inspection would run. A remote
+# can name a command too, which git runs to fetch a missing object, so fetching
+# is off. Content filters have no such switch, so they still run.
 #
 # Arguments:
 #   1. dir: Repository directory.
@@ -155,7 +156,9 @@ _git_run() {
   local dir="${1}"
   shift
 
-  git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null --work-tree="${dir}" --git-dir="${dir}/.git" "$@"
+  # 'GIT_NO_LAZY_FETCH' needs git 2.45, and the empty list of protocols stops a
+  # fetch in the older versions.
+  GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null --work-tree="${dir}" --git-dir="${dir}/.git" "$@"
 }
 
 ##

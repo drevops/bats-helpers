@@ -234,6 +234,28 @@ load _test_helper
   assert_dir_empty "${BATS_TEST_TMPDIR}/target"
 }
 
+@test "file_add_var and file_restore reject a file that is a symlink" {
+  local file="${BATS_TEST_TMPDIR}/file.env"
+  local target="${BATS_TEST_TMPDIR}/target.env"
+  echo "ONE=1" >"${file}"
+  file_add_var "${file}" "TWO" "2"
+
+  echo "target" >"${target}"
+  rm "${file}"
+  ln -s "${target}" "${file}"
+
+  run file_add_var "${file}" "THREE" "3"
+  assert_failure
+  assert_output_contains "File is a symlink, but should not be"
+
+  run file_restore "${file}"
+  assert_failure
+  assert_output_contains "File is a symlink, but should not be"
+
+  run cat "${target}"
+  assert_output "target"
+}
+
 @test "file_add_var does not check the ownership of the backup root" {
   export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/link"
   mkdir "${BATS_TEST_TMPDIR}/custom"

@@ -170,6 +170,6 @@ git -C "${clone}" push --quiet
 
 `fixture_create_repo` and `fixture_create_commit` ignore the git configuration of the machine they run on, along with `GIT_DIR` and similar variables that a git hook exports. The `git` that your test or the code under test runs still reads the global configuration. A developer's hooks, default branch or URL rewrites can then fail a test on 1 machine only. Call [`env_isolate`](environment.md#git) in `setup` to turn that configuration off for the whole file.
 
-Both functions refuse a directory whose `.git` is a symlink or belongs to a linked worktree, because the repository is somewhere else. `fixture_create_commit` doesn't run hooks, so a hook that your script installs runs only for other commits.
+Both functions refuse a directory whose `.git` is a symlink or belongs to a linked worktree, because the repository is somewhere else. `fixture_create_commit` doesn't run the hooks, content filters or signing program that the repository configures, and doesn't download missing objects of a partial clone. They still run for the `git` commands of your test.
 
 Both functions run `git`, so they need it allowed when the [mock sandbox](mocking.md#sandbox-mode) is enabled.

@@ -2218,7 +2218,10 @@ mock_sandbox_report() {
 #   127 always, the status of a command that was not found.
 ##
 _mock_sandbox_deny() {
-  local name="${1}"
+  # The name can come from the data of the script, so its line breaks and
+  # control characters are escaped.
+  local name
+  printf -v name '%q' "${1}"
 
   if [ -n "${BATS_HELPERS_MOCK_SANDBOX_REPORT-}" ]; then
     printf 'denied %s\n' "${name}" >>"${BATS_HELPERS_MOCK_SANDBOX_REPORT}"

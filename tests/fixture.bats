@@ -110,6 +110,19 @@ directory : ${BATS_TEST_TMPDIR}/src-not-a-repo
   assert_equal 1 "${recovered}"
 }
 
+@test "fixture_prepare_dir keeps the target of a symlink" {
+  local target="${BATS_TEST_TMPDIR}/target"
+  mkdir "${target}"
+  touch "${target}/file"
+  ln -s "${target}" "${BATS_TEST_TMPDIR}/link"
+
+  fixture_prepare_dir "${BATS_TEST_TMPDIR}/link//"
+
+  assert_file_exists "${target}/file"
+  assert_symlink_not_exists "${BATS_TEST_TMPDIR}/link"
+  assert_dir_empty "${BATS_TEST_TMPDIR}/link"
+}
+
 @test "fixture_create_dir" {
   dir="${BATS_TEST_TMPDIR}/tree"
 
@@ -970,6 +983,35 @@ FIXTURE
   # The hook stays in place for the commits of the test.
   run git -C "${repo}" commit --quiet --allow-empty --message "Rejected"
   assert_failure
+}
+
+@test "fixture_create_commit does not run the programs of the repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  printf '#!/bin/sh\ntouch "%s"\ncat\n' "${BATS_TEST_TMPDIR}/program.marker" >"${BATS_TEST_TMPDIR}/program.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/program.sh"
+
+  # A driver name can hold the character that separates a key from its value.
+  git -C "${repo}" config filter.one.clean "${BATS_TEST_TMPDIR}/program.sh"
+  git -C "${repo}" config filter.one.required true
+  git -C "${repo}" config filter.two=2.process "${BATS_TEST_TMPDIR}/program.sh"
+  git -C "${repo}" config filter.two=2.required true
+  git -C "${repo}" config commit.gpgSign true
+  git -C "${repo}" config gpg.program "${BATS_TEST_TMPDIR}/program.sh"
+
+  fixture_create_commit "${repo}" ".gitattributes=*.one filter=one"$'\n'"*.two filter=two=2" "a.one=one" "b.two=two"
+
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/program.marker"
+
+  run git -C "${repo}" show HEAD:a.one
+  assert_success
+  assert_output "one"
+
+  # The filter stays in place for the git commands of the test.
+  echo "three" >"${repo}/c.one"
+  run git -C "${repo}" add c.one
+  assert_file_exists "${BATS_TEST_TMPDIR}/program.marker"
 }
 
 @test "fixture_create_commit with invalid arguments" {
