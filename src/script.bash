@@ -71,9 +71,10 @@ script_load_functions() {
 
   # 'eval' would record this file as the source of the functions, and
   # 'mock_function' would then refuse them as library functions. A loaded
-  # function called 'source' would run in place of the builtin.
+  # function can replace 'source' and 'builtin', but never '.', because its name
+  # is not supported.
   # shellcheck disable=SC1091 # The code comes from the here-string.
-  builtin source /dev/stdin <<<"${definitions}"
+  . /dev/stdin <<<"${definitions}"
 }
 
 ##

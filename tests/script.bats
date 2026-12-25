@@ -102,16 +102,17 @@ SCRIPT
   assert_output_contains "Function 'cat' cannot be mocked"
 }
 
-@test "script_load_functions loads after functions called 'eval' and 'source'" {
+@test "script_load_functions loads after functions that replace builtins" {
   create_script <<'SCRIPT'
 eval() { echo "loaded eval"; }
 source() { echo "loaded source"; }
+builtin() { echo "loaded builtin"; }
 target() { echo "target"; }
 SCRIPT
 
   # The subshell keeps the functions out of the test.
   (
-    script_load_functions "${script}" eval source
+    script_load_functions "${script}" eval source builtin
     script_load_functions "${script}" target
     [ "$(target)" = "target" ] || exit 1
     [ "$(source)" = "loaded source" ] || exit 1
