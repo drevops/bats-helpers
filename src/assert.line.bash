@@ -652,10 +652,12 @@ assert_line_count_not_matches_format_case() {
 _line_resolve_index() {
   local given="${1-}"
 
-  if ! [[ ${given} =~ ^-?[0-9]+$ ]]; then
-    flunk "Line index '${given}' is not an integer."
-    return 1
-  fi
+  case "${given#-}" in
+    '' | *[!0-9]*)
+      flunk "Line index '${given}' is not an integer."
+      return 1
+      ;;
+  esac
 
   local total="${#lines[@]}"
   local index
@@ -761,10 +763,12 @@ _line_participle() {
 #   1. count: Value to validate.
 ##
 _line_validate_count() {
-  if ! [[ ${1-} =~ ^[0-9]+$ ]]; then
-    flunk "Line count '${1-}' is not a non-negative integer."
-    return 1
-  fi
+  case "${1-}" in
+    '' | *[!0-9]*)
+      flunk "Line count '${1-}' is not a non-negative integer."
+      return 1
+      ;;
+  esac
 }
 
 ##

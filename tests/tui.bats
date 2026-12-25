@@ -763,3 +763,20 @@ controlling terminal'
   assert_failure
   assert_output_contains "Unable to run script 'tests/fixtures/tui_script.sh' in a pseudo-terminal: No module named 'termios'."
 }
+
+@test "The runners keep each conditional on 1 trace line" {
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  # The runner only checks that 'python3' exists, because the run is replaced.
+  mock_command "python3" >/dev/null
+
+  # shellcheck disable=SC2329
+  _tui_exec_pty() { printf '%s\n' "finished" "1" "1" "0" >"${2}"; }
+
+  BATS_HELPERS_TUI_TIMEOUT=$'1\n2' trace_run "${trace}" tui_run "one" 2>/dev/null
+  trace_run "${trace}" tui_run_pty $'first\nsecond' $'one\ntwo'
+
+  assert_trace_single_line "${trace}" '+ _tui_validate'
+  assert_trace_single_line "${trace}" '+ _tui_exec_pty '
+}
