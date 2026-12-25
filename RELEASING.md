@@ -93,7 +93,7 @@ The workflow publishes through npm [trusted publishing](https://docs.npmjs.com/t
 `@drevops/bats-helpers` is already on npm. To set up trusted publishing before the first release from the workflow:
 
 1. Check that `repository` in `package.json` points to this GitHub repository. npm compares it with the repository that runs the workflow.
-2. On [npmjs.com](https://www.npmjs.com/), open the package's **Settings** and add a trusted publisher for **GitHub Actions**. Enter the repository's owner and name, and `release-nodejs.yml` as the workflow filename.
+2. On [npmjs.com](https://www.npmjs.com/), open the package's **Settings** and add a trusted publisher for **GitHub Actions**. Enter the repository's owner and name, `release-nodejs.yml` as the workflow filename and `release` as the environment name. npm then accepts only a job that runs in the protected `release` environment.
 3. Under **Allowed actions**, allow direct publishing with `npm publish`. The workflow runs `npm publish`, and a new trusted publisher allows only `npm stage publish` by default.
 4. Delete any `NPM_TOKEN` secret under **Settings > Secrets and variables > Actions**. The workflow reads no npm token.
 
@@ -106,7 +106,7 @@ A release of this project starts on your machine, with `npm version`. Follow 2 r
 
 Before the first release, set up [release signing](#release-signing). To release a version:
 
-1. Optional: On the repository's **Releases** page, open the draft release and edit its notes.
+1. Optional: On the repository's **Releases** page, open the draft release and edit its notes. Edit only the notes, because `Release Node.js` removes files attached to the draft.
 2. On an up-to-date `main` with no uncommitted changes, set the version:
 
    ```bash

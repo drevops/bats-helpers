@@ -49,10 +49,11 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - invariants:
   - I1 Every workflow sets `permissions: {}` and each job grants only what it uses. Enforced: `.github/workflows/*.yml` `permissions`.
   - I2 Pull request code runs under the `pull_request` event, never `pull_request_target`. Enforced: `.github/workflows/test-shell.yml` `on`.
-  - I3 Every action and the kcov source are pinned to a full commit SHA, and the Alpine image to a digest. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT`.
+  - I3 Every action and the kcov source are pinned to a full commit SHA. The Alpine and Renovate images are pinned to a digest, and the linters to a checksum. The Scorecard action selects its image by tag. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT` and `Install linters`, `.github/workflows/update-dependencies.yml` `renovate-version`.
   - I4 Test dependencies come from a committed lockfile and install without lifecycle scripts. Enforced: `.github/workflows/test-shell.yml` `npm ci --ignore-scripts`.
   - I5 Checkout keeps its token out of the working tree. Enforced: `.github/workflows/test-shell.yml` `persist-credentials: false`.
   - I6 Only a manually started workflow uses the Renovate token. Enforced: `.github/workflows/update-dependencies.yml` `workflow_dispatch`.
+  - I50 A job that runs branch code holds no write permission, and a job that writes to pull requests skips `deps/` branches. Enforced: `.github/workflows/test-shell.yml` `test-shell` and `coverage-comment`, `.github/workflows/assign-author.yml` `if`.
 - sinks: running branch code, building kcov from source with `sudo make install`, writing pull request comments
 
 ### S2 Release
@@ -68,6 +69,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I11 Packing and publishing run no package lifecycle scripts. Enforced: `.github/workflows/release-nodejs.yml` `--ignore-scripts`.
   - I12 npm publishing uses trusted publishing, so no npm token is stored. Enforced: `.github/workflows/release-nodejs.yml` `id-token: write`.
   - I13 Release Drafter escapes pull request titles before they enter the release notes. Enforced: `.github/release-drafter.yml` `change-title-escapes`.
+  - I51 A version that is already on npm stops the release unless its integrity matches the built package. Enforced: `.github/workflows/release-nodejs.yml` `Publish to npm`.
+  - I52 The GitHub release is published only with the assets that the run built. Enforced: `.github/workflows/release-nodejs.yml` `Publish the release`.
 - sinks: `npm publish`, `gh release upload`, `gh release edit`, GPG signing
 
 ### S3 Mocks and steps
@@ -87,6 +90,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I39 Each recorded argument in suggested code is quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_suggest_quote`.
   - I40 A recorded argument can't add a status, output or side effect to a suggested step. Its `#` is escaped, and arguments that the step runner can't read back become `*`. Enforced: `src/mock.bash` `_mock_suggest_step_args`.
   - I41 A mock that stops the script under test signals only its own ancestors below the first BATS or `src/tui.py` process, and signals nothing when no ancestor is one. Enforced: `src/mock.bash` `_mock_strict_stop`.
+  - I53 The shim of an allowed command replaces a symlink at its path, and never writes through it. Enforced: `src/mock.bash` `mock_sandbox_allow`.
 - sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory, `kill` in `_mock_strict_stop`
 
 ### S4 Files and fixtures
@@ -98,7 +102,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I17 A fixture archive names only relative paths without `..`, `.` or empty components. Enforced: `src/fixture.bash` `_fixture_validate_path`.
   - I18 A fixture file is never written through a symlink below the fixture directory. Enforced: `src/fixture.bash` `_fixture_validate_target`.
   - I19 A backup path never contains a parent directory reference. Enforced: `src/file.bash` `file_backup_path`.
-  - I23 Every component of a backup path below the backup root is absent, or is owned by the current user and isn't a symlink. Enforced: `src/file.bash` `_file_validate_backup`.
+  - I23 Before a backup creates a directory or a file, every component of its path below the backup root is absent, or is owned by the current user and isn't a symlink. Enforced: `src/file.bash` `_file_validate_backup`.
   - I24 Backups are created under umask 077. Enforced: `src/file.bash` `file_add_var`.
   - I25 Git assertions run with the repository's file system monitor and hooks turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
   - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
@@ -116,7 +120,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - input: P4 controls the commands to run, the custom assertions to test, answers, templates with their patterns, test cases with their expected values and exit statuses, the functions to load from a script, the function a leak assertion calls, the names of the commands and platforms a test requires, and the names of the variables under a variable, array or leak assertion with the elements, keys and lengths to expect. P3 controls the text of that script, the text of a script whose commands are listed with the names that its comments declare, the output and exit status that assertions read, the values, keys and elements of those variables, the names and values of every shell variable that a leak assertion compares, the escape sequences that `string_strip_ansi` and `output_strip_ansi` parse, the terminal output that decides when an answer is typed, and the state files of a background process, which name the process group to signal.
 - invariants:
   - I20 Each cleanup command is stored with shell quoting, so its arguments run as they were registered. Enforced: `src/cleanup.bash` `cleanup_register`.
-  - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`.
+  - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Before evaluation, the opened file is checked too. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`, `cleanup_run`.
   - I28 The cleanup registry is created under umask 077. Enforced: `src/cleanup.bash` `cleanup_register`.
   - I29 ASCII control characters other than newline and tab are made visible in report values and in messages passed to `flunk` as arguments. Enforced: `src/assert.base.bash` `_report_escape_control`.
   - I44 A JSON path enters a `jq` program only when it matches a grammar of keys and indexes, which excludes string interpolation. Enforced: `src/assert.json.bash` `_json_validate_path`.
@@ -128,6 +132,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I47 A key name matches a fixed set, and any other answer is typed as literal bytes. Enforced: `src/tui.bash` `_tui_add_keys`.
   - I48 The process group of a pseudo-terminal command is signalled only before its leader is reaped, so a reused group is never signalled. Enforced: `src/tui.py` `terminate`.
   - I49 Listing the commands of a script never runs its text. Bash parses it under `set -n`, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
+  - I54 The fields of a pseudo-terminal report enter Bash arithmetic only when they hold nothing but digits. Enforced: `src/tui.bash` `tui_run_pty`.
 - sinks: command names that `script_list_commands` prints as the script spells them, which can hold slashes, `..` and glob characters, `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec` and `src/tui.py`, removing and writing the run's report in `BATS_TEST_TMPDIR`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 
 ## Global invariants
