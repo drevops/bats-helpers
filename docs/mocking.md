@@ -113,6 +113,8 @@ deploy "production"
 mock_assert_calls "notify 'production'"
 ```
 
+If sourcing the script would run it, load the functions with [`script_load_functions`](scripts.md#load-functions) instead.
+
 The second argument names the variable that receives the mock path. Call `mock_function` directly, never inside `$(...)` or under `run`: both use a subshell, where replacing the function has no effect on the test.
 
 `mock_function_restore` brings the original function back during the test. The recorded calls stay available:
