@@ -142,6 +142,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I49 Listing the commands of a script never runs its text. Bash parses it under `set -n`, which a loaded function called `set` can't replace, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
   - I60 The state files of an interactive script and of a background process are created anew, and never written through a symlink. Enforced: `src/tui.bash` `tui_run` and `_tui_exec`, `src/tui.py` `main`, `src/process.bash` `_process_record`.
   - I54 The fields of a pseudo-terminal report enter Bash arithmetic only when they hold nothing but digits. Enforced: `src/tui.bash` `tui_run_pty`.
+  - I64 An exit status assertion fails when `status` is unset, empty or holds a character that isn't a digit. Enforced: `src/assert.command.bash` `_command_assert_status_captured`.
 - sinks: command names that `script_list_commands` prints as the script spells them, which can hold slashes, `..` and glob characters, `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec` and `src/tui.py`, removing and writing the run's report in `BATS_TEST_TMPDIR`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 
 ## Global invariants
