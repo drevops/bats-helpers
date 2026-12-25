@@ -182,13 +182,15 @@ dataprovider_case() {
     return 1
   fi
 
+  local description
+  _dataprovider_register_case "${1-}"
+
   if [ "$#" -lt 2 ]; then
+    _dataprovider_fail_case "${description}" "malformed case"
     flunk "A test case requires a label and an expected value."
     return 1
   fi
 
-  local description
-  _dataprovider_register_case "${1}"
   shift
 
   _dataprovider_run_case "${description}" "" "$@"
@@ -234,8 +236,6 @@ dataprovider_case_status() {
   local description
   _dataprovider_register_case "${1-}"
 
-  # Errexit is off inside a cases function, so a non-zero return is lost when
-  # another case follows. Recording the failure still fails the run.
   if [ "$#" -lt 3 ]; then
     _dataprovider_fail_case "${description}" "malformed case"
     flunk "A test case with an exit status requires a label, an exit status and an expected value."
@@ -328,6 +328,9 @@ _dataprovider_run_case() {
 
 ##
 # Records a case as failed.
+#
+# Errexit is off inside a cases function, so a non-zero return is lost when
+# another case follows. Recording the failure still fails the run.
 #
 # Arguments:
 #   1. description: Description to report the case by.

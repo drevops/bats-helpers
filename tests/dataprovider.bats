@@ -77,8 +77,18 @@ provide_no_cases() {
   return 0
 }
 
-provide_case_without_expected() {
-  dataprovider_case "no expected value"
+provide_malformed() {
+  dataprovider_case "${malformed_args[@]}"
+}
+
+provide_malformed_before_valid() {
+  dataprovider_case "${malformed_args[@]}"
+  dataprovider_case "passes" 1 2 3
+}
+
+provide_malformed_before_failing() {
+  dataprovider_case "${malformed_args[@]}"
+  dataprovider_case "fails" 1 2 33
 }
 
 true_silently() {
@@ -425,11 +435,37 @@ provide_matrix_triples() {
   run dataprovider_run_cases "add_numbers" "provide_no_cases"
   assert_failure
   assert_output_contains "Cases function 'provide_no_cases' declared no test cases."
+}
 
-  run dataprovider_run_cases "add_numbers" "provide_case_without_expected"
+@test "dataprovider_case with invalid input" {
+  declare -a malformed_args=("bad")
+
+  run dataprovider_run_cases "add_numbers" "provide_malformed"
   assert_failure
   assert_output_contains "A test case requires a label and an expected value."
-  assert_output_contains "Cases function 'provide_case_without_expected' exited with a non-zero status."
+  assert_any_line "Error: Failed for set 'bad': malformed case"
+  assert_output_contains "Cases function 'provide_malformed' exited with a non-zero status."
+
+  run dataprovider_run_cases "add_numbers" "provide_malformed_before_valid"
+  assert_failure
+  assert_output_contains "A test case requires a label and an expected value."
+  assert_any_line "Error: Failed for set 'bad': malformed case"
+  assert_any_line "Failed sets: 'bad'"
+  assert_output_contains "Total failed test sets: 1"
+
+  run dataprovider_run_cases "add_numbers" "provide_malformed_before_failing"
+  assert_failure
+  assert_any_line "Error: Failed for set 'bad': malformed case"
+  assert_any_line "Error: Failed for set 'fails'"
+  assert_any_line "Failed sets: 'bad', 'fails'"
+  assert_output_contains "Total failed test sets: 2"
+
+  malformed_args=()
+  run dataprovider_run_cases "add_numbers" "provide_malformed_before_valid"
+  assert_failure
+  assert_output_contains "A test case requires a label and an expected value."
+  assert_any_line "Error: Failed for set 0: malformed case"
+  assert_output_contains "Total failed test sets: 1"
 }
 
 @test "dataprovider_case outside a runner" {
