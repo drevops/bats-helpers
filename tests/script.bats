@@ -119,6 +119,27 @@ SCRIPT
   )
 }
 
+@test "A loaded function does not replace the builtins that mock a function" {
+  create_script <<'SCRIPT'
+eval() { echo "loaded eval"; }
+source() { echo "loaded source"; }
+target() { echo "original"; }
+SCRIPT
+
+  # The subshell keeps the functions out of the test.
+  (
+    script_load_functions "${script}" eval source target
+
+    mock_function "target" mock_target
+    mock_set_output "${mock_target}" "mocked"
+    [ "$(target)" = "mocked" ] || exit 1
+
+    mock_function_restore "target"
+    [ "$(target)" = "original" ] || exit 1
+    ! shopt -q extglob || exit 1
+  )
+}
+
 @test "script_load_functions reads every form of a definition" {
   test_form() {
     printf '%s\n' 'echo "before"' "${1}" 'echo "after"' >"${BATS_TEST_TMPDIR}/form.sh"
