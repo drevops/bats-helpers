@@ -47,9 +47,6 @@
 # Globals:
 #   STEPS: Array of steps to process.
 #   BATS_HELPERS_STEPS_DEBUG: Set to '1' to enable debug output.
-#   RUN_STEPS_DEBUG: Deprecated name of the above.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 #
 # Outputs:
 #   STDOUT: The created mocks, in the 'setup' phase only.
@@ -60,10 +57,6 @@ steps_run() {
 
   local phase="${1:-${PHASE_ASSERT}}"
   local mocked_commands_var="${2-}"
-
-  if [ -z "${BATS_HELPERS_STEPS_DEBUG-}" ] && [ -n "${RUN_STEPS_DEBUG-}" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'RUN_STEPS_DEBUG' will be removed in v2.1. Use 'BATS_HELPERS_STEPS_DEBUG' instead." >&3
-  fi
 
   if [ -z "${STEPS+x}" ]; then
     flunk "STEPS array is empty."
@@ -116,8 +109,8 @@ steps_run() {
 
       _steps_debug_sub "PARSE: STARTED"
 
-      # A step is split with 'read', which stops at the first newline, so a step
-      # holding one would lose its status, output and side effect in silence.
+      # 'read' stops at the first newline, so a step that holds one would lose
+      # its status, output and side effect without an error.
       case "${item}" in
         *$'\n'*)
           flunk "A command step must be a single line. Continue a long step with '\\' and write a newline in the output as '\\n'."
@@ -318,21 +311,9 @@ _steps_debug_sub() {
 #
 # Globals:
 #   BATS_HELPERS_STEPS_DEBUG: Set to '1' to enable debug output.
-#   RUN_STEPS_DEBUG: Deprecated name of the above.
 ##
 _steps_debug_write() {
-  local debug="${BATS_HELPERS_STEPS_DEBUG:-${RUN_STEPS_DEBUG-}}"
-
-  if [ "${debug}" = "1" ]; then
+  if [ "${BATS_HELPERS_STEPS_DEBUG-}" = "1" ]; then
     echo "${1}${2}" >&3
   fi
-}
-
-##
-## Deprecated aliases, removed in v2.1.
-##
-
-run_steps() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'run_steps' will be removed in v2.1. Use 'steps_run' instead." >&3
-  steps_run "$@"
 }

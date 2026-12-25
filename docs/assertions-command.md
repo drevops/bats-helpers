@@ -1,6 +1,6 @@
 # Command assertions
 
-Assertions for a command run with `run` - its output, its exit status and its standard error.
+Assertions for the output, the exit status and the standard error of a command run with `run`.
 
 Source: [`src/assert.command.bash`](../src/assert.command.bash)
 
@@ -20,7 +20,7 @@ Use these after running a command with `run`.
 | `assert_output_matches_format`      | Asserts that output matches a format string          |
 | `assert_output_not_matches_format`  | Asserts that output does not match a format string   |
 
-The six `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively - `assert_output_contains_case`, `assert_output_not_matches_format_case` and so on. See [Match modes](match-modes.md).
+The 6 `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively - `assert_output_contains_case`, `assert_output_not_matches_format_case` and so on. See [Match modes](match-modes.md).
 
 ## Exit statuses
 
@@ -32,7 +32,7 @@ The six `contains`, `matches` and `matches_format` assertions each have a `_case
 | `assert_status_general_error`     | Asserts that a command exits with status `1`            |
 | `assert_status_command_not_found` | Asserts that a command exits with status `127`          |
 
-`assert_success` and `assert_failure` divide the world into zero and non-zero, which is not enough for a tool that separates a usage error from a runtime failure by exiting `2` rather than `1`. Assert the status itself:
+`assert_success` and `assert_failure` only tell zero from non-zero. Some tools exit with `2` for a usage error and with `1` for a runtime failure. To tell these apart, assert the status itself:
 
 ```bash
 run ./script.sh --nonsense
@@ -40,7 +40,7 @@ run ./script.sh --nonsense
 assert_status 2
 ```
 
-`assert_failure_status` covers both the failure and the status it failed with in one call:
+`assert_failure_status` also takes the expected output:
 
 ```bash
 run ./script.sh --nonsense
@@ -51,7 +51,7 @@ assert_failure_status 2 "Usage: script.sh [--verbose] <path>"
 
 ### Statuses that mean more than a failure
 
-Some statuses mean something other than the code under test deciding to fail, and all of them satisfy a bare `assert_failure` exactly as well as the intended error path does. Every report that prints a status names them:
+Some statuses mean that the shell failed to run the command or that a signal ended it. `assert_failure` passes on these too, so every report that prints a status names them:
 
 ```text
 -- Command exited with an unexpected status --
@@ -66,9 +66,15 @@ status : 137 (killed by SIGKILL)
 --
 ```
 
-A status of `126` is what a shell returns for a command it found but could not execute, and is named `command not executable`. A status of `127` is what it returns for a command it could not find, so a test that passes because the binary under test is missing is caught rather than counted. A status above `128` is how a shell reports a process a signal killed, and the signal is named from the running platform's own table. A program is free to exit with such a status of its own accord, so the name says which signal the number stands for, not that a signal was necessarily involved.
+The shell returns these statuses:
 
-Where a missing command *is* the expected outcome, assert it as such:
+- `126` for a command it found but couldn't run, named `command not executable`.
+- `127` for a command it couldn't find, named `command not found`.
+- Above `128` for a process that a signal ended. The signal name comes from the running platform.
+
+A program can also exit with such a status itself, so a signal name shows only what the number stands for.
+
+When a missing command is the expected outcome, assert it:
 
 ```bash
 # 'run -127' stops bats warning about the status it would otherwise read as a
@@ -80,7 +86,7 @@ assert_status_command_not_found
 
 ### Clean failures
 
-`assert_failure` passes on every status above, and a passing assertion prints no report. Use `assert_failure_clean` when the test expects the code under test to report an error on purpose:
+Use `assert_failure_clean` when the test expects the code under test to report an error on purpose:
 
 ```bash
 run ./script.sh --nonsense
@@ -97,7 +103,7 @@ status : 127 (command not found)
 --
 ```
 
-Prefer it over `assert_failure` for error-path tests, where a missing dependency or a crash would otherwise pass as the expected error. Keep `assert_failure` when any non-zero status is acceptable. A high status that matches no signal, such as `255`, passes. When the code under test exits with one of the rejected statuses on purpose, name it with `assert_failure_status`.
+Use it for error-path tests, where a missing dependency or a crash would otherwise pass as the expected error. Keep `assert_failure` when any non-zero status is acceptable. A high status that matches no signal, such as `255`, passes. When the code under test exits with one of the rejected statuses on purpose, name it with `assert_failure_status`.
 
 ## Standard error
 
@@ -113,9 +119,9 @@ Prefer it over `assert_failure` for error-path tests, where a missing dependency
 | `assert_stderr_empty`               | Asserts that a command wrote nothing to STDERR              |
 | `assert_stderr_captured`            | Asserts that STDERR was captured separately from the output |
 
-The six `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively. See [Match modes](match-modes.md).
+The 6 `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively. See [Match modes](match-modes.md).
 
-`run` merges STDERR into `$output`, so on its own it cannot tell which stream a message went to. Pass `--separate-stderr` to capture the two apart: `$output` then holds STDOUT alone, and the assertions above read the captured STDERR.
+`run` merges STDERR into `$output`. Pass `--separate-stderr` to capture the 2 streams apart. `$output` then holds only STDOUT, and the STDERR assertions read the captured STDERR:
 
 ```bash
 bats_require_minimum_version 1.13.0
@@ -131,15 +137,15 @@ bats_require_minimum_version 1.13.0
 
 Without a `bats_require_minimum_version` declaration of `1.5.0` or newer, bats-core prints a `BW02` warning for every `run` that carries a flag.
 
-Each of these assertions fails when `--separate-stderr` is missing, instead of comparing against a value that was never captured:
+Each of these assertions fails when `--separate-stderr` is missing:
 
 ```text
 Stderr was not captured. Run the command with 'run --separate-stderr'.
 ```
 
-The check matters most for `assert_stderr_empty`, which would otherwise pass for a command that did write to STDERR - the stream having simply never been captured. Use `assert_stderr_captured` to make the same check on its own.
+Use `assert_stderr_captured` to make the same check on its own.
 
-A captured STDERR that is not empty becomes a row of the reports the exit status assertions raise, so a command that failed shows why rather than only that it did:
+When the captured STDERR has text, the exit status assertions add it to their reports, so you can see why the command failed:
 
 ```text
 -- Command failed --
@@ -149,7 +155,7 @@ stderr : Error: config file not found
 --
 ```
 
-A capture lives only until the next `run`: a plain one clears `$stderr`, so the assertions always read the most recent `run --separate-stderr`. Pass the option to the `run` whose STDERR is being asserted on, and assert directly after it.
+The next plain `run` clears `$stderr`. Pass `--separate-stderr` to the `run` whose STDERR you check, and assert directly after it.
 
 ## Escape sequences
 
@@ -157,7 +163,7 @@ A capture lives only until the next `run`: a plain one clears `$stderr`, so the 
 |---------------------|-----------------------------------------------------------------|
 | `output_strip_ansi` | Removes ANSI escape sequences from the result of the last `run` |
 
-Coloured output has invisible escape sequences between its characters, so an assertion can fail on text that looks identical on screen. Call `output_strip_ansi` after `run` to assert on the plain text:
+Colored output has invisible escape sequences between its characters, so an assertion can fail on text that looks identical on screen. Call `output_strip_ansi` after `run` to assert on the plain text:
 
 ```bash
 run ./script.sh --color
@@ -169,6 +175,6 @@ assert_output_contains "Error: file not found"
 
 It rewrites `$output` and rebuilds `$lines` from it, and does the same for `$stderr` and `$stderr_lines` when the command was run with `--separate-stderr`. The exit status stays as it was. The sequences it removes are those [`string_strip_ansi`](assertions-string.md#string-utilities) removes.
 
-The result is what `run` would have captured from a command that printed plain text. Trailing newlines are trimmed, and a line that held nothing but sequences is left out of `$lines`. After `run --keep-empty-lines`, both are kept. `run` doesn't record that option, so it's recognised by an empty line or a trailing newline in the captured text, and output with neither is treated as captured without it.
+The result is what `run` would have captured from a command that printed plain text. Trailing newlines are trimmed, and a line that held only sequences is left out of `$lines`. After `run --keep-empty-lines`, both are kept. `run` doesn't record that option, so `output_strip_ansi` recognizes it by an empty line or a trailing newline in the captured text. Without either, it treats the output as captured without the option.
 
-No assertion strips anything on its own, so a test that checks the colours themselves asserts on the original output by not calling the helper.
+Assertions read the output as it was captured. To check the colors themselves, assert on the output before you call `output_strip_ansi`.

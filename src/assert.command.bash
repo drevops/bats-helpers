@@ -32,40 +32,14 @@ assert_success() {
 # Asserts that the last command failed.
 #
 # Arguments:
-#   1. --status expected: Exact exit status to assert on, as two arguments.
-#      Optional, recognised only in first position. Deprecated, use
-#      'assert_failure_status' instead.
-#   2. output: Exact output to additionally assert on. Optional.
+#   1. output: Exact output to additionally assert on. Optional.
 #
 # Globals:
 #   status: Exit status of the last 'run' call.
 #   output: Output captured by the last 'run' call.
 #   stderr: Standard error captured by the last 'run --separate-stderr' call.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 ##
 assert_failure() {
-  local expected=""
-
-  if [ "${1-}" = "--status" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_failure --status' will be removed in v2.1. Use 'assert_failure_status' instead." >&3
-
-    if [ "$#" -lt 2 ]; then
-      flunk "Option '--status' requires an exit status."
-      return 1
-    fi
-
-    _command_validate_status "${2}" || return 1
-
-    if [ "${2}" -eq 0 ]; then
-      flunk "A failure cannot have exit status 0. Use 'assert_success' instead."
-      return 1
-    fi
-
-    expected="${2}"
-    shift 2
-  fi
-
   # shellcheck disable=SC2154
   if [ "${status-}" -eq 0 ]; then
     local -a rows=()
@@ -74,10 +48,6 @@ assert_failure() {
 
     format_error "Command succeeded, but should have failed" "${rows[@]}" | flunk
     return 1
-  fi
-
-  if [ -n "${expected}" ]; then
-    assert_status "${expected}" || return 1
   fi
 
   if [ "$#" -gt 0 ]; then
@@ -216,8 +186,8 @@ _command_validate_status() {
 # Prints what an exit status means when it means more than a failure.
 #
 # A shell returns 126 for a command it could not execute and 127 for a command
-# it could not find. A status above 128 is how it reports a process a signal
-# killed rather than one that chose its own status.
+# it could not find. It returns a status above 128 for a process that a signal
+# killed.
 #
 # Arguments:
 #   1. status: Exit status to look up.
@@ -246,7 +216,7 @@ _command_status_meaning() {
   if [ "${signal}" -ge 1 ]; then
     local name
     # A number the platform does not name is not one of its signals, so the
-    # status is left to stand for itself rather than named as one.
+    # status has no meaning to report.
     if name="$(kill -l "${signal}" 2>/dev/null)" && [ -n "${name}" ]; then
       printf 'killed by SIG%s\n' "${name}"
       return 0
@@ -552,10 +522,9 @@ assert_output_not_matches_format_case() {
 ##
 # Asserts that standard error was captured separately from the output.
 #
-# Only 'run --separate-stderr' populates 'stderr'. The check is that the
-# variable is set rather than that it holds text, so that a command which wrote
-# nothing to standard error is told apart from one whose standard error was
-# never captured at all.
+# Only 'run --separate-stderr' populates 'stderr'. The check tests that the
+# variable is set, not that it holds text, because a command can write nothing
+# to a captured standard error.
 #
 # Globals:
 #   stderr: Standard error captured by the last 'run --separate-stderr' call.

@@ -16,20 +16,9 @@
 # Globals:
 #   BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED: Set to '1' to enable the
 #     export. Anything else makes this function a no-op.
-#   BATS_FIXTURE_EXPORT_CODEBASE_ENABLED: Deprecated name of the above.
-#   BATS_HELPERS_DEPRECATION_QUIET: Non-empty suppresses this library's
-#     deprecation notices.
 ##
 fixture_export_codebase() {
-  local enabled
-  if [ -n "${BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED-}" ]; then
-    enabled="${BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED}"
-  elif [ -n "${BATS_FIXTURE_EXPORT_CODEBASE_ENABLED-}" ]; then
-    [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'BATS_FIXTURE_EXPORT_CODEBASE_ENABLED' will be removed in v2.1. Use 'BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED' instead." >&3
-    enabled="${BATS_FIXTURE_EXPORT_CODEBASE_ENABLED}"
-  fi
-
-  if [ "${enabled-}" != "1" ]; then
+  if [ "${BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED-}" != "1" ]; then
     return
   fi
 
@@ -207,9 +196,8 @@ fixture_assert_dir() {
     expected="${expected}${path}"$'\n'
     target="${dir}/${path}"
 
-    # The listing decides what the directory holds, so a symlink standing where
-    # the archive names a regular file is a difference rather than something to
-    # read through.
+    # Only the listing is checked, so a symlink in place of a regular file is a
+    # difference and is not followed.
     if ! _fixture_list_holds "${actual}" "${path}"; then
       if [ -L "${target}" ]; then
         summary="${summary}not a regular file: ${path}"$'\n'
@@ -589,9 +577,8 @@ _fixture_list_files() {
   local -a files=()
   local file
 
-  # The walk runs in a process substitution, where its exit status is out of
-  # reach, so a failure is signalled in band with an empty record - a shape no
-  # path printed below '.' can take.
+  # The exit status of a process substitution is not available, so the walk
+  # reports a failure as an empty record. A path below '.' is never empty.
   while IFS= read -r -d '' file; do
     if [ -z "${file}" ]; then
       flunk "Unable to list the files of fixture directory '${dir}'."
@@ -656,9 +643,9 @@ _fixture_validate_path() {
 ##
 # Validates that no component of a path below a directory is a symlink.
 #
-# A path is validated against what is already on disk, rather than against the
-# archive, because a symlink left by an earlier fixture or by the code under
-# test would send the write outside the directory.
+# The path is validated against the files on disk, because a symlink left by an
+# earlier fixture or by the code under test would send the write outside the
+# directory.
 #
 # Arguments:
 #   1. dir: Directory the path is relative to.
@@ -695,8 +682,8 @@ _fixture_validate_target() {
 ##
 # Reports whether a newline-delimited list holds a path.
 #
-# The list is matched as text rather than held as an array, so that a path of
-# '@' or '*' stays an ordinary value instead of becoming a subscript.
+# The list is matched as text, because a path of '@' or '*' would act as a
+# subscript of an array.
 #
 # Arguments:
 #   1. list: Newline-delimited list, opened and closed by a newline.

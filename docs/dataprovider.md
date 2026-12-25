@@ -1,6 +1,6 @@
 # Data provider
 
-Run one function over many test cases (aka "data provider").
+Run 1 function over many test cases.
 
 Source: [`src/dataprovider.bash`](../src/dataprovider.bash)
 
@@ -16,13 +16,17 @@ Source: [`src/dataprovider.bash`](../src/dataprovider.bash)
 |--------------|--------------------|----------------------------------------------------------------------------------------------------|
 | `TEST_CASES` | `dataprovider_run` | Array of test cases, each row ending with its expected value. Declared with `declare -a` above the call |
 
-There are three forms. Reach for the **flat array** when every case has the same shape and reads well as a table. Reach for **declared cases** when a case needs a name, when arity differs between cases, when a value is empty or holds spaces, tabs or newlines, or when a case checks the [exit status and the output](#exit-status-and-output) together. Reach for the **matrix** when the cases are every combination of two or more value lists.
+Pick the form that matches your cases:
 
-Every form runs the function under test with `run` and then applies an assertion to the case's expected value, so any single-argument assertion in this library is a valid choice: `assert_output`, `assert_output_matches`, `assert_status`, `assert_output_not_contains`, and so on. The default is `assert_output_contains`.
+- **Flat array**: every case has the same shape and reads well as a table.
+- **Declared cases**: a case needs a name, the number of arguments differs, or a value is empty or holds spaces, tabs or newlines. This form can also check the [exit status and the output](#exit-status-and-output) together.
+- **Matrix**: the cases are every combination of 2 or more value lists.
+
+Every form runs the function under test with `run`, then passes the expected value of the case to an assertion. The default is `assert_output_contains`. Any assertion that takes 1 argument works, such as `assert_output` or `assert_status`.
 
 ## Flat array
 
-`TEST_CASES` holds every case end to end, `args_per_row` says how wide a row is, and the last column of each row is the expected value:
+`TEST_CASES` holds the cases as rows, one after another. `args_per_row` sets the number of values in a row, including the expected value at the end:
 
 ```bash
 # Function to test.
@@ -40,16 +44,16 @@ add_numbers() {
 }
 ```
 
-A failure names the rows that broke by their zero-based index:
+A failure names the rows that failed by their zero-based index:
 
 ```text
 Failed sets (0-based): 1, 3
 Total failed test sets: 2
 ```
 
-An expected value must not be empty here, because in a fixed-width table an empty last column is how a short row shows up. Use declared cases for a case whose expected value is genuinely empty.
+An expected value can't be empty here, because an empty last column usually means that a row is too short. Use declared cases for a case whose expected value is empty.
 
-Pass an assertion as the third argument to check something other than containment:
+Pass an assertion as the third argument to replace the default:
 
 ```bash
 declare -a TEST_CASES=(
@@ -60,7 +64,7 @@ dataprovider_run "add_numbers" 3 "assert_output"
 
 ## Declared cases
 
-A function declares one case per `dataprovider_case` call. Each call states its own arity, and the values never leave the argument list, so empty values and values holding spaces, tabs or newlines need no quoting:
+A function declares 1 case with each `dataprovider_case` call. Each call can have a different number of arguments, and a value can be empty or hold spaces, tabs or newlines:
 
 ```bash
 # Function to test.
@@ -81,7 +85,7 @@ provide_cases() {
 }
 ```
 
-The label is what a failure names, so nothing has to be counted to find the case that broke:
+A failure names the case by its label:
 
 ```text
 Error: Failed for set 'an empty argument'
@@ -92,7 +96,7 @@ Total failed test sets: 1
 
 ## Exit status and output
 
-`dataprovider_case` checks 1 expected value, so a function that prints the right error and exits with `0` passes. `dataprovider_case_status` takes the expected exit status after the label and checks it together with the output:
+`dataprovider_case` ignores the exit status when it checks the output. `dataprovider_case_status` takes the expected exit status after the label and checks it together with the output:
 
 ```bash
 # Function to test.
@@ -117,7 +121,7 @@ provide_cases() {
 }
 ```
 
-The output is checked with the assertion chosen for the run, so choose one that reads the output. Both checks always run, and a failure says whether the status, the output or both were wrong:
+The third argument of `dataprovider_run_cases` checks the output, so pass an assertion that reads the output. Both checks always run, and a failure says whether the status, the output or both were wrong:
 
 ```text
 Error: Failed for set 'accepts a number': unexpected output
@@ -129,11 +133,11 @@ Total failed test sets: 2
 
 The status is an integer between 0 and 255. A call with an invalid or missing status fails the run and is reported as a `malformed case`.
 
-A cases function can mix both kinds of call, and `dataprovider_case` leaves the status unchecked. `dataprovider_case_status` also works in the function that a [matrix](#matrix) calls for each combination.
+A cases function can use both `dataprovider_case` and `dataprovider_case_status`. `dataprovider_case_status` also works in the function that a [matrix](#matrix) calls for each combination.
 
 ## Matrix
 
-`dataprovider_matrix` expands value lists into their cartesian product and hands each combination to a function, which turns it into a case. That is where the label and the expected value are derived from the combination rather than repeated for it:
+`dataprovider_matrix` passes every combination of the value lists to a function. The function turns the combination into a case, with a label and an expected value built from it:
 
 ```bash
 # Function to test.
@@ -157,6 +161,6 @@ provide_cases() {
 }
 ```
 
-That runs six cases in the order `literal 0`, `literal 1`, `regex 0`, `regex 1`, `format 0`, `format 1` - the last list varies fastest, so they arrive in the order a written-out table would list them.
+This runs 6 cases in the order `literal 0`, `literal 1`, `regex 0`, `regex 1`, `format 0`, `format 1`. The last list varies fastest.
 
-Lists are passed by name rather than by value, because separating them inside one argument list would need a separator and any separator is also a value a list is entitled to hold. A list that is empty is an error rather than an empty product, since a provider that expands to nothing runs nothing and would otherwise pass.
+Pass the lists by name. An empty list is an error, because it would produce no cases and the test would pass without checking anything.

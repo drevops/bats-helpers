@@ -8,9 +8,8 @@
 # Runs a command until it succeeds.
 #
 # The command is re-run until it exits zero, until the attempt count is spent or
-# until the deadline is reached, whichever comes first. Nothing is waited for
-# before the first attempt or after the last one, so a condition that is already
-# true costs no delay at all.
+# until the deadline is reached, whichever comes first. There is no delay before
+# the first attempt or after the last one.
 #
 # Each attempt runs in a subshell with its output captured, the way 'run' does,
 # so 'set -e' does not apply inside it and a variable an attempt sets does not
@@ -74,9 +73,8 @@ retry_run() {
     return 1
   fi
 
-  # A name that does not resolve fails every attempt with the same status, so
-  # retrying it only delays the report of something that was wrong from the
-  # start. A command that is expected to appear is probed for by a function.
+  # A name that does not resolve fails every attempt, so retrying it only delays
+  # the report. To wait for a command to appear, probe for it in a function.
   if ! command -v "${command_name}" >/dev/null 2>&1; then
     flunk "Command '${command_name}' is not a valid command."
     return 1
@@ -98,7 +96,7 @@ retry_run() {
   BATS_HELPERS_RETRY_ELAPSED=0
 
   # 'SECONDS' is the only clock available across the Bash versions the library
-  # supports, which is why the deadline is counted in whole seconds.
+  # supports, so the deadline is counted in whole seconds.
   local start="${SECONDS}"
   local last_status
   local deadline_reached=0
@@ -112,8 +110,8 @@ retry_run() {
     BATS_HELPERS_RETRY_ELAPSED=$((SECONDS - start))
 
     if [ "${last_status}" -eq 0 ]; then
-      # A test that quietly degrades to a fourth attempt reads as a healthy one
-      # unless the run says otherwise.
+      # Without a notice, a test that needs more attempts than before looks
+      # unchanged.
       [ "${BATS_HELPERS_RETRY_ATTEMPTS}" -eq 1 ] || echo "Retried: '${command_name}' succeeded on attempt ${BATS_HELPERS_RETRY_ATTEMPTS} of ${attempts} after ${BATS_HELPERS_RETRY_ELAPSED} seconds." >&3
 
       return 0

@@ -276,7 +276,6 @@ bats_require_minimum_version 1.13.0
 
 @test "mock_get_call_user reports the calling user" {
   unset BATS_HELPERS_MOCK_USER
-  unset _USER
   mock_curl="$(mock_command "curl")"
 
   curl example.com
@@ -396,7 +395,6 @@ bats_require_minimum_version 1.13.0
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run _mock_prepare_tmp
   BATS_TEST_TMPDIR="${original}"
@@ -409,7 +407,6 @@ bats_require_minimum_version 1.13.0
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run mock_create
   BATS_TEST_TMPDIR="${original}"
@@ -428,7 +425,6 @@ bats_require_minimum_version 1.13.0
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run _mock_paths
   BATS_TEST_TMPDIR="${original}"
@@ -447,7 +443,6 @@ bats_require_minimum_version 1.13.0
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run _mock_names
   BATS_TEST_TMPDIR="${original}"
@@ -1784,7 +1779,7 @@ EOF
   mock_spec_set_output "${other}" "clean"
 
   run git push
-  assert_failure --status 3
+  assert_failure_status 3
   assert_output "rejected"
   assert_file_exists "${BATS_TEST_TMPDIR}/pushed"
 
@@ -1855,11 +1850,11 @@ EOF
   mock_spec_set_status "${spec}" 4
 
   run git status
-  assert_failure --status 4
+  assert_failure_status 4
   assert_output "first call output"
 
   run git status
-  assert_failure --status 4
+  assert_failure_status 4
   assert_output "default output"
 }
 
@@ -1971,7 +1966,7 @@ EOF
   # 'run -127' stops bats warning about the status it would otherwise read as a
   # mistake in the test.
   run -127 definitely_not_a_real_command
-  assert_failure --status 127
+  assert_failure_status 127
   assert_output_contains "is not available to forward to"
 }
 
@@ -2515,7 +2510,7 @@ strict_stop_run() {
   run -127 definitely_not_a_real_command
   mock_sandbox_disable
 
-  assert_failure --status 127
+  assert_failure_status 127
   assert_output_contains "Command 'definitely_not_a_real_command' is not mocked and the mock sandbox is enabled"
 }
 
@@ -2526,8 +2521,8 @@ strict_stop_run() {
 
   curl --version
 
-  # 'diff', 'cat' and 'sed' back these three, so passing here is what proves the
-  # commands the library itself runs stayed available.
+  # These assertions run 'diff', 'cat' and 'sed', so they pass only when the
+  # commands of the library stay available.
   mock_assert_calls "curl '--version'"
   mock_verify
 
@@ -2655,7 +2650,7 @@ FIXTURE
   mock_sandbox_enable
 
   run -127 basename "${BATS_TEST_TMPDIR}/real.txt"
-  assert_failure --status 127
+  assert_failure_status 127
 
   mock_sandbox_allow "basename"
 
@@ -2710,7 +2705,7 @@ FIXTURE
 
   # The handler is gone, so the shell reports the failed lookup in its own words.
   run -127 definitely_not_a_real_command
-  assert_failure --status 127
+  assert_failure_status 127
   assert_output_not_contains "the mock sandbox is enabled"
 
   run mock_sandbox_disable
@@ -2758,7 +2753,7 @@ FIXTURE
 @test "_mock_sandbox_deny" {
   # Without a report to write to, the diagnostic still names the command.
   run -127 _mock_sandbox_deny "curl"
-  assert_failure --status 127
+  assert_failure_status 127
   assert_output_contains "Command 'curl' is not mocked and the mock sandbox is enabled"
 
   mock_sandbox_enable
@@ -2766,7 +2761,7 @@ FIXTURE
   run -127 _mock_sandbox_deny "curl"
   mock_sandbox_disable
 
-  assert_failure --status 127
+  assert_failure_status 127
 
   run mock_sandbox_report 'denied'
   assert_success
@@ -2840,7 +2835,7 @@ FIXTURE
   run -127 "${script}"
   mock_sandbox_disable
 
-  assert_failure --status 127
+  assert_failure_status 127
   assert_output_contains "Command 'definitely_not_a_real_command' is not mocked and the mock sandbox is enabled"
 
   run mock_sandbox_report 'denied'
@@ -2859,7 +2854,7 @@ FIXTURE
   mock_sandbox_enable
 
   run -127 basename "${BATS_TEST_TMPDIR}/real.txt"
-  assert_failure --status 127
+  assert_failure_status 127
   assert_output_contains "is not available to forward to"
 
   mock_sandbox_allow "basename"
@@ -3412,7 +3407,6 @@ calls    : curl 'first'
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run _mock_log_path
   BATS_TEST_TMPDIR="${original}"
@@ -3425,7 +3419,6 @@ calls    : curl 'first'
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run mock_assert_calls "curl 'example.com'"
   BATS_TEST_TMPDIR="${original}"
@@ -3881,7 +3874,6 @@ $(mock_log_suggest "calls")"
   local original="${BATS_TEST_TMPDIR}"
 
   BATS_HELPERS_MOCK_TMPDIR=""
-  BATS_MOCK_TMPDIR=""
   BATS_TEST_TMPDIR=""
   run mock_log_suggest
   BATS_TEST_TMPDIR="${original}"

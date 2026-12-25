@@ -667,8 +667,8 @@ _line_resolve_index() {
     index=$((10#${given}))
   fi
 
-  # An out-of-range index would otherwise compare against an empty string,
-  # which reads as an ordinary mismatch and hides where the fault is.
+  # An out-of-range index would otherwise compare against an empty string and
+  # be reported as an ordinary mismatch.
   if [ "${index}" -lt 0 ] || [ "${index}" -ge "${total}" ]; then
     flunk "Line index '${given}' is out of range for output with $(_report_plural_lines "${total}")."
     return 1
@@ -699,9 +699,7 @@ _line_label() {
 ##
 # Prints the lines around one line, with that line marked.
 #
-# The mark overwrites the indent instead of being inserted, so every line stays
-# in the same column and the marked one can still be read against its
-# neighbours.
+# The mark overwrites the indent, so every line stays in the same column.
 #
 # Arguments:
 #   1. index: Offset of the line to mark.
@@ -798,8 +796,8 @@ _line_match_indices() {
     pattern_mode="regex"
   fi
 
-  # Checked once against an empty string, so that an unusable expression is
-  # reported even when there is no line for it to be tried against.
+  # The empty string makes an unusable expression fail even when there are no
+  # lines to match.
   local match_status=0
   string_match "" "${pattern}" "${pattern_mode}" "${case_sensitive}" "anywhere" || match_status=$?
 
@@ -969,8 +967,8 @@ _line_assert_index_equal() {
   local title
   local -a rows=("line" "$(_line_label "${given}" "${index}")")
 
-  # The line the assertion asked for is what it was compared against, so a
-  # failed comparison names both sides; a negated one has only the one value.
+  # A failed comparison reports both values. In a negated one they are equal, so
+  # only 1 is reported.
   if [ "${negate}" = "1" ]; then
     title="Line equals string, but should not"
     rows+=("string" "${expected}")

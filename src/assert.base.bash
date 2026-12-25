@@ -48,11 +48,9 @@ flunk() {
 ##
 # Formats a failure report as a decorated block of aligned rows.
 #
-# A row whose value spans lines switches every row to a labelled form carrying
-# its line count, so that two values stay comparable rather than one of them
-# collapsing onto a single line and the other not. Rows keyed 'expected' and
-# 'actual' are replaced by a unified diff of the two once either of them spans
-# lines.
+# When a value spans lines, every row switches to a labelled form with its line
+# count, so 2 values always have the same layout. Rows keyed 'expected' and
+# 'actual' are replaced by a unified diff when either value spans lines.
 #
 # Arguments:
 #   1. title: Short summary naming what went wrong.
@@ -113,8 +111,8 @@ format_error() {
     shift 2
   done
 
-  # Two values that each fit on a line are already comparable as rows, so a diff
-  # is what makes the mismatch readable only once either of them spans lines.
+  # 2 single-line values are readable as rows, so the diff is used only when
+  # either value spans lines.
   local diffable=0
   if [ "${expected_index}" -ge 0 ] && [ "${actual_index}" -ge 0 ]; then
     case "${values[expected_index]}${values[actual_index]}" in
@@ -167,11 +165,9 @@ format_error() {
 ##
 # Marks where a failure starts and ends.
 #
-# A run prints the output of the code under test as well as its own, so a
-# failure has to be findable in a wall of text that is mostly not about it. The
-# banner is deliberately louder than anything either side of it, and it wraps
-# the stack trace as well as the report so that nothing of the failure falls
-# outside the two markers.
+# A run also prints the output of the code under test, so the banner makes a
+# failure easy to find. It wraps the stack trace as well as the report, so the
+# whole failure is between the 2 markers.
 #
 # Arguments:
 #   1. body: Failure to wrap.
@@ -263,8 +259,7 @@ _report_diff() {
     options+=(--color=always)
   fi
 
-  # A difference is what this function is called to render, and 'diff' reports
-  # one with a non-zero status.
+  # 'diff' exits with a non-zero status when it finds the difference to render.
   diff "${options[@]}" <(printf '%s\n' "${1}") <(printf '%s\n' "${2}") || true
 }
 
@@ -348,9 +343,8 @@ _report_diff_color_supported() {
 ##
 # Prints where the failing assertion was called from.
 #
-# The frames of the library itself and of bats-core are left out, so that a
-# failure raised several calls deep inside a helper still names the line of the
-# consumer's own code that reached it.
+# The frames of the library and of bats-core are left out, so a failure raised
+# deep inside a helper still names the line of the consumer's code.
 #
 # Globals:
 #   BATS_ROOT: Installation directory of bats-core, whose frames are skipped.
@@ -368,8 +362,7 @@ _report_stack_trace() {
   for ((i = 1; i < ${#FUNCNAME[@]}; i++)); do
     source="${BASH_SOURCE[i + 1]-}"
 
-    # The outermost frame is entered from the command line rather than from a
-    # file, and there is nothing above it to walk to.
+    # The outermost frame has no source file.
     [ -z "${source}" ] && break
 
     if [[ ${source} == "${root}"/* ]]; then
@@ -433,8 +426,8 @@ _report_normalize_paths_in_place() {
   for name in BATS_TEST_TMPDIR BATS_FILE_TMPDIR BATS_SUITE_TMPDIR BATS_RUN_TMPDIR PWD HOME; do
     value="${!name-}"
 
-    # The root directory is a prefix of every path, so rewriting it would leave
-    # nothing readable behind.
+    # The root directory is a prefix of every path, so rewriting it would make
+    # every path unreadable.
     if [ -z "${value}" ] || [ "${value}" = "/" ]; then
       continue
     fi

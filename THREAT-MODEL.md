@@ -102,8 +102,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I24 Backups are created under umask 077. Enforced: `src/file.bash` `file_add_var`.
   - I25 Git assertions run with the repository's file system monitor and hooks turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
   - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
-  - I30 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
-  - I31 A git fixture runs no hooks. Enforced: `src/fixture.bash` `_fixture_git` `core.hooksPath`.
+  - I42 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
+  - I43 A git fixture runs no hooks. Enforced: `src/fixture.bash` `_fixture_git` `core.hooksPath`.
   - I32 A snapshot is written only in update mode, below `__snapshots__` beside the test file, and never through a symlink there. Enforced: `src/assert.snapshot.bash` `_snapshot_write`.
   - I33 The record of the snapshots a test used is read or appended to only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/assert.snapshot.bash` `_snapshot_assert`.
   - I34 The directory of an isolated environment is created with mode 700 at a fixed path below the test sandbox, and a symlink in its place is removed, not followed. Enforced: `src/env.bash` `_env_prepare_dir`.
@@ -119,15 +119,15 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`.
   - I28 The cleanup registry is created under umask 077. Enforced: `src/cleanup.bash` `cleanup_register`.
   - I29 ASCII control characters other than newline and tab are made visible in report values and in messages passed to `flunk` as arguments. Enforced: `src/assert.base.bash` `_report_escape_control`.
-  - I32 A JSON path enters a `jq` program only when it matches a grammar of keys and indexes, which excludes string interpolation. Enforced: `src/assert.json.bash` `_json_validate_path`.
-  - I33 A process name can't leave the process directory of the test, which is created under umask 077. The directory is used only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/process.bash` `_process_dir`, `process_start`.
+  - I44 A JSON path enters a `jq` program only when it matches a grammar of keys and indexes, which excludes string interpolation. Enforced: `src/assert.json.bash` `_json_validate_path`.
+  - I45 A process name can't leave the process directory of the test, which is created under umask 077. The directory is used only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/process.bash` `_process_dir`, `process_start`.
   - I35 A value under a number assertion enters Bash arithmetic only when it holds nothing but a sign, digits and 1 dot, so it's never evaluated as an expression. Enforced: `src/assert.number.bash` `_number_normalize`.
   - I36 Only the name of an array under an array or leak assertion enters `eval`, after it is checked to be a plain identifier, so keys and elements never run as code. Enforced: `src/assert.variable.bash` `_variable_validate_name`, `_array_load`.
-  - I37 Loading functions from a script evaluates only the definitions of the named functions, and Bash parses the rest without running it. Enforced: `src/script.bash` `_script_read_definition`, `_script_parse`.
+  - I46 Loading functions from a script evaluates only the definitions of the named functions, and Bash parses the rest without running it. Enforced: `src/script.bash` `_script_read_definition`, `_script_parse`.
   - I38 The name of a function to load matches a fixed character set. Enforced: `src/script.bash` `script_load_functions`.
-  - I39 A key name matches a fixed set, and any other answer is typed as literal bytes. Enforced: `src/tui.bash` `_tui_add_keys`.
-  - I40 The process group of a pseudo-terminal command is signalled only before its leader is reaped, so a reused group is never signalled. Enforced: `src/tui.py` `terminate`.
-  - I41 Listing the commands of a script never runs its text. Bash parses it under `set -n`, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
+  - I47 A key name matches a fixed set, and any other answer is typed as literal bytes. Enforced: `src/tui.bash` `_tui_add_keys`.
+  - I48 The process group of a pseudo-terminal command is signalled only before its leader is reaped, so a reused group is never signalled. Enforced: `src/tui.py` `terminate`.
+  - I49 Listing the commands of a script never runs its text. Bash parses it under `set -n`, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
 - sinks: command names that `script_list_commands` prints as the script spells them, which can hold slashes, `..` and glob characters, `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec` and `src/tui.py`, removing and writing the run's report in `BATS_TEST_TMPDIR`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 
 ## Global invariants

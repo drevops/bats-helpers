@@ -18,17 +18,17 @@ Source: [`src/fixture.bash`](../src/fixture.bash)
 |------------------------------------------------|---------------------------|---------------------------------------------------------------------------|
 | `BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED` | `fixture_export_codebase` | Set to `1` to enable the export; anything else makes the function a no-op |
 
-`fixture_export_codebase` is a no-op unless `BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED` is set to `1`, so an expensive export can be enabled per suite rather than per call:
+`fixture_export_codebase` takes a destination directory and, optionally, the repository to export. The default is the current directory. An export can be slow, so the function does nothing until you turn it on for the suite:
 
 ```bash
 export BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED=1
 ```
 
-The export runs any content filter the repository configures, as Git LFS needs, so use it only on a repository you trust.
+The export runs the content filters of the repository, which are commands that its git configuration names. Use it only on a repository you trust.
 
 ## Fixture trees
 
-`fixture_create_dir` builds a whole file tree from a plain-text archive read from STDIN, so the shape of the fixture is visible in the test rather than reconstructed from a run of `mkdir` and `echo` calls. Fed from a quoted here-document, the content passes through byte for byte: nothing is expanded, and nothing needs escaping apart from a line that would itself read as a marker:
+`fixture_create_dir` builds a file tree from a plain-text archive on STDIN, so the test shows the whole fixture. Quote the here-document delimiter to keep the content exactly as written:
 
 ```bash
 fixture_create_dir "${dir}" <<'FIXTURE'
@@ -44,9 +44,9 @@ FOO=bar
 FIXTURE
 ```
 
-A line is a marker when it opens with `--` followed by a space and closes with a space followed by `--`; the name between them is trimmed, so markers can be padded to line up. After the first marker, every line that is not itself a marker is content, which is what makes the format safe to hand-edit: there is nothing to get syntactically wrong. An entry holds every line from its marker to the next marker or to the end of the archive, and parent directories are created implicitly.
+Each file starts with a marker line: `--`, a space, the path, a space and `--`. Extra spaces around the path are ignored, so you can align the markers. Every line up to the next marker is the content of the file. Parent directories are created for you.
 
-Anything before the first marker is a comment and is discarded, so a fixture can carry a note about what it stands for:
+Text before the first marker is a comment:
 
 ```bash
 fixture_create_dir "${dir}" <<'FIXTURE'
@@ -57,7 +57,7 @@ FOO=bar
 FIXTURE
 ```
 
-The directory is created when it does not exist, and only the files the archive names are written. Pair the call with `fixture_prepare_dir` to start from an empty directory:
+`fixture_create_dir` creates the directory if needed and writes only the files the archive names. To start from an empty directory, call `fixture_prepare_dir` first:
 
 ```bash
 fixture_prepare_dir "${dir}"
@@ -67,11 +67,11 @@ fixture_create_dir "${dir}" <<'FIXTURE'
 FIXTURE
 ```
 
-A content line that would otherwise be read as a marker carries one leading backslash. Reading removes one backslash from a line that is marker-shaped without it, so `\-- README.md --` is the content `-- README.md --`, and `\\-- README.md --` is the content `\-- README.md --`. A backslash anywhere else is left alone.
+To write a content line that looks like a marker, start it with a backslash: `\-- README.md --` becomes `-- README.md --`, and `\\-- README.md --` becomes `\-- README.md --`. Any other backslash is kept.
 
-An archive path is a plain relative path naming a file. An absolute path, a `..`, `.` or empty component, a trailing slash, a marker naming nothing, and a path declared twice are each rejected with a message naming the path. `fixture_create_dir` also refuses to write through a symlink already sitting on the path, so a link an earlier fixture or the code under test left behind cannot carry the write outside the directory.
+A path in an archive is relative and names a file. These are rejected with a message that names the path: an absolute path, a `..`, `.` or empty component, a trailing slash, an empty name and a path declared twice. `fixture_create_dir` also refuses to write through a symlink inside the directory, so the files always stay inside the directory.
 
-`fixture_dump_dir` prints an existing directory in the same format, ordered by path. It is both a debugging aid - dump what the code under test actually produced and paste it back into the test - and the way to regenerate an expectation:
+`fixture_dump_dir` prints an existing directory in the same format, ordered by path. Use it to see what the code under test produced, or to create the expected archive for a test:
 
 ```bash
 run fixture_dump_dir "${dir}"
@@ -89,7 +89,7 @@ fixture_assert_dir "${dir}" <<'FIXTURE'
 FIXTURE
 ```
 
-A mismatch lists every file that is missing, unexpected or different, and appends a unified diff for each differing file:
+A mismatch lists every file that is missing, unexpected or different, with a unified diff of each different file:
 
 ```text
 -- Directory does not match the expected fixture --
@@ -108,7 +108,12 @@ difference (5 lines):
 --
 ```
 
-The format covers text files and nothing else. Binary content, file modes and symlinks are deliberately out of scope - `assert_file_mode`, `file_mktouch` and `ln -s` remain the way to handle those - and `fixture_dump_dir` serialises regular files only, failing on a binary file, one holding a NUL byte. `fixture_assert_dir` compares regular files only for the same reason: a symlink standing where the archive names a file is reported as a difference, and one the archive says nothing about is left alone. Because the format is line-based, every file it names ends with a newline: `fixture_dump_dir` adds one to a file that lacks it, and `fixture_assert_dir` compares bytes, so a file with no trailing newline differs from the archive that names it.
+The format has these limits:
+
+- **Text files only.** `fixture_dump_dir` fails on a file that holds a NUL byte.
+- **No file modes.** Check them with `assert_file_mode`.
+- **No symlinks.** Create them with `ln -s`. `fixture_dump_dir` leaves them out. `fixture_assert_dir` reports a symlink only when the archive names a file at that path.
+- **A trailing newline in every file.** `fixture_dump_dir` adds a missing one. `fixture_assert_dir` compares bytes, so a file without one is different.
 
 ## Git repositories
 
@@ -126,7 +131,7 @@ assert_success
 assert_output "src/app.sh"
 ```
 
-The repository starts on `main`, commits as `Test <test@example.com>`, and has commit and tag signing turned off. These settings are local to the repository, so `git -C "${repo}" config user.name 'Alice'` changes the author of the commits that follow.
+The repository starts on `main`, with commit and tag signing turned off. Its commits are by `Test <test@example.com>`. These settings are local to the repository, so `git -C "${repo}" config user.name 'Alice'` changes the author of later commits.
 
 Each file is a `path=content` argument, split at the first `=`. The content gets a trailing newline unless it is empty, in which case the file is empty too. For anything longer, pass `-` and feed the [archive](#fixture-trees) that `fixture_create_dir` reads:
 
@@ -163,8 +168,8 @@ git -C "${clone}" push --quiet
 
 ### Isolating git from the machine
 
-Both functions ignore the git configuration of the machine they run on, along with any `GIT_DIR` and similar variables a git hook exports. That covers the commands they run themselves. The `git` your test or the code under test runs still reads the global configuration, so a developer's hooks, default branch or URL rewrites can still fail a test on 1 machine only. Call [`env_isolate`](environment.md#git) in `setup` to turn that configuration off for the whole file.
+`fixture_create_repo` and `fixture_create_commit` ignore the git configuration of the machine they run on, along with `GIT_DIR` and similar variables that a git hook exports. The `git` that your test or the code under test runs still reads the global configuration. A developer's hooks, default branch or URL rewrites can then fail a test on 1 machine only. Call [`env_isolate`](environment.md#git) in `setup` to turn that configuration off for the whole file.
 
-Both functions refuse a directory whose `.git` leads to a repository somewhere else, such as a symlink or a linked worktree. `fixture_create_commit` doesn't run hooks, so a hook your script installs only affects the commits made outside it.
+Both functions refuse a directory whose `.git` is a symlink or belongs to a linked worktree, because the repository is somewhere else. `fixture_create_commit` doesn't run hooks, so a hook that your script installs runs only for other commits.
 
 Both functions run `git`, so they need it allowed when the [mock sandbox](mocking.md#sandbox-mode) is enabled.

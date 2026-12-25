@@ -353,7 +353,6 @@ load _test_helper
   assert_output_contains "someval2 with spaces"
   assert_output_not_contains "someval3 with spaces"
 
-  # Asserting missing call to the 'otherbin'.
   run steps_run "assert" "${mocks[@]}"
   assert_failure
 }
@@ -485,7 +484,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect was executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/side_effect_file"
 }
 
@@ -516,7 +514,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect output.
   assert_file_exists "${BATS_TEST_TMPDIR}/side_effect_output"
   assert_file_contains "${BATS_TEST_TMPDIR}/side_effect_output" "side effect executed"
 }
@@ -533,7 +530,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify both side effects were executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/file1"
   assert_file_exists "${BATS_TEST_TMPDIR}/file2"
   assert_file_contains "${BATS_TEST_TMPDIR}/file2" "data"
@@ -551,7 +547,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect was executed even with failure status.
   assert_file_exists "${BATS_TEST_TMPDIR}/error_log"
   assert_file_contains "${BATS_TEST_TMPDIR}/error_log" "error logged"
 }
@@ -567,7 +562,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect was executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/no_output_side_effect"
 }
 
@@ -583,7 +577,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect was executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/shorthand_side_effect"
 }
 
@@ -605,7 +598,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify both side effects were executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/cmd1_file"
   assert_file_exists "${BATS_TEST_TMPDIR}/cmd2_file"
   assert_file_contains "${BATS_TEST_TMPDIR}/cmd2_file" "cmd2 executed"
@@ -629,7 +621,6 @@ load _test_helper
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify both side effects were executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/call1_file"
   assert_file_exists "${BATS_TEST_TMPDIR}/call2_file"
 }
@@ -716,7 +707,6 @@ third"
 
   mocks="$(steps_run "setup")"
 
-  # Test with different arguments - all should work.
   run somebin --opt1 --opt2
   assert_output_contains "wildcard output 1"
   assert_success
@@ -764,7 +754,6 @@ third"
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect was executed.
   assert_file_exists "${BATS_TEST_TMPDIR}/wildcard_file"
 }
 
@@ -791,17 +780,14 @@ third"
 
   mocks="$(steps_run "setup")"
 
-  # This should match the exact command.
   run git status
   assert_output_contains "exact status output"
   assert_success
 
-  # This should match the wildcard.
   run git commit -m "test"
   assert_output_contains "wildcard git output"
   assert_success
 
-  # This should match the npm wildcard.
   run npm install --save express
   assert_output_contains "npm error"
   assert_failure
@@ -965,7 +951,6 @@ third"
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect contains unescaped hash.
   assert_file_exists "${BATS_TEST_TMPDIR}/escaped_hash"
   assert_file_contains "${BATS_TEST_TMPDIR}/escaped_hash" "Comment # starts here"
 }
@@ -1008,7 +993,6 @@ third"
 
   steps_run "assert" "${mocks[@]}"
 
-  # Verify side effect.
   assert_file_exists "${BATS_TEST_TMPDIR}/all_escaped"
   assert_file_contains "${BATS_TEST_TMPDIR}/all_escaped" "Comment # here"
 }

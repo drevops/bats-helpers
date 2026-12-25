@@ -7,9 +7,9 @@
 ##
 # Runs multiple test cases for a given function (aka data provider).
 #
-# An expected value must not be empty: in a fixed-width table an empty last
-# column is how a short row shows up. Use 'dataprovider_run_cases' for a case
-# whose expected value is genuinely empty.
+# An expected value must not be empty, because an empty last column of a
+# fixed-width table indicates a short row. Use 'dataprovider_run_cases' for a
+# case whose expected value is empty.
 #
 # Arguments:
 #   1. func_name: Name of the function to be tested.
@@ -81,7 +81,7 @@ dataprovider_run() {
   ##
 
   # 'dataprovider_case' reads the run's state from this frame through dynamic
-  # scoping, which is why the state is declared here and not in a shared helper.
+  # scoping, so a shared helper cannot declare the state.
   local BATS_HELPERS_DATAPROVIDER_FUNC="${func_name}"
   local BATS_HELPERS_DATAPROVIDER_ASSERT="${assertion}"
   local BATS_HELPERS_DATAPROVIDER_INDEX=0
@@ -128,7 +128,7 @@ dataprovider_run_cases() {
   _dataprovider_validate_function "${assertion}" "Assertion" || return 1
 
   # 'dataprovider_case' reads the run's state from this frame through dynamic
-  # scoping, which is why the state is declared here and not in a shared helper.
+  # scoping, so a shared helper cannot declare the state.
   local BATS_HELPERS_DATAPROVIDER_FUNC="${func_name}"
   local BATS_HELPERS_DATAPROVIDER_ASSERT="${assertion}"
   local BATS_HELPERS_DATAPROVIDER_INDEX=0
@@ -152,9 +152,9 @@ dataprovider_run_cases() {
 ##
 # Declares one test case and runs it.
 #
-# The case runs where it is declared so that its values never leave the argument
-# list: an empty value, or one holding spaces, tabs or newlines, survives
-# without quoting. Arity is stated per call, so it may differ between cases.
+# The case runs where it is declared, so its values stay in the argument list
+# and an empty value, or one holding spaces, tabs or newlines, needs no extra
+# quoting. Arity is stated per call, so it may differ between cases.
 #
 # Arguments:
 #   1. label: Name to report the case by. Pass an empty string to report it by
@@ -351,15 +351,12 @@ _dataprovider_fail_case() {
 ##
 # Expands value lists into their cartesian product.
 #
-# Each combination is handed to a function that turns it into a test case, which
-# is what lets the label and the expected value be derived from the combination
-# rather than repeated for it. Combinations are emitted in row-major order, so
-# the last list varies fastest and they arrive in the order a written-out table
-# would list them.
+# Each combination is passed to a function that turns it into a test case, so
+# the label and the expected value can be derived from the combination.
+# Combinations are emitted in row-major order, so the last list varies fastest.
 #
-# Lists are named rather than passed by value because separating them inside one
-# argument list needs a separator, and any separator is also a value a list is
-# entitled to hold.
+# Lists are passed by name, because any separator between them in 1 argument
+# list is also a valid value of a list.
 #
 # Arguments:
 #   1. case_func: Function called once per combination, with the combination as

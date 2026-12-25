@@ -1,6 +1,6 @@
 # Failure reporting
 
-How every helper in the library reports a failure, and the two functions that do the reporting.
+How the library reports a failure, and the 2 functions to report one from your own assertions.
 
 Source: [`src/assert.base.bash`](../src/assert.base.bash)
 
@@ -11,9 +11,9 @@ Source: [`src/assert.base.bash`](../src/assert.base.bash)
 
 | Variable                    | Read by        | Description                                                                                                        |
 |-----------------------------|----------------|--------------------------------------------------------------------------------------------------------------------|
-| `BATS_HELPERS_REPORT_COLOR` | `format_error` | `0` to never colour a diff, `1` to colour it whenever `diff` supports the flag. Unset or empty defers to `NO_COLOR` |
+| `BATS_HELPERS_REPORT_COLOR` | `format_error` | `0` to never color a diff, `1` to color it whenever `diff` supports the flag. Unset or empty defers to `NO_COLOR`   |
 
-Helpers report a failure by writing a message to STDERR and returning a non-zero status. None of them call `exit`, so the caller stays in control and can compose them with `||`, branch on them with `if`, or capture the status with `run`:
+A helper reports a failure by writing a message to STDERR and returning a non-zero status. Helpers don't call `exit`, so you can combine them with `||`, use them in an `if` or capture the status with `run`:
 
 ```bash
 # Recover from a failure and carry on.
@@ -30,7 +30,7 @@ A bare call still fails the test at that point, because BATS runs tests with `er
 
 ## The report
 
-Every assertion reports through one path, so a failure always reads the same way: a banner marking where the failure starts and ends, a title naming what went wrong, then the values that decided it as aligned rows. A run prints the output of the code under test alongside the library's own, so the banner is what makes the failure findable in it. It closes below the stack trace rather than above it, so nothing belonging to the failure falls outside the two markers.
+A report has a title that names the failure and aligned rows with the values that caused it. A banner marks where the report and its stack trace start and end, so you can find them in the output of the run:
 
 ```text
 ##################################################
@@ -52,11 +52,11 @@ ${PWD}/tests/example.bats:12: assert_string_contains_case
 ##################################################
 ```
 
-The examples below show the block on its own, without the surrounding banner.
+The other examples in this documentation leave out the banner.
 
 ## Multi-line values
 
-When any value spans lines, every row switches to a labelled form carrying its line count. They switch together, so two values stay comparable rather than one collapsing onto a single line and the other not:
+When any value spans lines, every row switches to a labeled form with its line count:
 
 ```text
 -- Line does not contain substring --
@@ -84,7 +84,7 @@ Captured output can hold escape sequences that move the cursor or clear the scre
 
 ## Diffs
 
-A mismatch between an expected and an actual value is rendered as a unified diff rather than as two blobs:
+When an expected or an actual value spans lines, the report shows a unified diff of the 2:
 
 ```text
 -- Strings are not equal --
@@ -98,7 +98,7 @@ A mismatch between an expected and an actual value is rendered as a unified diff
 --
 ```
 
-The diff is coloured when the platform's `diff` understands `--color`. Set `NO_COLOR` to any non-empty value to suppress it, or `BATS_HELPERS_REPORT_COLOR` to decide either way:
+The diff is colored when the platform's `diff` supports `--color`. Set `NO_COLOR` to any non-empty value to turn the color off, or `BATS_HELPERS_REPORT_COLOR` to override `NO_COLOR`:
 
 ```bash
 export BATS_HELPERS_REPORT_COLOR=0
@@ -106,4 +106,6 @@ export BATS_HELPERS_REPORT_COLOR=0
 
 ## Stack traces and stable paths
 
-The stack trace names the file, line and function of each of your own frames, leaving out the library's own and bats-core's, so a failure raised several calls deep inside a helper points at the helper and not only at the test. Paths that change between runs - the bats-core temporary directories, the working directory and the home directory - are rewritten to the names of the variables holding them, so the same failure is the same text on every machine and in every run.
+The stack trace names the file, line and function of each of your own frames, and leaves out those of the library and bats-core. A failure deep inside a helper points at the helper as well as the test.
+
+Paths that change between runs become the names of the variables that hold them, so the same failure has the same text on every machine. This covers the bats-core temporary directories, the working directory and the home directory.

@@ -1,6 +1,6 @@
 # Background processes
 
-A test that needs a running server starts it under a name, waits until it is ready, and leaves stopping it to the cleanup:
+Follow this page to run a server or another long process beside a test. Start the process under a name, wait until it's ready and let the cleanup stop it:
 
 ```bash
 teardown() {

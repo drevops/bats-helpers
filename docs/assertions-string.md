@@ -22,7 +22,7 @@ Source: [`src/assert.string.bash`](../src/assert.string.bash)
 | `assert_string_matches_format`     | Asserts that a string matches a format string          |
 | `assert_string_not_matches_format` | Asserts that a string does not match a format string   |
 
-Every assertion below `assert_equal` has a `_case` twin that matches case-sensitively - `assert_string_contains_case`, `assert_string_not_starts_with_case` and so on. `assert_empty`, `assert_not_empty` and `assert_equal` compare exactly and have no twin. See [Match modes](match-modes.md).
+Every `assert_string_*` assertion has a `_case` twin that matches case-sensitively, such as `assert_string_contains_case`. `assert_empty`, `assert_not_empty` and `assert_equal` compare exactly and have no twin. See [Match modes](match-modes.md).
 
 Every `contains` assertion takes the container first and the string to look for second:
 
@@ -41,17 +41,19 @@ assert_dir_contains_string "${dir}" "needle"
 | `string_match`           | Reports whether a needle matches a haystack, without asserting on it |
 | `string_format_to_regex` | Translates a format string into an extended regular expression       |
 
-Use `string_match` to make the same comparison an assertion makes without asserting on it, and `string_format_to_regex` to see what a format string expands to. Both take plain values rather than any of the assertion names:
+`string_match` makes the same comparison as an assertion, but returns its result without a failure report. Call it in a condition, because a bare call that doesn't match still fails the test. Use `string_format_to_regex` to see what a format string expands to:
 
 ```bash
 # Haystack, needle, mode, case sensitivity, anchor.
-string_match "Deleted 12 files" "deleted" "literal" 0 "start"
+if string_match "Deleted 12 files" "deleted" "literal" 0 "start"; then
+  echo "The files were deleted."
+fi
 
 # Prints 'Deleted [0-9]+ files'.
 string_format_to_regex "Deleted %d files"
 ```
 
-`string_match` returns `0` when the needle matches, `1` when it does not, and `2` when the needle is not a usable regular expression. It reports through the exit status alone and prints nothing.
+`string_match` returns `0` when the needle matches, `1` when it doesn't, and `2` when the needle isn't a usable regular expression. It reports through the exit status alone and prints nothing.
 
 A needle without a carriage return matches CRLF text as it matches LF text, and a needle that holds one is matched byte for byte. See [Line endings](match-modes.md#line-endings).
 
@@ -64,4 +66,4 @@ string_strip_ansi $'\033[31mError:\033[0m file not found'
 plain="$(string_strip_ansi <"${log_file}")"
 ```
 
-It removes colours, cursor movement, window titles, hyperlinks (the link text stays) and the other escape sequences that start with the `ESC` character. Everything else is kept, including multi-byte characters, carriage returns and a sequence that was cut off before its end. To strip the result of `run`, use [`output_strip_ansi`](assertions-command.md#escape-sequences).
+It removes colors, cursor movement, window titles, hyperlinks (the link text stays) and the other escape sequences that start with the `ESC` character. Everything else is kept, including multi-byte characters, carriage returns and a sequence that was cut off before its end. To strip the result of `run`, use [`output_strip_ansi`](assertions-command.md#escape-sequences).

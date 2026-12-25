@@ -29,8 +29,8 @@
 #   env_isolate DOCKER_HOST NODE_EXTRA_CA_CERTS
 ##
 env_isolate() {
-  # A local that shares its name with an inherited variable would be unset in
-  # place of it, so the names here are ones no machine exports.
+  # A local with the name of an inherited variable would be unset in its place,
+  # so these names are ones that no machine exports.
   local _env_kept=" "
   local _env_name
 

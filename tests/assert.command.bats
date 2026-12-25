@@ -10,8 +10,8 @@ load _test_helper
 bats_require_minimum_version 1.13.0
 
 # A report carries the captured output, so each case clears the capture the
-# previous 'run' left behind. Without that, an assertion below could be
-# satisfied by the text of an earlier failure rather than by the one it names.
+# previous 'run' left behind. Otherwise the text of an earlier failure could
+# satisfy a later assertion.
 @test "assert_success" {
   status=0
   assert_success
@@ -67,43 +67,18 @@ bats_require_minimum_version 1.13.0
   assert_output_contains "output : captured output"
   assert_output_contains "stderr : stderr needle"
 
-  status=2
-  assert_failure --status 2
-
   output="some output"
   status=2
-  assert_failure --status 2 "some output"
-
-  output=""
-  unset stderr
-  status=2
-  run assert_failure --status 3
-  [ "${status}" -eq 1 ]
-  assert_output_contains "expected : 3"
-  assert_output_contains "actual   : 2"
-
-  status=2
-  run assert_failure --status
-  [ "${status}" -eq 1 ]
-  assert_output_contains "Option '--status' requires an exit status."
-
-  status=2
-  run assert_failure --status 0
-  [ "${status}" -eq 1 ]
-  assert_output_contains "A failure cannot have exit status 0. Use 'assert_success' instead."
-
-  # The command succeeded, so only validating the option first surfaces the
-  # malformed value rather than the failure that did not happen.
-  status=0
-  run assert_failure --status two
-  [ "${status}" -eq 1 ]
-  assert_output_contains "Exit status 'two' is not an integer between 0 and 255."
+  assert_failure "some output"
 }
 
 @test "assert_failure_status" {
   status=2
   output=""
   assert_failure_status 2
+
+  output="some output"
+  assert_failure_status 2 "some output"
 
   status=0
   output=""
@@ -116,6 +91,8 @@ bats_require_minimum_version 1.13.0
   run assert_failure_status 2
   assert_failure
   assert_output_contains "-- Command exited with an unexpected status --"
+  assert_output_contains "expected : 2"
+  assert_output_contains "actual   : 3"
 
   status=2
   output=""
@@ -214,8 +191,7 @@ bats_require_minimum_version 1.13.0
   status=2
   assert_status 2
 
-  # A real signal death, so that the 128 offset is asserted end to end and not
-  # only against a status the test wrote itself.
+  # A real signal checks the 128 offset against the status that Bash sets.
   run bash -c 'kill -KILL $$'
   assert_status 137
 

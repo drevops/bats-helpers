@@ -2,7 +2,7 @@
 #
 # Tests for git assertions.
 #
-# shellcheck disable=SC2129
+# shellcheck disable=SC2016,SC2129
 
 load _test_helper
 
@@ -129,9 +129,18 @@ load _test_helper
 
   run assert_git_file_tracked "2.txt" "${BATS_TEST_TMPDIR}/fixture/git_repo"
   assert_failure
+  assert_output_contains "-- File is not tracked in git --"
+  assert_output_contains "file      : 2.txt"
+  assert_output_contains 'directory : ${BATS_TEST_TMPDIR}/fixture/git_repo'
 
   run assert_git_file_tracked "1.txt" "${BATS_TEST_TMPDIR}/fixture/not_git_repo"
   assert_failure
+  assert_output_contains "-- Directory is not a git repository --"
+
+  mkdir -p "${BATS_TEST_TMPDIR}/fixture/empty_dot_git/.git"
+  run assert_git_file_tracked "1.txt" "${BATS_TEST_TMPDIR}/fixture/empty_dot_git"
+  assert_failure
+  assert_output_contains "-- Directory is not a git repository --"
 
   # Git exports 'GIT_DIR' to hooks, so a suite run from one inherits it.
   fixture_prepare_dir "${BATS_TEST_TMPDIR}/fixture/empty_repo"
@@ -154,9 +163,18 @@ load _test_helper
 
   run assert_git_file_not_tracked "1.txt" "${BATS_TEST_TMPDIR}/fixture/git_repo"
   assert_failure
+  assert_output_contains "-- File is tracked in git, but should not be --"
+  assert_output_contains "file      : 1.txt"
+  assert_output_contains 'directory : ${BATS_TEST_TMPDIR}/fixture/git_repo'
 
   run assert_git_file_not_tracked "2.txt" "${BATS_TEST_TMPDIR}/fixture/not_git_repo"
   assert_failure
+  assert_output_contains "-- Directory is not a git repository --"
+
+  mkdir -p "${BATS_TEST_TMPDIR}/fixture/empty_dot_git/.git"
+  run assert_git_file_not_tracked "2.txt" "${BATS_TEST_TMPDIR}/fixture/empty_dot_git"
+  assert_failure
+  assert_output_contains "-- Directory is not a git repository --"
 
   # Git exports 'GIT_DIR' to hooks, so a suite run from one inherits it.
   fixture_prepare_dir "${BATS_TEST_TMPDIR}/fixture/empty_repo"

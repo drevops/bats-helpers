@@ -52,22 +52,20 @@ assert_git_not_repo() {
 # Arguments:
 #   1. file: File to check.
 #   2. dir: Repository directory. Optional, defaults to the current directory.
-#
-# Returns:
-#   0 if the file is tracked, 1 otherwise. Unlike the other assertions in this
-#   library, this one reports the outcome through the exit status alone and
-#   prints no message.
 ##
 assert_git_file_tracked() {
   local file="${1-}"
   local dir="${2:-$(pwd)}"
 
-  if [ ! -d "${dir}/.git" ]; then
-    return 1
+  assert_git_repo "${dir}" || return 1
+
+  if _git_run "${dir}" ls-files --error-unmatch "${file}" &>/dev/null; then
+    return 0
   fi
 
-  _git_run "${dir}" ls-files --error-unmatch "${file}" &>/dev/null
-  return $?
+  format_error "File is not tracked in git" "file" "${file}" "directory" "${dir}" | flunk
+
+  return 1
 }
 
 ##
@@ -76,25 +74,20 @@ assert_git_file_tracked() {
 # Arguments:
 #   1. file: File to check.
 #   2. dir: Repository directory. Optional, defaults to the current directory.
-#
-# Returns:
-#   0 if the file is not tracked, 1 otherwise. Unlike the other assertions in
-#   this library, this one reports the outcome through the exit status alone and
-#   prints no message.
 ##
 assert_git_file_not_tracked() {
   local file="${1-}"
   local dir="${2:-$(pwd)}"
 
-  if [ ! -d "${dir}/.git" ]; then
-    return 1
-  fi
+  assert_git_repo "${dir}" || return 1
 
-  if _git_run "${dir}" ls-files --error-unmatch "${file}" &>/dev/null; then
-    return 1
-  else
+  if ! _git_run "${dir}" ls-files --error-unmatch "${file}" &>/dev/null; then
     return 0
   fi
+
+  format_error "File is tracked in git, but should not be" "file" "${file}" "directory" "${dir}" | flunk
+
+  return 1
 }
 
 ##
@@ -181,23 +174,4 @@ _git_status() {
     flunk "Unable to read the status of repository '${dir}'."
     return 1
   fi
-}
-
-##
-## Deprecated aliases, removed in v2.1.
-##
-
-assert_not_git_repo() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_not_git_repo' will be removed in v2.1. Use 'assert_git_not_repo' instead." >&3
-  assert_git_not_repo "$@"
-}
-
-assert_git_file_is_tracked() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_git_file_is_tracked' will be removed in v2.1. Use 'assert_git_file_tracked' instead." >&3
-  assert_git_file_tracked "$@"
-}
-
-assert_git_file_is_not_tracked() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_git_file_is_not_tracked' will be removed in v2.1. Use 'assert_git_file_not_tracked' instead." >&3
-  assert_git_file_not_tracked "$@"
 }

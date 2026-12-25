@@ -627,8 +627,8 @@ _string_assert_match() {
     title="${subject_noun} does not ${verb} ${noun}"
   fi
 
-  # The setting that was in force is only worth naming when the other one would
-  # have decided the assertion the other way.
+  # The case setting is reported only when the opposite one would change the
+  # outcome.
   local opposite_case=$((1 - case_sensitive))
   local opposite_status=0
   string_match "${haystack}" "${pattern}" "${pattern_mode}" "${opposite_case}" "${anchor}" || opposite_status=$?
@@ -866,23 +866,4 @@ string_strip_ansi() {
   done
 
   printf '%s' "${ret}${pending}${terminator}"
-}
-
-##
-## Deprecated aliases, removed in v2.1.
-##
-
-assert_contains() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_contains' will be removed in v2.1. Use 'assert_string_contains' instead." >&3
-  assert_string_contains "${2-}" "${1-}"
-}
-
-assert_not_contains() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'assert_not_contains' will be removed in v2.1. Use 'assert_string_not_contains' instead." >&3
-  assert_string_not_contains "${2-}" "${1-}"
-}
-
-random_string() {
-  [ -n "${BATS_HELPERS_DEPRECATION_QUIET-}" ] || echo "Deprecated: 'random_string' will be removed in v2.1. Use 'string_random' instead." >&3
-  string_random "$@"
 }

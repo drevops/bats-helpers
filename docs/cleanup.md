@@ -1,6 +1,6 @@
 # Cleanup
 
-Cleanup that belongs to one test can be registered next to the code that created the thing it removes, instead of being written into a shared `teardown` or repeated on every early-exit path:
+Register cleanup next to the code that creates the thing to remove. The cleanup then runs after the test, whichever way the test ends:
 
 ```bash
 @test "Build writes an artifact" {
@@ -28,7 +28,7 @@ Source: [`src/cleanup.bash`](../src/cleanup.bash)
 
 ## Composing with your teardown
 
-`teardown` belongs to your test file, so the library does not define it. Call `cleanup_run` from your own `teardown`, the way `mock_setup` is called from `setup`:
+`teardown` belongs to your test file, so call `cleanup_run` from it, the way you call `mock_setup` from `setup`:
 
 ```bash
 setup() {
@@ -40,26 +40,26 @@ teardown() {
 }
 ```
 
-Without that call nothing is ever run, so wire it up once per test file - or once in the helper every test file loads.
+The registered commands run only when `teardown` makes this call. Add it once to each test file, or to the helper that every test file loads.
 
 ## Order and statuses
 
-Registrations run in reverse order, so a resource created inside another one is removed while the outer one still exists:
+The commands run in the reverse order of their registration, so a resource created inside another one is removed while the outer one still exists:
 
 ```bash
 cleanup_register rm -rf "${repo_dir}"
 cleanup_register git -C "${repo_dir}" worktree remove "${worktree_dir}"
 ```
 
-BATS runs `teardown` after a test whether it passed or failed, so the registered commands run either way. From there:
+BATS runs `teardown` after a test that passed and after one that failed, so the commands run in both cases:
 
-- A cleanup that succeeds leaves the test's own result alone. A test that failed still reports its own failure, not the cleanup.
-- A cleanup that fails fails an otherwise-passing test, and reports the command and its exit status. A cleanup that silently fails is how leaked state accumulates.
-- A cleanup that fails does not stop the ones registered before it, and does not mask a failure that preceded it.
+- A cleanup that succeeds doesn't change the result of the test. A test that failed still reports its own failure.
+- A cleanup that fails also fails a test that passed, and reports the command and its exit status.
+- The remaining cleanups run after 1 fails. If the test failed too, both failures are reported.
 
 ## Registering a command
 
-Arguments are quoted when they are registered, so reassigning a variable afterwards cannot redirect the command:
+The arguments are stored when you register the command, so you can reassign a variable afterward:
 
 ```bash
 dir="${BATS_TEST_TMPDIR}/first"
@@ -69,7 +69,7 @@ cleanup_register rm -rf "${dir}"
 dir="${BATS_TEST_TMPDIR}/second"
 ```
 
-Anything that needs a pipeline, a redirection or several statements is registered as a function:
+For a pipeline, a redirection or several statements, register a function:
 
 ```bash
 archive_logs() {
@@ -81,9 +81,9 @@ cleanup_register archive_logs "${log_dir}"
 
 ## Cleanup sandbox
 
-The registry is the file `${BATS_TEST_TMPDIR}/bats-helpers-cleanup`, so BATS removes it together with the rest of the test sandbox and concurrent runs cannot overwrite each other's registrations. Keeping it on disk rather than in a variable also means a registration made inside a subshell - under `run`, a command substitution or a pipeline - still reaches `cleanup_run`.
+The registry is the file `${BATS_TEST_TMPDIR}/bats-helpers-cleanup`. BATS removes it with the rest of the test sandbox, and concurrent runs can't overwrite each other's registrations. Because the registry is a file, a command registered in a subshell still reaches `cleanup_run`. Subshells include `run`, command substitutions and pipelines.
 
-Set `BATS_HELPERS_CLEANUP_DIR` to store the registry elsewhere. Only the default location carries the guarantees above - a directory outside `${BATS_TEST_TMPDIR}` is not removed by BATS and is shared with concurrent runs:
+Set `BATS_HELPERS_CLEANUP_DIR` to store the registry elsewhere. Keep the directory inside `${BATS_TEST_TMPDIR}`, because BATS doesn't remove other directories and concurrent runs share them:
 
 ```bash
 export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/cleanup"
@@ -97,4 +97,4 @@ Use `cleanup_registry_path` to resolve where the registry is stored:
 assert_file_not_exists "$(cleanup_registry_path)"
 ```
 
-`cleanup_run` drains the registry before running anything, so calling it a second time - from the test body and again from `teardown`, say - runs nothing.
+`cleanup_run` empties the registry before it runs the commands, so a second call runs nothing.

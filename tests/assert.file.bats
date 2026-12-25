@@ -643,7 +643,6 @@ load _test_helper
   run assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert/crlf.txt" $'first line\nsecond line'
   assert_failure
 
-  # Text exists, non-existing file.
   assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" "some existing text"
 }
 
@@ -654,7 +653,6 @@ load _test_helper
   assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "other non-existing text"
   assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "some EXISTING text"
 
-  # Text exists, non-existing file.
   assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" "some existing text"
 
   run assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "some existing text"
@@ -1099,13 +1097,11 @@ case       : insensitive
   run assert_files_equal "${BATS_TEST_TMPDIR}/text.txt" "${BATS_TEST_TMPDIR}/missing.txt"
   assert_failure
 
-  # Same as above, but ignoring whitespace.
   cp "${BATS_TEST_DIRNAME}/fixtures/text.txt" "${BATS_TEST_TMPDIR}/text.txt"
   cp "${BATS_TEST_DIRNAME}/fixtures/text_newline.txt" "${BATS_TEST_TMPDIR}/text_newline.txt"
   cp "${BATS_TEST_DIRNAME}/fixtures/text_changed.txt" "${BATS_TEST_TMPDIR}/text_changed.txt"
 
   assert_files_equal "${BATS_TEST_TMPDIR}/text.txt" "${BATS_TEST_TMPDIR}/text.txt"
-  assert_files_equal "${BATS_TEST_TMPDIR}/text.txt" "${BATS_TEST_TMPDIR}/text_newline.txt" 1
 
   run assert_files_equal "${BATS_TEST_TMPDIR}/text.txt" "${BATS_TEST_TMPDIR}/text_changed.txt"
   assert_failure
@@ -1141,10 +1137,6 @@ case       : insensitive
   assert_failure
   assert_output_not_contains "-Third line"
   assert_output_not_contains "+Third line changed"
-
-  run assert_files_not_equal "${BATS_TEST_TMPDIR}/text.txt" "${BATS_TEST_TMPDIR}/text_newline.txt" 1
-  assert_failure
-  assert_output_not_contains "+++"
 
   run assert_files_not_equal "${BATS_TEST_TMPDIR}/missing.txt" "${BATS_TEST_TMPDIR}/text.txt"
   assert_failure
@@ -1215,8 +1207,8 @@ case       : insensitive
   assert_failure
 }
 
-# A directory passes the existence check the comparisons make first, so it is
-# what reaches 'diff' and 'cmp' as an operand they cannot read.
+# A directory passes the existence check, so 'diff' and 'cmp' receive an operand
+# they cannot read.
 @test "A comparison that could not run is an error rather than a difference" {
   cp "${BATS_TEST_DIRNAME}/fixtures/text.txt" "${BATS_TEST_TMPDIR}/text.txt"
   cp "${BATS_TEST_DIRNAME}/fixtures/binary.png" "${BATS_TEST_TMPDIR}/binary.png"

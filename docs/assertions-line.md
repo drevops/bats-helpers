@@ -1,6 +1,6 @@
 # Line assertions
 
-`run` also splits what it captured into `${lines[@]}`. These assert against a line rather than against the output as a whole, which is what a command-line tool's output is usually shaped like.
+Assertions for single lines of the output. `run` splits the output it captures into `${lines[@]}`, and these assertions read that array.
 
 Source: [`src/assert.line.bash`](../src/assert.line.bash)
 
@@ -49,11 +49,16 @@ Assert how many lines there are, or how many of them a needle matches:
 | `assert_line_count_matches_format`   | Asserts how many lines match a format string               |
 | `assert_line_count_not_matches_format` | Asserts how many lines do not match a format string      |
 
-Every `contains`, `matches` and `matches_format` assertion above has a `_case` twin that matches case-sensitively - `assert_line_contains_case`, `assert_no_line_matches_case`, `assert_line_count_not_contains_case` and so on. `assert_line`, `assert_line_not`, `assert_any_line`, `assert_no_line` and the two `assert_line_count` assertions compare exactly and have no twin. See [Match modes](match-modes.md).
+Every `contains`, `matches` and `matches_format` assertion on this page has a `_case` twin that matches case-sensitively, such as `assert_line_contains_case`. The other assertions compare exactly and have no twin. See [Match modes](match-modes.md).
 
 ## Negation
 
-`not` negates whatever follows it. Where a verb follows, it negates the match, exactly as it does elsewhere in the library: `assert_line_count_not_contains 3 "error"` asserts that three lines do **not** contain `error`, not that the number of lines containing it is other than three. Where nothing follows it - `assert_line_not`, `assert_line_count_not` - there is no verb to negate, so it negates the assertion's own comparison:
+`not` negates the word that follows it:
+
+- `assert_line_count_not_contains 3 "error"` asserts that 3 lines don't contain `error`. Any number of other lines can contain it.
+- `assert_line_not` and `assert_line_count_not` have no word after `not`, so they negate the comparison: the line or the number of lines is different.
+
+The following example shows assertions of each kind:
 
 ```bash
 run ./script.sh
@@ -69,13 +74,13 @@ assert_line_count_contains 2 "error"
 
 ## Failures
 
-An index outside the captured lines is an error naming both the index and the number of lines, rather than a comparison against an empty string that would read as an ordinary mismatch:
+An index outside the captured lines is an error that names the index and the number of lines:
 
 ```text
 Line index '5' is out of range for output with 2 lines.
 ```
 
-A failure shows the offending line in context rather than the whole stream. The mark overwrites the indent instead of being inserted, so the lines stay in the same column:
+A failure shows the line with the lines around it. A `>` marks the line:
 
 ```text
 -- Line does not contain substring --
@@ -97,7 +102,7 @@ context (4 lines):
 
 ## Empty lines and indices
 
-`run` drops empty lines unless it is asked to keep them, so an empty line is not an element of `${lines[@]}` and every index after it shifts up. Pass `--keep-empty-lines` when the blank lines are part of what is being asserted, or when an index has to line up with the output as it was printed:
+`run` drops empty lines, so every index after an empty line shifts. Pass `--keep-empty-lines` when the test checks empty lines, or when an index has to match the output as it was printed:
 
 ```bash
 bats_require_minimum_version 1.13.0
@@ -114,4 +119,4 @@ assert_line 1 ""
 assert_line 2 "third"
 ```
 
-As with `--separate-stderr`, that declaration has to be `1.5.0` or newer, or bats-core prints a `BW02` warning for every `run` that carries a flag.
+The `bats_require_minimum_version` declaration has to be `1.5.0` or newer. Otherwise bats-core prints a `BW02` warning for every `run` that has a flag.
