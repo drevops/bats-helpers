@@ -41,7 +41,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 26
+          # An exact version, so a new build reaches a release only with a commit.
+          node-version: 26.15.1
           package-manager-cache: false
 
       - name: Pack package
@@ -187,7 +188,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 26
+          # An exact version, so a new build reaches a release only with a commit.
+          node-version: 26.15.1
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
@@ -207,6 +209,13 @@ jobs:
 
           name="$(jq -r .name <<< "${manifest}")"
           if npm view "${name}@${TAG}" version > /dev/null 2>&1; then
+            # A re-run finds the version that the first run published.
+            integrity="sha512-$(openssl dgst -sha512 -binary "${package}" | base64 -w 0)"
+            published="$(npm view "${name}@${TAG}" dist.integrity)"
+            if [ "${published}" != "${integrity}" ]; then
+              echo "::error::${name}@${TAG} on npm has integrity ${published}, not ${integrity} of the package this run built."
+              exit 1
+            fi
             echo "${name}@${TAG} is already on npm."
             exit 0
           fi
@@ -293,6 +302,15 @@ jobs:
             fi
           fi
 
+          # Publishing a draft publishes every file on it, so only the files of
+          # this run stay.
+          assets="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          while IFS= read -r asset; do
+            if [ -n "${asset}" ] && [ ! -f ".release/${asset}" ]; then
+              gh release delete-asset "${TAG}" "${asset}" --yes < /dev/null
+            fi
+          done <<< "${assets}"
+
           gh release upload "${TAG}" .release/* --clobber
 
           notes="$(gh release view "${TAG}" --json body --jq .body)"
@@ -306,6 +324,13 @@ jobs:
           tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
+            exit 1
+          fi
+
+          expected="$(cd .release && printf '%s\n' * | sort)"
+          assets="$(gh release view "${TAG}" --json assets --jq '.assets[].name' | sort)"
+          if [ "${assets}" != "${expected}" ]; then
+            echo "::error::The assets of draft '${TAG}' are not the files this run built."
             exit 1
           fi
 

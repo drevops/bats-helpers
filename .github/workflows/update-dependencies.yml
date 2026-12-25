@@ -1,7 +1,9 @@
 # Runs Renovate on demand, outside the schedule of the Renovate GitHub app.
 #
-# Requires the RENOVATE_TOKEN secret of the 'renovate' environment. Set the
-# RENOVATE_GIT_AUTHOR repository variable to commit as a different author.
+# Requires the RENOVATE_TOKEN secret of the 'renovate' environment. Limit the
+# deployment branches of the environment to 'main' before storing the secret, so
+# that only a workflow on 'main' can read it. Set the RENOVATE_GIT_AUTHOR
+# repository variable to commit as a different author.
 name: Update dependencies
 
 on:
@@ -40,7 +42,7 @@ jobs:
       - name: Check requirements
         run: |
           if [ -z "${RENOVATE_TOKEN}" ]; then
-            echo "::error::Add a RENOVATE_TOKEN secret to the 'renovate' environment to run this workflow."
+            echo "::error::Limit the 'renovate' environment to the 'main' branch and add a RENOVATE_TOKEN secret to it to run this workflow."
             exit 1
           fi
         env:
@@ -50,6 +52,9 @@ jobs:
         uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}
+          # The commit of the action pins only its wrapper, so the digest pins
+          # the image that runs.
+          renovate-version: 45.49.0@sha256:2dedb46162e1dc169b6e6a6994cd9bfbad71d709e7a947939b76555d2ef11c7f
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ONBOARDING: 'false'

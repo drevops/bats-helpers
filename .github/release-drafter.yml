@@ -2,8 +2,9 @@ name-template: '$RESOLVED_VERSION'
 tag-template: '$RESOLVED_VERSION'
 change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)'
 # Authors can edit a merged PR's title, so '[' blocks links and images, '@'
-# blocks mentions and '`' stops a code span from hiding a '['.
-change-title-escapes: '\<*_&[@`'
+# blocks mentions, '`' stops a code span from hiding a '[', and ':' and '.' keep
+# an address from becoming a link.
+change-title-escapes: '\<*_&[@`:.'
 categories:
   - type: 'version-resolver'
     semver-increment: 'minor'

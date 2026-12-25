@@ -12,8 +12,9 @@ jobs:
   assign-author:
     name: Assign author
     runs-on: ubuntu-latest
-    # A fork pull request gets a read-only token, so the assignment would fail.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # A fork pull request gets a read-only token, so the assignment would fail. A
+    # 'deps/' branch can hold an action version that no maintainer has reviewed.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'deps/')
 
     permissions:
       pull-requests: write # Assign the author to the pull request.
