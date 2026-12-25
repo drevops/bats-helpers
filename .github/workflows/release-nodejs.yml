@@ -110,7 +110,7 @@ jobs:
     environment: release
 
     permissions:
-      actions: read # Wait for the other release runs.
+      actions: read # Wait for the runs of 'draft-release-notes.yml'.
       contents: write # Upload the assets and publish the release.
       id-token: write # Publish to npm with provenance.
 
