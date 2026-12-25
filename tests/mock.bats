@@ -2685,6 +2685,48 @@ FIXTURE
   assert_output_contains "Command 'cat' ran for real, allowed by the mock sandbox"
 }
 
+@test "mock_sandbox_allow keeps the real files of the base commands" {
+  local -a names=()
+  read -ra names <<<"$(_mock_sandbox_base_commands)"
+
+  # Scripts stand in for the real commands, so that a write that reaches one
+  # does not change the machine.
+  local real_dir="${BATS_TEST_TMPDIR}/real"
+  mkdir "${real_dir}"
+
+  local name
+  for name in "${names[@]}"; do
+    printf '#!/bin/sh\nexec %q "$@"\n' "$(type -P "${name}")" >"${real_dir}/${name}"
+    chmod +x "${real_dir}/${name}"
+  done
+
+  cp -R "${real_dir}" "${BATS_TEST_TMPDIR}/expected"
+  PATH="${real_dir}:${PATH}"
+  echo "content" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  # The first call allows the commands with the mode, and the second one after
+  # the mode was enabled.
+  mock_sandbox_enable "${names[@]}"
+  mock_sandbox_allow "${names[@]}"
+
+  run cat "${BATS_TEST_TMPDIR}/file.txt"
+  assert_success
+  assert_output "content"
+
+  run bash -c 'echo "from bash"'
+  mock_sandbox_disable
+  assert_success
+  assert_output "from bash"
+
+  assert_dirs_equal "${BATS_TEST_TMPDIR}/expected" "${real_dir}"
+  assert_symlink_not_exists "${BATS_HELPERS_MOCK_TMPDIR}/.sandbox/bin/cat"
+
+  run mock_sandbox_report 'allowed'
+  assert_success
+  assert_output_contains "Command 'cat' ran for real, allowed by the mock sandbox"
+  assert_output_contains "Command 'bash' ran for real, allowed by the mock sandbox"
+}
+
 @test "mock_sandbox_allow with invalid input" {
   run mock_sandbox_allow
   assert_failure

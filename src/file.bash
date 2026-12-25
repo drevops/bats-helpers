@@ -195,6 +195,10 @@ file_add_var() {
   local backup
   backup="$(file_backup_path "${file}")" || return 1
 
+  # 'mkdir' follows a symlink on the path, so the path is validated before the
+  # directories are created. The second check covers a change in between.
+  _file_validate_backup "${file}" "${backup}" || return 1
+
   # The subshells scope the mask that keeps the backups private.
   (umask 077 && mkdir -p "$(dirname "${backup}")") || return 1
   _file_validate_backup "${file}" "${backup}" || return 1

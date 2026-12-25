@@ -212,6 +212,28 @@ two"
   rm "$(cleanup_registry_path)"
 }
 
+@test "cleanup_run rejects a registry that is replaced after it was validated" {
+  export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  cleanup_register touch "${BATS_TEST_TMPDIR}/marker"
+
+  # The subshell of 'run' keeps the replacement out of the teardown.
+  # shellcheck disable=SC2329
+  cleanup_run_replaced() {
+    _cleanup_validate_registry() {
+      mv "${1}" "${BATS_TEST_TMPDIR}/moved"
+      ln -s "${BATS_TEST_TMPDIR}/moved" "${1}"
+    }
+    cleanup_run
+  }
+  run cleanup_run_replaced
+
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/marker"
+
+  rm "$(cleanup_registry_path)"
+}
+
 @test "cleanup_register keeps the registry private" {
   skip_without_modes
 

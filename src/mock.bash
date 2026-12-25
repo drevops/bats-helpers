@@ -2094,8 +2094,15 @@ mock_sandbox_allow() {
         ;;
     esac
 
-    _mock_sandbox_write_shim "${sandbox}/bin/${name}" "${name}" "${real}" "${sandbox}/report"
-    chmod +x "${sandbox}/bin/${name}"
+    # The path can hold the link of a base command, and a write would follow it
+    # to the real one. The real PATH keeps 'rm', 'cat' and 'chmod' available
+    # while the link of one of them is replaced.
+    (
+      PATH="${real_path}"
+      rm -f "${sandbox}/bin/${name}" &&
+        _mock_sandbox_write_shim "${sandbox}/bin/${name}" "${name}" "${real}" "${sandbox}/report" &&
+        chmod +x "${sandbox}/bin/${name}"
+    ) || return 1
   done
 }
 
@@ -2337,8 +2344,13 @@ _mock_sandbox_write_shim() {
   printf -v real_quoted '%q' "${real}"
   printf -v report_quoted '%q' "${report}"
 
+  # The shim of 'bash' is the first 'bash' on PATH, so it names its interpreter
+  # by path.
+  local interpreter="/usr/bin/env bash"
+  [ "${name}" != "bash" ] || interpreter="${real}"
+
   cat <<EOF >"${shim}"
-#!/usr/bin/env bash
+#!${interpreter}
 
 printf 'allowed %s\n' ${name_quoted} >>${report_quoted}
 

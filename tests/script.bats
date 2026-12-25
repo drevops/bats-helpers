@@ -352,6 +352,69 @@ file     : ${BATS_TEST_TMPDIR}/unparsed.sh
   assert_output_contains "Function is not defined in the file"
 }
 
+@test "script_load_functions reads parentheses continued on the next line" {
+  create_script <<'SCRIPT'
+function target (\
+  ) { echo "loaded"; }
+(touch "${BATS_TEST_TMPDIR}/ran")
+function spaced ( \
+  \
+) # comment
+{
+  echo "spaced"
+}
+(touch "${BATS_TEST_TMPDIR}/ran")
+function subshell ( \
+  echo "subshell" )
+SCRIPT
+
+  script_load_functions "${script}" target spaced subshell
+
+  assert_equal "loaded" "$(target)"
+  assert_equal "spaced" "$(spaced)"
+  assert_equal "subshell" "$(subshell)"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/ran"
+}
+
+@test "script_load_functions runs nothing after a here-document in a substitution" {
+  create_script <<'SCRIPT'
+target() { value="$(cat <<TEXT)"; }
+text
+TEXT
+touch "${BATS_TEST_TMPDIR}/ran"
+if true; then
+  :
+fi
+SCRIPT
+
+  # Bash versions differ in whether they accept the here-document.
+  script_load_functions "${script}" target >/dev/null 2>&1 || true
+
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/ran"
+}
+
+# The function under test reads the variables through dynamic scoping.
+# shellcheck disable=SC2034
+@test "_script_read_definition rejects code that stops parsing" {
+  local -a lines=('target() { cat <<TEXT; }' 'text' 'TEXT')
+  local index=0
+  local closer='}'
+  local definition=""
+
+  # The first line opens a here-document, and the code is rejected after it.
+  # shellcheck disable=SC2329
+  _script_parse() {
+    case "${1}" in *$'\n'*) return 1 ;; esac
+    return 2
+  }
+
+  local status=0
+  _script_read_definition 0 || status="$?"
+
+  assert_equal 1 "${status}"
+  assert_equal "" "${definition}"
+}
+
 @test "script_load_functions parses with the shell options of the test" {
   create_script <<'SCRIPT'
 shopt -s extglob

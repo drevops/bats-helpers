@@ -635,6 +635,31 @@ controlling terminal'
   retry_run 20 0.1 process_is_gone "${worker_pid}"
 }
 
+@test "tui_run_pty with a report that is not valid" {
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+
+  # The runner only checks that 'python3' exists, because the run is replaced.
+  mock_command "python3" >/dev/null
+
+  # shellcheck disable=SC2329
+  _tui_exec_pty() { printf '%s\n' "${report_lines[@]}" >"${2}"; }
+
+  test_report() {
+    local -a report_lines=("$@")
+
+    run tui_run_pty "Answer1" "one"
+    assert_failure
+    assert_output_contains "The report of script 'tests/fixtures/tui_script.sh' in a pseudo-terminal is not valid."
+  }
+
+  test_report "finished"
+  test_report "finished" "0" "word" "0"
+  test_report "finished" "0" "count[0]" "0"
+  test_report "expired" "count[0]" "0" "0"
+  test_report "expired" "-1" "0" "0"
+  test_report "expired" "0" "0" ""
+}
+
 @test "tui_run_pty with invalid arguments" {
   export SCRIPT_FILE="tests/fixtures/tui_script.sh"
 

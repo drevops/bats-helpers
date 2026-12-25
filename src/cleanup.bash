@@ -92,11 +92,24 @@ cleanup_run() {
     return 0
   fi
 
+  # The path can change after it was validated, so the lines are read from an
+  # open file whose own owner is checked.
+  local descriptor
+  exec {descriptor}<"${registry}" || return 1
+
+  if ! _file_is_owned "${registry}" || [ ! -O "/dev/fd/${descriptor}" ]; then
+    exec {descriptor}<&-
+    flunk "Cleanup registry '${registry}' is a symlink or belongs to another user."
+    return 1
+  fi
+
   local -a commands=()
   local line
   while IFS= read -r line; do
     commands+=("${line}")
-  done <"${registry}"
+  done <&"${descriptor}"
+
+  exec {descriptor}<&-
 
   if ! rm -f "${registry}"; then
     flunk "Cleanup registry '${registry}' cannot be removed."

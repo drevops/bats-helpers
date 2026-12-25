@@ -177,10 +177,18 @@ tui_run_pty() {
   local -a report=()
   mapfile -t report <"${report_file}"
 
-  local state="${report[0]}"
-  local matched="${report[1]}"
-  local answered="${report[2]}"
+  local state="${report[0]-}"
+  local matched="${report[1]-}"
+  local answered="${report[2]-}"
+  local elapsed="${report[3]-}"
   local count="${#prompts[@]}"
+
+  # Bash evaluates an array subscript as an expression, so the counts must hold
+  # digits only.
+  if ! [[ "${matched} ${answered} ${elapsed}" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]]; then
+    flunk "The report of script '${SCRIPT_FILE}' in a pseudo-terminal is not valid."
+    return 1
+  fi
 
   local title="Script did not finish within the deadline"
   local -a rows=("script" "${SCRIPT_FILE}")
@@ -196,7 +204,7 @@ tui_run_pty() {
       rows+=("prompt" "${prompts[matched]}" "matched" "${matched} of ${count}")
     fi
 
-    rows+=("deadline" "${timeout} second(s)" "elapsed" "${report[3]} second(s)")
+    rows+=("deadline" "${timeout} second(s)" "elapsed" "${elapsed} second(s)")
   fi
 
   format_error "${title}" "${rows[@]}" "output" "${output-}" | flunk

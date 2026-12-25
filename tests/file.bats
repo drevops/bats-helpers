@@ -221,6 +221,19 @@ load _test_helper
   assert_file_contains "config/.env" "line1"
 }
 
+@test "file_add_var creates no directory through a symlink on the backup path" {
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir -p "${BATS_HELPERS_FILE_BACKUP_DIR}" "${BATS_TEST_TMPDIR}/project/config/nested" "${BATS_TEST_TMPDIR}/target"
+  cd "${BATS_TEST_TMPDIR}/project"
+  echo "line1" >"config/nested/.env"
+  ln -s "${BATS_TEST_TMPDIR}/target" "${BATS_HELPERS_FILE_BACKUP_DIR}/config"
+
+  run file_add_var "config/nested/.env" "VAR" "value"
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_dir_empty "${BATS_TEST_TMPDIR}/target"
+}
+
 @test "file_add_var does not check the ownership of the backup root" {
   export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/link"
   mkdir "${BATS_TEST_TMPDIR}/custom"
