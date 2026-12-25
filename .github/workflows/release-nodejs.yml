@@ -41,7 +41,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 26
+          # An exact version, so a new build reaches a release only with a commit.
+          node-version: 26.15.1
           package-manager-cache: false
 
       - name: Pack package
@@ -102,6 +103,7 @@ jobs:
     name: Publish Node.js release
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     # The signing key is a secret of this environment, so its protection rules
     # apply before the job can read the key.
@@ -131,7 +133,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          # Without the 'tags/' prefix, the name can also match a branch.
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
             exit 1
@@ -187,7 +190,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 26
+          # An exact version, so a new build reaches a release only with a commit.
+          node-version: 26.15.1
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
@@ -207,6 +211,13 @@ jobs:
 
           name="$(jq -r .name <<< "${manifest}")"
           if npm view "${name}@${TAG}" version > /dev/null 2>&1; then
+            # A re-run finds the version that the first run published.
+            integrity="sha512-$(openssl dgst -sha512 -binary "${package}" | base64 -w 0)"
+            published="$(npm view "${name}@${TAG}" dist.integrity)"
+            if [ "${published}" != "${integrity}" ]; then
+              echo "::error::${name}@${TAG} on npm has integrity ${published}, not ${integrity} of the package this run built."
+              exit 1
+            fi
             echo "${name}@${TAG} is already on npm."
             exit 0
           fi
@@ -243,8 +254,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           # A running Release Drafter sets its draft's tag back to its own guess.
-          for run in $(gh run list --workflow draft-release-notes.yml --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null || true); do
-            gh run watch "${run}" > /dev/null || true
+          # A pull request can run its own version of that workflow, so only the
+          # runs of a push count.
+          for run in $(gh run list --workflow draft-release-notes.yml --event push --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null || true); do
+            timeout 600 gh run watch "${run}" > /dev/null || true
           done
 
           state="$(gh release view "${TAG}" --json isDraft --jq 'if .isDraft then "draft" else "published" end' || echo 'none')"
@@ -270,7 +283,22 @@ jobs:
           if [ -n "${draft}" ]; then
             gh release edit "${draft}" --tag "${TAG}" --title "${TAG}"
           elif [ "${state}" = 'none' ]; then
-            gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
+            # GitHub copies the titles of pull requests unchanged, so they get
+            # the escapes that '.github/release-drafter.yml' lists. A new run
+            # publishes an existing draft as it is, so the escapes come first.
+            notes="$(gh api --method POST "repos/${GH_REPO}/releases/generate-notes" -f tag_name="${TAG}" --jq .body)"
+            pattern='^\* (.*) by @([^ ]+) in (https://[^ ]+)$'
+            escaped=''
+            while IFS= read -r line; do
+              line="${line%$'\r'}"
+              if [[ "${line}" =~ ${pattern} ]]; then
+                title="$(printf '%s\n' "${BASH_REMATCH[1]}" | sed 's/[\<*_&[@`:.]/\\&/g')"
+                line="* ${title} by @${BASH_REMATCH[2]} in ${BASH_REMATCH[3]}"
+              fi
+              escaped+="${line}"$'\n'
+            done <<< "${notes}"
+            printf '%s\n' "${escaped%$'\n'}" > "${RUNNER_TEMP}/notes.md"
+            gh release create "${TAG}" --title "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft --verify-tag
           fi
 
           prerelease='false'
@@ -293,6 +321,15 @@ jobs:
             fi
           fi
 
+          # Publishing a draft publishes every file on it, so only the files of
+          # this run stay.
+          assets="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          while IFS= read -r asset; do
+            if [ -n "${asset}" ] && [ ! -f ".release/${asset}" ]; then
+              gh release delete-asset "${TAG}" "${asset}" --yes < /dev/null
+            fi
+          done <<< "${assets}"
+
           gh release upload "${TAG}" .release/* --clobber
 
           notes="$(gh release view "${TAG}" --json body --jq .body)"
@@ -303,9 +340,16 @@ jobs:
 
           # npm and Release Drafter run since the last check, and the tag can
           # move meanwhile.
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
+            exit 1
+          fi
+
+          expected="$(cd .release && printf '%s\n' * | sort)"
+          assets="$(gh release view "${TAG}" --json assets --jq '.assets[].name' | sort)"
+          if [ "${assets}" != "${expected}" ]; then
+            echo "::error::The assets of draft '${TAG}' are not the files this run built."
             exit 1
           fi
 

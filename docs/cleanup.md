@@ -89,7 +89,7 @@ Set `BATS_HELPERS_CLEANUP_DIR` to store the registry elsewhere. Keep the directo
 export BATS_HELPERS_CLEANUP_DIR="${BATS_TEST_TMPDIR}/cleanup"
 ```
 
-`cleanup_run` runs each line of the registry as shell code. Both `cleanup_register` and `cleanup_run` fail when the registry is a symlink or belongs to another user.
+`cleanup_run` runs each registered line as shell code. `cleanup_register` signs the line with a key that only the test process and its subshells hold. A line that anything else wrote, such as a script that the test runs, doesn't run and fails the cleanup. Signing needs the `od` command, and the `sha256sum` or `shasum` command. Both `cleanup_register` and `cleanup_run` fail when the registry is a symlink or belongs to another user.
 
 Use `cleanup_registry_path` to resolve where the registry is stored:
 

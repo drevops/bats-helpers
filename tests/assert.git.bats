@@ -210,6 +210,37 @@ load _test_helper
   assert_file_not_exists "${BATS_TEST_TMPDIR}/hook.marker"
 }
 
+@test "Git assertions do not fetch the missing objects of a repository" {
+  local repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  fixture_create_commit "${repo}" "1.txt=one" >/dev/null
+
+  printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "${BATS_TEST_TMPDIR}/fetch.marker" >"${BATS_TEST_TMPDIR}/fetch.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/fetch.sh"
+  git -C "${repo}" config core.repositoryFormatVersion 1
+  git -C "${repo}" config extensions.partialClone origin
+  git -C "${repo}" config remote.origin.promisor true
+  git -C "${repo}" config remote.origin.url "${BATS_TEST_TMPDIR}"
+  git -C "${repo}" config remote.origin.uploadpack "${BATS_TEST_TMPDIR}/fetch.sh"
+
+  local tree
+  tree="$(git -C "${repo}" rev-parse 'HEAD^{tree}')"
+  rm -f "${repo}/.git/objects/${tree:0:2}/${tree:2}"
+
+  assert_git_file_tracked "1.txt" "${repo}"
+  run assert_git_clean "${repo}"
+  assert_failure
+  run fixture_create_commit "${repo}"
+
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/fetch.marker"
+
+  # Git itself runs the command, so the repository is a valid example. The
+  # commit wrote the object again.
+  rm -f "${repo}/.git/objects/${tree:0:2}/${tree:2}"
+  run git -C "${repo}" status
+  assert_file_exists "${BATS_TEST_TMPDIR}/fetch.marker"
+}
+
 @test "Git assertions are not decided by the name of a file" {
   local repo="${BATS_TEST_TMPDIR}/repo"
   mkdir "${repo}"

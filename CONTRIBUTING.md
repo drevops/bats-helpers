@@ -76,12 +76,22 @@ To pull the latest infrastructure from the Scaffold template into this project, 
 
 ### Configure the GitHub repository
 
-To apply the Scaffold repository settings, labels, security settings and rulesets to this project's GitHub repository, run the following command in the project's root directory:
+To apply the Scaffold repository settings, labels, security settings and rulesets to this project's GitHub repository, download the Scaffold installer, then verify and run it in the project's root directory:
 
 ```bash
-curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github
+gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .artifacts/tmp --clobber &&
+  gh attestation verify .artifacts/tmp/install.sh --repo AlexSkrypnyk/scaffold &&
+  bash .artifacts/tmp/install.sh github
 ```
 
-The command needs [GitHub CLI](https://cli.github.com) and a GitHub token in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
+The installer runs only when its attestation shows that Scaffold's own workflow built it. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
 
 After the repository is configured, follow [Harden your project](https://getscaffold.dev/harden) for the security steps that only the project's owner can take, such as earning the OpenSSF Best Practices badge.
+
+### Run Renovate from this repository
+
+The `Update dependencies` workflow runs Renovate on demand. It reads a GitHub token from a protected environment. To set the environment up:
+
+1. Under **Settings > Environments**, create an environment named `renovate`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the `main` branch. GitHub then gives the token only to workflows on `main`.
+3. Add the token to the environment as a secret named `RENOVATE_TOKEN`.

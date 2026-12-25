@@ -182,6 +182,17 @@ load _test_helper
   assert_output_not_contains "VAR=value"
 }
 
+@test "file_add_var and file_restore for a file named '-'" {
+  cd "${BATS_TEST_TMPDIR}"
+  echo "line1" >"-"
+
+  file_add_var "-" "VAR" "value" </dev/null
+  assert_equal $'line1\nVAR=value' "$(cat <"-")"
+
+  file_restore "-"
+  assert_equal "line1" "$(cat <"-")"
+}
+
 @test "file_add_var for a missing file" {
   run file_add_var "${BATS_TEST_TMPDIR}/missing.env" "VAR" "value"
   assert_failure
@@ -219,6 +230,41 @@ load _test_helper
   assert_failure
   assert_output_contains "is a symlink or belongs to another user"
   assert_file_contains "config/.env" "line1"
+}
+
+@test "file_add_var creates no directory through a symlink on the backup path" {
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir -p "${BATS_HELPERS_FILE_BACKUP_DIR}" "${BATS_TEST_TMPDIR}/project/config/nested" "${BATS_TEST_TMPDIR}/target"
+  cd "${BATS_TEST_TMPDIR}/project"
+  echo "line1" >"config/nested/.env"
+  ln -s "${BATS_TEST_TMPDIR}/target" "${BATS_HELPERS_FILE_BACKUP_DIR}/config"
+
+  run file_add_var "config/nested/.env" "VAR" "value"
+  assert_failure
+  assert_output_contains "is a symlink or belongs to another user"
+  assert_dir_empty "${BATS_TEST_TMPDIR}/target"
+}
+
+@test "file_add_var and file_restore reject a file that is a symlink" {
+  local file="${BATS_TEST_TMPDIR}/file.env"
+  local target="${BATS_TEST_TMPDIR}/target.env"
+  echo "ONE=1" >"${file}"
+  file_add_var "${file}" "TWO" "2"
+
+  echo "target" >"${target}"
+  rm "${file}"
+  ln -s "${target}" "${file}"
+
+  run file_add_var "${file}" "THREE" "3"
+  assert_failure
+  assert_output_contains "File is a symlink, but should not be"
+
+  run file_restore "${file}"
+  assert_failure
+  assert_output_contains "File is a symlink, but should not be"
+
+  run cat "${target}"
+  assert_output "target"
 }
 
 @test "file_add_var does not check the ownership of the backup root" {
@@ -262,6 +308,47 @@ load _test_helper
   file_restore "${file}"
   assert_file_contains "${file}" "line1"
   assert_file_not_contains "${file}" "VAR=value"
+}
+
+@test "file_add_var replaces a hard link at the backup path" {
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir "${BATS_HELPERS_FILE_BACKUP_DIR}"
+  cd "${BATS_TEST_TMPDIR}"
+  echo "line1" >".env"
+  echo "kept" >"other"
+  ln "other" "custom/.env"
+
+  file_add_var ".env" "VAR" "value"
+
+  assert_equal "kept" "$(cat "other")"
+  assert_equal "line1" "$(cat "custom/.env")"
+}
+
+@test "file_restore brings back a deleted file with access for the current user" {
+  skip_without_modes
+
+  local file="${BATS_TEST_TMPDIR}/script"
+  echo "line1" >"${file}"
+  chmod 755 "${file}"
+  file_add_var "${file}" "VAR" "value"
+
+  rm "${file}"
+  file_restore "${file}"
+  assert_file_mode "${file}" 700
+  assert_equal "line1" "$(cat "${file}")"
+}
+
+@test "file_restore keeps the mode of an existing file" {
+  skip_without_modes
+
+  local file="${BATS_TEST_TMPDIR}/.env"
+  echo "line1" >"${file}"
+  chmod 640 "${file}"
+  file_add_var "${file}" "VAR" "value"
+
+  file_restore "${file}"
+  assert_file_mode "${file}" 640
+  assert_equal "line1" "$(cat "${file}")"
 }
 
 @test "file_add_var keeps the backup private" {

@@ -56,6 +56,12 @@ fixture_export_codebase() {
 ##
 fixture_prepare_dir() {
   local dir="${1:-"$(pwd)"}"
+
+  # With a trailing slash, 'rm' on macOS removes the target of a symlink.
+  while [ "${#dir}" -gt 1 ] && [ "${dir: -1}" = "/" ]; do
+    dir="${dir%/}"
+  done
+
   rm -rf "${dir}"
   mkdir -p "${dir}"
   assert_dir_exists "${dir}"
@@ -383,6 +389,15 @@ _fixture_git() {
     return 1
   fi
 
+  # The setting takes a format, or a format with the location to keep the
+  # branches and logs at.
+  case "$(git config --file "${dir}/.git/config" --get-all extensions.refStorage 2>/dev/null)" in
+    *:*)
+      echo "'${dir}/.git' keeps its references in another directory." >&2
+      return 1
+      ;;
+  esac
+
   # Git writes through a symlink in '.git', such as one in place of a log. The
   # hooks never run, so a script can link each of them to a file elsewhere.
   if [ -d "${dir}/.git" ]; then
@@ -406,11 +421,51 @@ _fixture_git() {
     export GIT_CONFIG_GLOBAL=/dev/null
     _env_isolate_git "" /dev/null
 
+    # The code under test can name commands in the configuration of the
+    # repository, and of the repositories nested in it, which git compares with
+    # their files. An empty value turns off a content filter and a configured
+    # hook, and without a protocol git runs no command to fetch a missing
+    # object.
+    export GIT_NO_LAZY_FETCH=1
+    export GIT_ALLOW_PROTOCOL=""
+
+    key_count=0
+    while IFS= read -r -d '' key; do
+      value=""
+      case "${key}" in
+        filter.*.required) value="false" ;;
+      esac
+
+      export "GIT_CONFIG_KEY_${key_count}=${key}" "GIT_CONFIG_VALUE_${key_count}=${value}"
+      key_count=$((key_count + 1))
+    done < <(_fixture_git_command_keys "${dir}" 2>/dev/null)
+    export GIT_CONFIG_COUNT="${key_count}"
+
     # Git reads the ignore and attributes files of the user from their default
     # locations even without a global configuration.
     # A hook left by the code under test would run on, or reject, the commit.
-    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+    git -C "${dir}" --git-dir=.git --work-tree=. -c core.excludesFile= -c core.attributesFile= -c core.hooksPath=/dev/null -c core.fsmonitor=false -c commit.gpgSign=false -c tag.gpgSign=false -c gc.auto=0 -c maintenance.auto=false "$@"
   )
+}
+
+##
+# Prints the names of the settings that make git run a command.
+#
+# The settings of the repositories nested in the directory are included.
+#
+# Arguments:
+#   1. dir: Directory of the repository.
+#
+# Outputs:
+#   STDOUT: Names of the settings, each followed by a NUL byte.
+##
+_fixture_git_command_keys() {
+  cd "${1}" || return 1
+
+  local repository
+  while IFS= read -r -d '' repository; do
+    git -C "${repository%/.git}" config --null --name-only --get-regexp '^(filter\.|hook\..*\.event$)'
+  done < <(find . -name .git -prune -print0)
 }
 
 ##

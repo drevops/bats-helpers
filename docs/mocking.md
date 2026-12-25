@@ -549,7 +549,7 @@ Command 'aws' is not mocked and the mock sandbox denied it
 Command 'date' ran for real, allowed by the mock sandbox
 ```
 
-Pass `denied` or `allowed` to print 1 kind. `mock_verify` reads both. A denied command fails the verification, and an allowed one is printed to file descriptor 3:
+A denied name with spaces, line breaks or control characters is printed with shell escapes. Pass `denied` or `allowed` to print 1 kind. `mock_verify` reads both. A denied command fails the verification, and an allowed one is printed to file descriptor 3:
 
 ```bash
 teardown() {

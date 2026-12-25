@@ -110,6 +110,19 @@ directory : ${BATS_TEST_TMPDIR}/src-not-a-repo
   assert_equal 1 "${recovered}"
 }
 
+@test "fixture_prepare_dir keeps the target of a symlink" {
+  local target="${BATS_TEST_TMPDIR}/target"
+  mkdir "${target}"
+  touch "${target}/file"
+  ln -s "${target}" "${BATS_TEST_TMPDIR}/link"
+
+  fixture_prepare_dir "${BATS_TEST_TMPDIR}/link//"
+
+  assert_file_exists "${target}/file"
+  assert_symlink_not_exists "${BATS_TEST_TMPDIR}/link"
+  assert_dir_empty "${BATS_TEST_TMPDIR}/link"
+}
+
 @test "fixture_create_dir" {
   dir="${BATS_TEST_TMPDIR}/tree"
 
@@ -970,6 +983,89 @@ FIXTURE
   # The hook stays in place for the commits of the test.
   run git -C "${repo}" commit --quiet --allow-empty --message "Rejected"
   assert_failure
+}
+
+@test "fixture_create_commit does not run the programs of the repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  printf '#!/bin/sh\ntouch "%s"\ncat\n' "${BATS_TEST_TMPDIR}/program.marker" >"${BATS_TEST_TMPDIR}/program.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/program.sh"
+
+  # A driver name can hold the character that separates a key from its value.
+  git -C "${repo}" config filter.one.clean "${BATS_TEST_TMPDIR}/program.sh"
+  git -C "${repo}" config filter.one.required true
+  git -C "${repo}" config filter.two=2.process "${BATS_TEST_TMPDIR}/program.sh"
+  git -C "${repo}" config filter.two=2.required true
+  git -C "${repo}" config commit.gpgSign true
+  git -C "${repo}" config gpg.program "${BATS_TEST_TMPDIR}/program.sh"
+
+  fixture_create_commit "${repo}" ".gitattributes=*.one filter=one"$'\n'"*.two filter=two=2" "a.one=one" "b.two=two"
+
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/program.marker"
+
+  run git -C "${repo}" show HEAD:a.one
+  assert_success
+  assert_output "one"
+
+  # The filter stays in place for the git commands of the test.
+  echo "three" >"${repo}/c.one"
+  run git -C "${repo}" add c.one
+  assert_file_exists "${BATS_TEST_TMPDIR}/program.marker"
+}
+
+@test "fixture_create_commit does not run the hooks that the configuration names" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+
+  printf '#!/bin/sh\ntouch "%s"\n' "${BATS_TEST_TMPDIR}/hook.marker" >"${BATS_TEST_TMPDIR}/hook.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/hook.sh"
+
+  local event
+  for event in pre-commit commit-msg post-index-change reference-transaction; do
+    git -C "${repo}" config "hook.my ${event}.event" "${event}"
+    git -C "${repo}" config "hook.my ${event}.command" "${BATS_TEST_TMPDIR}/hook.sh"
+  done
+
+  fixture_create_commit "${repo}" "a.txt=one"
+
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/hook.marker"
+}
+
+@test "fixture_create_commit does not run the programs of a nested repository" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  fixture_create_repo "${repo}/nested dir/sub"
+  fixture_create_commit "${repo}/nested dir/sub" ".gitattributes=* filter=one" "a.txt=one"
+
+  printf '#!/bin/sh\ntouch "%s"\ncat\n' "${BATS_TEST_TMPDIR}/program.marker" >"${BATS_TEST_TMPDIR}/program.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/program.sh"
+  git -C "${repo}/nested dir/sub" config filter.one.clean "${BATS_TEST_TMPDIR}/program.sh"
+
+  fixture_create_commit "${repo}"
+
+  # A changed modification time makes git compare the content again.
+  touch -t 200001010000 "${repo}/nested dir/sub/a.txt"
+  fixture_create_commit "${repo}"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/program.marker"
+
+  # Git itself runs the program, so the repository is a valid example.
+  touch -t 200001020000 "${repo}/nested dir/sub/a.txt"
+  run git -C "${repo}" status
+  assert_file_exists "${BATS_TEST_TMPDIR}/program.marker"
+}
+
+@test "fixture_create_commit rejects a repository with its references elsewhere" {
+  repo="${BATS_TEST_TMPDIR}/repo"
+  fixture_create_repo "${repo}"
+  mkdir "${BATS_TEST_TMPDIR}/outside"
+  git config --file "${repo}/.git/config" core.repositoryFormatVersion 1
+  git config --file "${repo}/.git/config" extensions.refStorage "files://${BATS_TEST_TMPDIR}/outside"
+
+  run fixture_create_commit "${repo}" "a.txt=one"
+  assert_failure
+  assert_output_contains "keeps its references in another directory"
+  assert_dir_empty "${BATS_TEST_TMPDIR}/outside"
 }
 
 @test "fixture_create_commit with invalid arguments" {

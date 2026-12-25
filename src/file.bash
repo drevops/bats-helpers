@@ -130,6 +130,23 @@ _file_is_owned() {
 }
 
 ##
+# Validates that a file to change is not a symlink.
+#
+# A write to a symlink lands on its target.
+#
+# Arguments:
+#   1. file: File to check.
+##
+_file_validate_target() {
+  local file="${1}"
+
+  if [ -L "${file}" ]; then
+    format_error "File is a symlink, but should not be" "file" "${file}" | flunk
+    return 1
+  fi
+}
+
+##
 # Validates that every component of a backup path belongs to the current user.
 #
 # The backup root itself is left out, because it may be a shared directory.
@@ -187,6 +204,8 @@ file_add_var() {
   local name="${2}"
   local value="${3}"
 
+  _file_validate_target "${file}" || return 1
+
   if [ ! -f "${file}" ]; then
     format_error "File does not exist" "file" "${file}" | flunk
     return 1
@@ -195,24 +214,53 @@ file_add_var() {
   local backup
   backup="$(file_backup_path "${file}")" || return 1
 
+  # 'mkdir' follows a symlink on the path, so the path is validated before the
+  # directories are created. The second check covers a change in between.
+  _file_validate_backup "${file}" "${backup}" || return 1
+
   # The subshells scope the mask that keeps the backups private.
   (umask 077 && mkdir -p "$(dirname "${backup}")") || return 1
   _file_validate_backup "${file}" "${backup}" || return 1
 
-  # Making the backup private would otherwise change the mode of the file.
+  # Replacing the backup would otherwise remove the file.
   if [ "${file}" -ef "${backup}" ]; then
     flunk "Backup path '${backup}' is the same file as '${file}'."
     return 1
   fi
 
-  # A copy over an existing backup keeps the mode of that backup.
-  if [ -f "${backup}" ]; then
-    chmod go= "${backup}" || return 1
-  fi
-
-  (umask 077 && cp -f "${file}" "${backup}") || return 1
+  _file_write_backup "${file}" "${backup}" || return 1
 
   printf '%s\n' "${name}=${value}" >>"${file}"
+}
+
+##
+# Writes the backup of a file as a new private file.
+#
+# In a shared directory, another user can put a link to a different file at the
+# path of the backup, so an existing entry is replaced and never written to.
+#
+# Arguments:
+#   1. file: File to back up.
+#   2. backup: Path returned by 'file_backup_path'.
+##
+_file_write_backup() {
+  local file="${1}"
+  local backup="${2}"
+
+  # The previous backup is kept when the file cannot be read.
+  if [ ! -r "${file}" ]; then
+    flunk "File '${file}' cannot be read."
+    return 1
+  fi
+
+  rm -f "${backup}" || return 1
+
+  if ! (umask 077 && set -C && cat <"${file}" >"${backup}"); then
+    flunk "Backup '${backup}' cannot be written."
+    return 1
+  fi
+
+  [ ! -x "${file}" ] || chmod u+x "${backup}"
 }
 
 ##
@@ -224,6 +272,8 @@ file_add_var() {
 file_restore() {
   local file="${1}"
 
+  _file_validate_target "${file}" || return 1
+
   local backup
   backup="$(file_backup_path "${file}")" || return 1
 
@@ -234,5 +284,33 @@ file_restore() {
     return 1
   fi
 
-  cp -f "${backup}" "${file}"
+  # The path can change after it was validated, so the backup is copied from an
+  # open file whose own owner is checked.
+  local is_new=0
+  [ -e "${file}" ] || is_new=1
+
+  local is_owned=1
+  local copy_status=0
+  # shellcheck disable=SC2094 # The ownership check does not write the file.
+  {
+    if ! _file_is_owned "${backup}" || [ ! -O /dev/fd/9 ]; then
+      is_owned=0
+    else
+      (umask 077 && cp -f /dev/fd/9 "${file}") || copy_status="$?"
+    fi
+  } 9<"${backup}" || return 1
+
+  if [ "${is_owned}" = "0" ]; then
+    flunk "Backup path '${backup}' is a symlink or belongs to another user."
+    return 1
+  fi
+
+  [ "${copy_status}" -eq 0 ] || return "${copy_status}"
+
+  # A new file takes the mode of the descriptor on some platforms, which can be
+  # read-only.
+  if [ "${is_new}" = "1" ]; then
+    chmod u+rw "${file}" || return 1
+    [ ! -x "${backup}" ] || chmod u+x "${file}"
+  fi
 }

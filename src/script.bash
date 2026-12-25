@@ -131,6 +131,26 @@ _script_match_header() {
 
   local body="${BASH_REMATCH[4]}"
 
+  # A backslash can split the parentheses of the header across lines.
+  local continued=$'^\\([ \t]*\\\\$'
+  local next="${index}"
+  local text='\'
+
+  if [ -z "${BASH_REMATCH[3]}" ] && [[ ${body} =~ ${continued} ]]; then
+    while [ "${text}" = '\' ]; do
+      next=$((next + 1))
+      text="${lines[next]-}"
+      text="${text#"${text%%[!$' \t']*}"}"
+    done
+
+    # Any other text belongs to a subshell body.
+    if [ "${text:0:1}" = ')' ]; then
+      index="${next}"
+      body="${text:1}"
+      body="${body#"${body%%[!$' \t']*}"}"
+    fi
+  fi
+
   # Blank lines and comments can separate the name from the body.
   while true; do
     case "${body}" in
@@ -229,6 +249,10 @@ _script_read_definition() {
     status=0
     _script_parse "${code}" || status="$?"
   done
+
+  # Bash runs the complete commands of rejected code before it reports the
+  # error, so only accepted code can be loaded.
+  [ "${status}" -eq 0 ] || return 1
 
   definition="${code}"
 }
@@ -361,9 +385,16 @@ _script_read_redirections() {
 _script_parse() {
   local code="${1}"
   local warnings
+  local is_posix="${POSIXLY_CORRECT+1}"
 
   # Bash only warns about a here-document that has no end.
   warnings="$(
+    # A function called 'set' or 'eval' would run in place of the builtin, and
+    # the code would then run. Only POSIX mode finds these builtins first.
+    POSIXLY_CORRECT=1
+    unset -f set eval || exit 1
+    [ "${is_posix}" = "1" ] || unset POSIXLY_CORRECT
+
     # A trace that goes to STDERR would be read as a warning.
     [ "${BASH_XTRACEFD:-2}" != "2" ] || { set +x; } 2>/dev/null
     # Older Bash loses the status of the 'eval' when 'set -n' is still on at

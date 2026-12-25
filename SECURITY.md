@@ -84,4 +84,16 @@ To verify a package tarball downloaded from a release:
 
    To check it offline, download `bats-helpers-nodejs-TAG.intoto.jsonl` from the release and save the trust roots with `gh attestation trusted-root > trusted_root.jsonl` while still online. Then add `--bundle bats-helpers-nodejs-TAG.intoto.jsonl --custom-trusted-root trusted_root.jsonl` to the command.
 
-Replace `TAG` with the release's tag. The attestation names the repository with its exact case, so `(?i:...)` matches the repository in any case. `\Q...\E` matches the tag literally. To check the package that npm installed, run `npm audit signatures` in a project that depends on it.
+Replace `TAG` with the release's tag. The attestation names the repository with its exact case, so `(?i:...)` matches the repository in any case. `\Q...\E` matches the tag literally.
+
+## Verify the npm package
+
+The release workflow publishes the same tarball to npm and to the release. To check the one on npm, download it:
+
+```bash
+npm pack @drevops/bats-helpers@TAG
+```
+
+Then check the build attestation of `drevops-bats-helpers-TAG.tgz`, as step 4 of [Verify a release](#verify-a-release) shows.
+
+`npm audit signatures`, run in a project that depends on the package, shows that npm signed the package you installed. It doesn't show which workflow or tag built it.

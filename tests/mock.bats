@@ -473,6 +473,20 @@ bats_require_minimum_version 1.13.0
   assert_equal "testvalue" "${actual}"
 }
 
+@test "mock_get_call_env keeps a rewritten record out of the test shell" {
+  mock_curl="$(mock_command "curl")"
+  curl example.com
+
+  # shellcheck disable=SC2034
+  local unexported="private"
+  # shellcheck disable=SC2016
+  echo 'MOCK_TEST_VAR="[${unexported-}]"' >"${mock_curl}.env.1"
+
+  mock_get_call_env "${mock_curl}" "MOCK_TEST_VAR" 1 >"${BATS_TEST_TMPDIR}/value"
+  assert_equal "[]" "$(cat "${BATS_TEST_TMPDIR}/value")"
+  assert_variable_not_set "MOCK_TEST_VAR"
+}
+
 @test "mock_get_call_env when not called enough times" {
   mock_curl="$(mock_command "curl")"
 
@@ -2685,6 +2699,48 @@ FIXTURE
   assert_output_contains "Command 'cat' ran for real, allowed by the mock sandbox"
 }
 
+@test "mock_sandbox_allow keeps the real files of the base commands" {
+  local -a names=()
+  read -ra names <<<"$(_mock_sandbox_base_commands)"
+
+  # Scripts stand in for the real commands, so that a write that reaches one
+  # does not change the machine.
+  local real_dir="${BATS_TEST_TMPDIR}/real"
+  mkdir "${real_dir}"
+
+  local name
+  for name in "${names[@]}"; do
+    printf '#!/bin/sh\nexec %q "$@"\n' "$(type -P "${name}")" >"${real_dir}/${name}"
+    chmod +x "${real_dir}/${name}"
+  done
+
+  cp -R "${real_dir}" "${BATS_TEST_TMPDIR}/expected"
+  PATH="${real_dir}:${PATH}"
+  echo "content" >"${BATS_TEST_TMPDIR}/file.txt"
+
+  # The first call allows the commands with the mode, and the second one after
+  # the mode was enabled.
+  mock_sandbox_enable "${names[@]}"
+  mock_sandbox_allow "${names[@]}"
+
+  run cat "${BATS_TEST_TMPDIR}/file.txt"
+  assert_success
+  assert_output "content"
+
+  run bash -c 'echo "from bash"'
+  mock_sandbox_disable
+  assert_success
+  assert_output "from bash"
+
+  assert_dirs_equal "${BATS_TEST_TMPDIR}/expected" "${real_dir}"
+  assert_symlink_not_exists "${BATS_HELPERS_MOCK_TMPDIR}/.sandbox/bin/cat"
+
+  run mock_sandbox_report 'allowed'
+  assert_success
+  assert_output_contains "Command 'cat' ran for real, allowed by the mock sandbox"
+  assert_output_contains "Command 'bash' ran for real, allowed by the mock sandbox"
+}
+
 @test "mock_sandbox_allow with invalid input" {
   run mock_sandbox_allow
   assert_failure
@@ -2766,6 +2822,24 @@ FIXTURE
   run mock_sandbox_report 'denied'
   assert_success
   assert_output "Command 'curl' is not mocked and the mock sandbox denied it"
+}
+
+@test "_mock_sandbox_deny escapes a name with control characters" {
+  mock_sandbox_enable
+  run -127 _mock_sandbox_deny $'one\nallowed two\e[2J'
+  mock_sandbox_disable
+
+  assert_failure_status 127
+  assert_output_not_contains $'\e'
+  assert_equal "1" "${#lines[@]}"
+
+  run mock_sandbox_report 'allowed'
+  assert_success
+  assert_output ""
+
+  run mock_sandbox_report 'denied'
+  assert_success
+  assert_output_contains_case 'one\nallowed two\E[2J'
 }
 
 @test "_mock_sandbox_real_path" {
@@ -3880,4 +3954,95 @@ $(mock_log_suggest "calls")"
 
   assert_failure
   assert_output_contains "Set BATS_HELPERS_MOCK_TMPDIR to a writable directory"
+}
+
+@test "A call replaces a call counter that is not a number" {
+  local mock
+  mock="$(mock_command "example")"
+  mock_set_output "${mock}" "answer"
+  example one
+
+  printf '%s' "a[\$(touch ${BATS_TEST_TMPDIR}/evaluated)0]" >"${mock}.call_num"
+  run example two
+
+  assert_success
+  assert_output "answer"
+  assert_equal 2 "$(mock_get_call_num "${mock}")"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/evaluated"
+}
+
+@test "Calls that run at the same time have records of their own" {
+  local mock
+  mock="$(mock_command "example")"
+  mock_set_output "${mock}" ""
+
+  local i
+  for ((i = 1; i <= 20; i++)); do
+    EXAMPLE_CALL="value ${i}" example "${i}" 3>&- &
+  done
+  wait
+
+  assert_equal 20 "$(mock_get_call_num "${mock}")"
+
+  local args
+  for ((i = 1; i <= 20; i++)); do
+    args="$(mock_get_call_args "${mock}" "${i}")"
+    assert_equal "value ${args}" "$(mock_get_call_env "${mock}" "EXAMPLE_CALL" "${i}")"
+    echo "${args}"
+  done >"${BATS_TEST_TMPDIR}/args"
+
+  assert_equal 20 "$(sort -u "${BATS_TEST_TMPDIR}/args" | grep -c .)"
+}
+
+@test "A mock that cannot record a call fails" {
+  run _mock_call_reserve "${BATS_TEST_TMPDIR}/absent/mock"
+  assert_failure
+  assert_output_contains "cannot record the call"
+}
+
+@test "A mock counter that is not a number is rejected and not evaluated" {
+  local mock
+  mock="$(mock_command "example")"
+  local spec
+  spec="$(mock_spec_add "${mock}")"
+  mock_spec_arg "${spec}" 1 equals "one"
+  mock_spec_env "${spec}" "EXAMPLE" equals "one"
+
+  local marker="${BATS_TEST_TMPDIR}/evaluated"
+  local expression="a[\$(touch ${marker})0]"
+
+  declare -a cases=(
+    "${mock}.spec_num" "mock_verify ${mock}"
+    "${mock}.spec_num" "mock_spec_add ${mock}"
+    "${mock}.spec_num" "example one"
+    "${mock}.call_num" "mock_verify ${mock}"
+    "${mock}.call_num" "mock_get_call_args ${mock}"
+    "${spec}.arg_num" "mock_spec_arg ${spec} 2 present"
+    "${spec}.arg_num" "example one"
+    "${spec}.env_num" "mock_spec_env ${spec} OTHER present"
+    "${BATS_HELPERS_MOCK_TMPDIR:-$(_mock_resolve_tmp)}/mock.$$.index" "mock_create"
+  )
+
+  assert_counter_rejected() {
+    local file="${1}"
+    local -a command=()
+    read -ra command <<<"${2}"
+
+    local saved
+    saved="$(cat "${file}")"
+    printf '%s' "${expression}" >"${file}"
+
+    run "${command[@]}"
+    assert_failure
+    assert_output_contains "Mock counter '"
+    assert_output_contains "' does not hold a number."
+    assert_file_not_exists "${marker}"
+
+    printf '%s' "${saved}" >"${file}"
+  }
+
+  local i
+  for ((i = 0; i < ${#cases[@]}; i += 2)); do
+    assert_counter_rejected "${cases[i]}" "${cases[i + 1]}"
+  done
 }
