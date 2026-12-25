@@ -92,6 +92,7 @@ A call that passed before can fail or give another result when it breaks one of 
 | `cleanup_run` | Runs only the commands that the test or its subshells registered with `cleanup_register`. Any other line in the file that holds the registered commands fails the cleanup | Register a cleanup in the test, not from a script that the test runs |
 | `cleanup_register` | Needs `od`, and `sha256sum` or `shasum` | Install the missing commands |
 | `file_add_var`, `file_restore` | A symlink fails as `File is a symlink, but should not be` | Pass the path of the target |
+| `assert_file_not_contains`, `assert_file_not_matches`, `assert_file_not_matches_format`, `assert_dir_not_contains_string`, `assert_dir_not_matches` and their `_case` twins | A path that doesn't exist fails. For the file assertions, a directory or a glob fails too | Correct the path. When the path is meant to be missing, use `assert_file_not_exists` or `assert_dir_not_exists` |
 | `assert_dirs_equal` | Symlinks are compared by their target. A special file, such as a named pipe, and an unreadable directory fail | Create the same symlinks in both directories, and remove special files |
 | The git assertions | Missing objects of a partial clone aren't downloaded, so a call that needs one fails | Fetch the objects first |
 | `mock_get_call_env` | The result is the value in the environment of the mocked command. For a variable that isn't in it, the result is the value that the test exports now, or an empty value | Export the variable before the call |

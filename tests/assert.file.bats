@@ -643,7 +643,9 @@ load _test_helper
   run assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert/crlf.txt" $'first line\nsecond line'
   assert_failure
 
-  assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" "some existing text"
+  run assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert/non_existing.txt" "some existing text"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
 }
 
 @test "assert_file_not_contains_case" {
@@ -653,7 +655,9 @@ load _test_helper
   assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "other non-existing text"
   assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "some EXISTING text"
 
-  assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" "some existing text"
+  run assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/non_existing.txt" "some existing text"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
 
   run assert_file_not_contains_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "some existing text"
   assert_failure
@@ -694,8 +698,9 @@ load _test_helper
 
   assert_file_not_matches "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" 'Removed [0-9]+ files'
 
-  # A file that does not exist cannot match.
-  assert_file_not_matches "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" 'Deleted [0-9]+ files'
+  run assert_file_not_matches "${BATS_TEST_TMPDIR}/fixture_file_assert/non_existing.txt" 'Deleted [0-9]+ files'
+  assert_failure
+  assert_output_contains "-- File does not exist --"
 
   run assert_file_not_matches "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" 'Deleted [0-9]+ files'
   assert_failure
@@ -711,8 +716,9 @@ load _test_helper
   assert_file_not_matches_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" 'Removed [0-9]+ files'
   assert_file_not_matches_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" 'DELETED [0-9]+ files'
 
-  # A file that does not exist cannot match.
-  assert_file_not_matches_case "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" 'Deleted [0-9]+ files'
+  run assert_file_not_matches_case "${BATS_TEST_TMPDIR}/fixture_file_assert/non_existing.txt" 'Deleted [0-9]+ files'
+  assert_failure
+  assert_output_contains "-- File does not exist --"
 
   run assert_file_not_matches_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" 'Deleted [0-9]+ files'
   assert_failure
@@ -753,8 +759,9 @@ load _test_helper
 
   assert_file_not_matches_format "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "Removed %d files"
 
-  # A file that does not exist cannot match.
-  assert_file_not_matches_format "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" "Deleted %d files"
+  run assert_file_not_matches_format "${BATS_TEST_TMPDIR}/fixture_file_assert/non_existing.txt" "Deleted %d files"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
 
   run assert_file_not_matches_format "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "Deleted %d files"
   assert_failure
@@ -770,11 +777,47 @@ load _test_helper
   assert_file_not_matches_format_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "Removed %d files"
   assert_file_not_matches_format_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "DELETED %d files"
 
-  # A file that does not exist cannot match.
-  assert_file_not_matches_format_case "${BATS_TEST_TMPDIR}/fixture_file_assert/somefile.txt" "Deleted %d files"
+  run assert_file_not_matches_format_case "${BATS_TEST_TMPDIR}/fixture_file_assert/non_existing.txt" "Deleted %d files"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
 
   run assert_file_not_matches_format_case "${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt" "Deleted %d files"
   assert_failure
+}
+
+@test "Negated file content assertions reject a path that is not a regular file" {
+  fixture_prepare_dir "${BATS_TEST_TMPDIR}/fixture_file_assert"
+  echo "some existing text" >"${BATS_TEST_TMPDIR}/fixture_file_assert/1.txt"
+
+  run assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert" "absent"
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+
+  run assert_file_not_contains "${BATS_TEST_TMPDIR}/fixture_file_assert/*.txt" "absent"
+  assert_failure
+  assert_output_contains "-- File is not a regular file --"
+
+  run assert_file_not_contains "" "absent"
+  assert_failure
+  assert_output_contains "-- File does not exist --"
+}
+
+@test "Directory content assertions reject a path that is not a directory" {
+  fixture_prepare_dir "${BATS_TEST_TMPDIR}/fixture"
+  echo "some existing text" >"${BATS_TEST_TMPDIR}/fixture/1.txt"
+
+  run assert_dir_not_contains_string "${BATS_TEST_TMPDIR}/fixture/1.txt" "absent"
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
+
+  # An empty path is not read as the current directory.
+  run assert_dir_not_contains_string "" "absent"
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
+
+  run assert_dir_contains_string "" "existing"
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
 }
 
 @test "Failure report names the file and its contents" {
@@ -884,7 +927,9 @@ case       : insensitive
   assert_failure
   assert_output_contains "it does not match with the '_case' suffix"
 
-  assert_dir_not_contains_string "${BATS_TEST_TMPDIR}/non_existing" "existing"
+  run assert_dir_not_contains_string "${BATS_TEST_TMPDIR}/non_existing" "existing"
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
 
   rm "${BATS_TEST_TMPDIR}/fixture/1.txt"
   rm "${BATS_TEST_TMPDIR}/fixture/2.txt"
@@ -924,8 +969,9 @@ case       : insensitive
 
   assert_dir_not_contains_string_case "${BATS_TEST_TMPDIR}/fixture" "EXISTING"
 
-  # A directory that does not exist cannot contain the string.
-  assert_dir_not_contains_string_case "${BATS_TEST_TMPDIR}/non_existing" "existing"
+  run assert_dir_not_contains_string_case "${BATS_TEST_TMPDIR}/non_existing" "existing"
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
 
   run assert_dir_not_contains_string_case "${BATS_TEST_TMPDIR}/fixture" "existing"
   assert_failure
@@ -974,8 +1020,9 @@ case       : insensitive
 
   assert_dir_not_matches "${BATS_TEST_TMPDIR}/fixture" 'Removed [0-9]+ files'
 
-  # A directory that does not exist cannot match.
-  assert_dir_not_matches "${BATS_TEST_TMPDIR}/non_existing" 'Deleted [0-9]+ files'
+  run assert_dir_not_matches "${BATS_TEST_TMPDIR}/non_existing" 'Deleted [0-9]+ files'
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
 
   run assert_dir_not_matches "${BATS_TEST_TMPDIR}/fixture" 'DELETED [0-9]+ files'
   assert_failure
@@ -994,8 +1041,9 @@ case       : insensitive
 
   assert_dir_not_matches_case "${BATS_TEST_TMPDIR}/fixture" 'DELETED [0-9]+ files'
 
-  # A directory that does not exist cannot match.
-  assert_dir_not_matches_case "${BATS_TEST_TMPDIR}/non_existing" 'Deleted [0-9]+ files'
+  run assert_dir_not_matches_case "${BATS_TEST_TMPDIR}/non_existing" 'Deleted [0-9]+ files'
+  assert_failure
+  assert_output_contains "-- Directory does not exist --"
 
   run assert_dir_not_matches_case "${BATS_TEST_TMPDIR}/fixture" 'Deleted [0-9]+ files'
   assert_failure

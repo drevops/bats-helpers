@@ -565,9 +565,8 @@ _file_stat() {
 ##
 # Asserts that a needle matches the contents of a file.
 #
-# Only a regular file has contents to read. A negated assertion passes for any
-# other path, such as a missing file, a directory or a glob. A positive one
-# rejects it.
+# Only a regular file has contents to read. Any other path, such as a missing
+# file, a directory or a glob, fails the assertion, negated or not.
 #
 # Arguments:
 #   1. subject: What the haystack is reported as - 'file'.
@@ -584,14 +583,9 @@ _file_assert_match() {
     return 1
   fi
 
-  local negate="${3}"
   local file="${6}"
 
-  if [ "${negate}" = "1" ]; then
-    [ ! -f "${file}" ] && return 0
-  else
-    _file_assert_regular "${file}" || return 1
-  fi
+  _file_assert_regular "${file}" || return 1
 
   local contents
   contents="$(cat "${file}")"
@@ -624,7 +618,7 @@ assert_file_contains_case() {
 ##
 # Asserts that a file does not contain a string, ignoring case.
 #
-# A file that does not exist cannot contain the string, so it passes.
+# A file that does not exist fails the assertion.
 #
 # Arguments:
 #   1. file: File to search.
@@ -637,7 +631,7 @@ assert_file_not_contains() {
 ##
 # Asserts that a file does not contain a string, case-sensitively.
 #
-# A file that does not exist cannot contain the string, so it passes.
+# A file that does not exist fails the assertion.
 #
 # Arguments:
 #   1. file: File to search.
@@ -672,7 +666,7 @@ assert_file_matches_case() {
 ##
 # Asserts that a file does not match a regular expression, ignoring case.
 #
-# A file that does not exist cannot match, so it passes.
+# A file that does not exist fails the assertion.
 #
 # Arguments:
 #   1. file: File to search.
@@ -685,7 +679,7 @@ assert_file_not_matches() {
 ##
 # Asserts that a file does not match a regular expression, case-sensitively.
 #
-# A file that does not exist cannot match, so it passes.
+# A file that does not exist fails the assertion.
 #
 # Arguments:
 #   1. file: File to search.
@@ -720,7 +714,7 @@ assert_file_matches_format_case() {
 ##
 # Asserts that a file does not match a format string, ignoring case.
 #
-# A file that does not exist cannot match, so it passes.
+# A file that does not exist fails the assertion.
 #
 # Arguments:
 #   1. file: File to search.
@@ -733,7 +727,7 @@ assert_file_not_matches_format() {
 ##
 # Asserts that a file does not match a format string, case-sensitively.
 #
-# A file that does not exist cannot match, so it passes.
+# A file that does not exist fails the assertion.
 #
 # Arguments:
 #   1. file: File to search.
@@ -845,9 +839,8 @@ _file_dir_match_files() {
 ##
 # Asserts that a needle matches the contents of the files of a directory.
 #
-# A negated assertion passes for a directory that does not exist, which cannot
-# hold the needle. A positive one asserts that the directory exists first. A
-# failed negated assertion reports the files the needle matched.
+# A directory that does not exist fails the assertion, negated or not. A failed
+# negated assertion reports the files the needle matched.
 #
 # Arguments:
 #   1. negate: '1' to assert that the needle matches no file.
@@ -872,10 +865,11 @@ _file_assert_dir_match() {
   local dir="${4}"
   local needle="${5}"
 
-  if [ "${negate}" = "1" ]; then
-    [ ! -d "${dir}" ] && return 0
-  else
-    assert_dir_exists "${dir}" || return 1
+  # 'assert_dir_exists' reads an empty path as the current directory, so the
+  # path is tested here.
+  if [ ! -d "${dir}" ]; then
+    format_error "Directory does not exist" "directory" "${dir}" | flunk
+    return 1
   fi
 
   # An expression that does not compile is an error, not a mismatch. It is
@@ -990,8 +984,8 @@ assert_dir_contains_string_case() {
 # ignoring case.
 #
 # Binary files are skipped. '.git', '.idea', 'vendor' and 'node_modules' are
-# always excluded from the search. A directory that does not exist cannot
-# contain the string, so it passes.
+# always excluded from the search. A directory that does not exist fails
+# the assertion.
 #
 # Arguments:
 #   1. dir: Directory to search.
@@ -1010,8 +1004,8 @@ assert_dir_not_contains_string() {
 # case-sensitively.
 #
 # Binary files are skipped. '.git', '.idea', 'vendor' and 'node_modules' are
-# always excluded from the search. A directory that does not exist cannot
-# contain the string, so it passes.
+# always excluded from the search. A directory that does not exist fails
+# the assertion.
 #
 # Arguments:
 #   1. dir: Directory to search.
@@ -1071,8 +1065,8 @@ assert_dir_matches_case() {
 #
 # The expression is matched against file contents rather than file names.
 # Binary files are skipped. '.git', '.idea', 'vendor' and 'node_modules' are
-# always excluded from the search. A directory that does not exist cannot
-# match, so it passes.
+# always excluded from the search. A directory that does not exist fails
+# the assertion.
 #
 # Arguments:
 #   1. dir: Directory to search.
@@ -1092,8 +1086,8 @@ assert_dir_not_matches() {
 #
 # The expression is matched against file contents rather than file names.
 # Binary files are skipped. '.git', '.idea', 'vendor' and 'node_modules' are
-# always excluded from the search. A directory that does not exist cannot
-# match, so it passes.
+# always excluded from the search. A directory that does not exist fails
+# the assertion.
 #
 # Arguments:
 #   1. dir: Directory to search.
