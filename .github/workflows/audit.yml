@@ -15,8 +15,38 @@ on:
 permissions: {}
 
 jobs:
+  verify-scorecard:
+    name: Verify Scorecard image
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The Scorecard action names its image by tag, and a tag can move. The
+      # attestation ties the image to the commit that the workflow pins.
+      - name: Verify the image of the Scorecard action
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(sed -nE 's|^ +uses: ossf/scorecard-action@([0-9a-f]{40}) .*$|\1|p' .github/workflows/audit.yml)"
+          [ -n "${commit}" ] || { echo '::error::The commit of the Scorecard action was not found.'; exit 1; }
+
+          action="$(gh api "repos/ossf/scorecard-action/contents/action.yaml?ref=${commit}" -H 'Accept: application/vnd.github.raw')"
+          image="$(sed -nE 's|^ +image: "?docker://([^" ]+)"?$|\1|p' <<< "${action}")"
+          [ -n "${image}" ] || { echo '::error::The image of the Scorecard action was not found.'; exit 1; }
+
+          gh attestation verify "oci://${image}" --repo ossf/scorecard-action --signer-workflow ossf/scorecard-action/.github/workflows/ghcr.yml --source-digest "${commit}"
+
   audit:
     name: Audit
+    needs: verify-scorecard
     runs-on: ubuntu-latest
     # Most Scorecard checks rate repository settings and history, which a pull
     # request does not change.

@@ -49,11 +49,11 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - invariants:
   - I1 Every workflow sets `permissions: {}` and each job grants only what it uses. Enforced: `.github/workflows/*.yml` `permissions`.
   - I2 Pull request code runs under the `pull_request` event, never `pull_request_target`. Enforced: `.github/workflows/test-shell.yml` `on`.
-  - I3 Every action and the kcov source are pinned to a full commit SHA. The Alpine and Renovate images are pinned to a digest, and the linters to a checksum. The Scorecard action selects its image by tag. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT` and `Install linters`, `.github/workflows/update-dependencies.yml` `renovate-version`.
+  - I3 Every action and the kcov source are pinned to a full commit SHA. The Alpine and Renovate images are pinned to a digest, and the linters to a checksum. The Scorecard action selects its image by tag, so an attestation of the pinned commit is verified first. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT` and `Install linters`, `.github/workflows/update-dependencies.yml` `renovate-version`, `.github/workflows/audit.yml` `verify-scorecard`.
   - I4 Test dependencies come from a committed lockfile and install without lifecycle scripts. Enforced: `.github/workflows/test-shell.yml` `npm ci --ignore-scripts`.
   - I5 Checkout keeps its token out of the working tree. Enforced: `.github/workflows/test-shell.yml` `persist-credentials: false`.
   - I6 Only a manually started workflow uses the Renovate token. Enforced: `.github/workflows/update-dependencies.yml` `workflow_dispatch`.
-  - I50 A job that runs branch code holds no write permission, and a job that writes to pull requests skips `deps/` branches. Enforced: `.github/workflows/test-shell.yml` `test-shell` and `coverage-comment`, `.github/workflows/assign-author.yml` `if`.
+  - I50 A job that runs branch code holds no write permission and no secret, and a job that writes to pull requests skips `deps/` branches. Enforced: `.github/workflows/test-shell.yml` `test-shell`, `coverage-upload` and `coverage-comment`, `.github/workflows/assign-author.yml` `if`.
 - sinks: running branch code, building kcov from source with `sudo make install`, writing pull request comments
 
 ### S2 Release
@@ -90,6 +90,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I39 Each recorded argument in suggested code is quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_suggest_quote`.
   - I40 A recorded argument can't add a status, output or side effect to a suggested step. Its `#` is escaped, and arguments that the step runner can't read back become `*`. Enforced: `src/mock.bash` `_mock_suggest_step_args`.
   - I41 A mock that stops the script under test signals only its own ancestors below the first BATS or `src/tui.py` process, and signals nothing when no ancestor is one. Enforced: `src/mock.bash` `_mock_strict_stop`.
+  - I56 The name of a denied command enters the sandbox report quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_sandbox_deny`.
   - I53 The shim of an allowed command replaces a symlink at its path, and never writes through it. Enforced: `src/mock.bash` `mock_sandbox_allow`.
 - sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory, `kill` in `_mock_strict_stop`
 
@@ -103,11 +104,12 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I18 A fixture file is never written through a symlink below the fixture directory. Enforced: `src/fixture.bash` `_fixture_validate_target`.
   - I19 A backup path never contains a parent directory reference. Enforced: `src/file.bash` `file_backup_path`.
   - I23 Before a backup creates a directory or a file, every component of its path below the backup root is absent, or is owned by the current user and isn't a symlink. Enforced: `src/file.bash` `_file_validate_backup`.
+  - I55 A file to add a variable to or to restore is never a symlink. Enforced: `src/file.bash` `_file_validate_target`.
   - I24 Backups are created under umask 077. Enforced: `src/file.bash` `file_add_var`.
-  - I25 Git assertions run with the repository's file system monitor and hooks turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
+  - I25 Git assertions run with the repository's file system monitor, hooks and fetching of missing objects turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
   - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
   - I42 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
-  - I43 A git fixture runs no hooks. Enforced: `src/fixture.bash` `_fixture_git` `core.hooksPath`.
+  - I43 A git fixture runs no hook, content filter or signing program that the repository names, and fetches no objects. Enforced: `src/fixture.bash` `_fixture_git`.
   - I32 A snapshot is written only in update mode, below `__snapshots__` beside the test file, and never through a symlink there. Enforced: `src/assert.snapshot.bash` `_snapshot_write`.
   - I33 The record of the snapshots a test used is read or appended to only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/assert.snapshot.bash` `_snapshot_assert`.
   - I34 The directory of an isolated environment is created with mode 700 at a fixed path below the test sandbox, and a symlink in its place is removed, not followed. Enforced: `src/env.bash` `_env_prepare_dir`.
@@ -121,6 +123,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - invariants:
   - I20 Each cleanup command is stored with shell quoting, so its arguments run as they were registered. Enforced: `src/cleanup.bash` `cleanup_register`.
   - I27 The cleanup registry is appended to or evaluated only when it is absent, or is owned by the current user and isn't a symlink. Before evaluation, the opened file is checked too. Enforced: `src/cleanup.bash` `_cleanup_validate_registry`, `cleanup_run`.
+  - I57 A registry line is evaluated only when its signature matches a key that is never exported. Enforced: `src/cleanup.bash` `cleanup_run`, `_cleanup_sign`.
   - I28 The cleanup registry is created under umask 077. Enforced: `src/cleanup.bash` `cleanup_register`.
   - I29 ASCII control characters other than newline and tab are made visible in report values and in messages passed to `flunk` as arguments. Enforced: `src/assert.base.bash` `_report_escape_control`.
   - I44 A JSON path enters a `jq` program only when it matches a grammar of keys and indexes, which excludes string interpolation. Enforced: `src/assert.json.bash` `_json_validate_path`.

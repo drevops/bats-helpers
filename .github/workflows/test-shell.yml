@@ -144,9 +144,40 @@ jobs:
           path: .logs
           if-no-files-found: error
 
+      - name: Run Tests on other OSes
+        if: matrix.os != 'ubuntu-24.04' || matrix.deps != 'normal'
+        env:
+          PREFIX: ${{ matrix.prefix }}
+        run: '"./${PREFIX}/node_modules/.bin/bats" tests'
+        continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
+
+  coverage-upload:
+    name: Upload coverage
+    needs: test-shell
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && !github.event.pull_request.head.repo.fork }}
+
+    permissions:
+      contents: read
+
+    # The job runs no code of the branch, so no test can read the token.
+    steps:
+      # The uploader matches the paths in the report with the files of the
+      # repository.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-shell-code-coverage-report
+          path: .logs
+
       - name: Upload coverage report to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: ${{ env.CODECOV_TOKEN != '' && matrix.os == 'ubuntu-24.04' && matrix.deps == 'normal' && !github.event.pull_request.head.repo.fork }}
+        if: ${{ env.CODECOV_TOKEN != '' }}
         with:
           directory: .logs/.coverage-html
           fail_ci_if_error: true
@@ -156,19 +187,12 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Run Tests on other OSes
-        if: matrix.os != 'ubuntu-24.04' || matrix.deps != 'normal'
-        env:
-          PREFIX: ${{ matrix.prefix }}
-        run: '"./${PREFIX}/node_modules/.bin/bats" tests'
-        continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
-
   coverage-comment:
     name: Post coverage summary
     needs: test-shell
     runs-on: ubuntu-latest
     # A fork pull request gets a read-only token, so the comment would fail. A
-    # 'deps/' branch can hold an action version that no maintainer has reviewed.
+    # new action version on a 'deps/' branch gets no write permission.
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork && !startsWith(github.head_ref, 'deps/') }}
 
     # The job runs no code of the branch, so only it holds the write permission.

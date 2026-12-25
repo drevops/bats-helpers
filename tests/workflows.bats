@@ -158,6 +158,48 @@ prepare_release_publish() {
   assert_output_contains_case "${condition}"
 }
 
+@test "The Codecov token is not in a job that runs code of the branch" {
+  run workflow_job "test-shell.yml" "test-shell"
+  assert_success
+  assert_output_not_contains_case "secrets."
+
+  run workflow_job "test-shell.yml" "coverage-upload"
+  assert_success
+  assert_output_contains_case "secrets.CODECOV_TOKEN"
+  assert_output_not_contains_case " run:"
+  assert_output_not_contains_case ": write"
+}
+
+@test "Scorecard runs only after its image is verified" {
+  run workflow_job "audit.yml" "audit"
+  assert_success
+  assert_output_contains_case "needs: verify-scorecard"
+
+  mkdir -p "${BATS_TEST_TMPDIR}/work/.github/workflows"
+  cp "${WORKFLOWS_DIR}/audit.yml" "${BATS_TEST_TMPDIR}/work/.github/workflows/audit.yml"
+  cd "${BATS_TEST_TMPDIR}/work"
+
+  local mock_gh
+  mock_gh="$(mock_command "gh")"
+  mock_set_output "${mock_gh}" $'runs:\n  using: "docker"\n  image: "docker://ghcr.io/example/image:v1"' 1
+  mock_set_status "${mock_gh}" 1 2
+
+  workflow_step_run "audit.yml" "Verify the image of the Scorecard action"
+  assert_failure
+
+  run mock_get_call_args "${mock_gh}" 2
+  assert_success
+  assert_output_matches_case '^attestation verify oci://ghcr.io/example/image:v1 .* --source-digest [0-9a-f]{40}$'
+}
+
+@test "Documentation runs no script straight from a download" {
+  local file
+
+  for file in AGENTS.md CONTRIBUTING.md README.md RELEASING.md; do
+    assert_file_not_matches "${BATS_TEST_DIRNAME}/../${file}" $'(curl|wget)[^\n]*\\|[^\n]*sh'
+  done
+}
+
 @test "Downloaded tools have exact versions" {
   assert_file_matches_case "${WORKFLOWS_DIR}/update-dependencies.yml" 'renovate-version: [0-9.]+@sha256:[0-9a-f]{64}'
   assert_file_matches_case "${WORKFLOWS_DIR}/test-shell.yml" ' version: v[0-9]+\.[0-9]+\.[0-9]+'
