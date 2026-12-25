@@ -271,7 +271,6 @@ jobs:
           # can differ from the pushed tag. A draft whose tag exists already
           # belongs to another release.
           draft=''
-          generated='false'
           if [ "${state}" = 'none' ]; then
             for candidate in $(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'); do
               if ! gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" > /dev/null 2>&1; then
@@ -284,8 +283,22 @@ jobs:
           if [ -n "${draft}" ]; then
             gh release edit "${draft}" --tag "${TAG}" --title "${TAG}"
           elif [ "${state}" = 'none' ]; then
-            gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
-            generated='true'
+            # GitHub copies the titles of pull requests unchanged, so they get
+            # the escapes that '.github/release-drafter.yml' lists. A new run
+            # publishes an existing draft as it is, so the escapes come first.
+            notes="$(gh api --method POST "repos/${GH_REPO}/releases/generate-notes" -f tag_name="${TAG}" --jq .body)"
+            pattern='^\* (.*) by @([^ ]+) in (https://[^ ]+)$'
+            escaped=''
+            while IFS= read -r line; do
+              line="${line%$'\r'}"
+              if [[ "${line}" =~ ${pattern} ]]; then
+                title="$(printf '%s\n' "${BASH_REMATCH[1]}" | sed 's/[\<*_&[@`:.]/\\&/g')"
+                line="* ${title} by @${BASH_REMATCH[2]} in ${BASH_REMATCH[3]}"
+              fi
+              escaped+="${line}"$'\n'
+            done <<< "${notes}"
+            printf '%s\n' "${escaped%$'\n'}" > "${RUNNER_TEMP}/notes.md"
+            gh release create "${TAG}" --title "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft --verify-tag
           fi
 
           prerelease='false'
@@ -322,22 +335,6 @@ jobs:
           notes="$(gh release view "${TAG}" --json body --jq .body)"
           if [ -n "${draft}" ]; then
             notes="${notes//...${draft}/...${TAG}}"
-          fi
-
-          # GitHub copies the titles of pull requests unchanged, so they get the
-          # escapes that '.github/release-drafter.yml' lists.
-          if [ "${generated}" = 'true' ]; then
-            pattern='^\* (.*) by @([^ ]+) in (https://[^ ]+)$'
-            escaped=''
-            while IFS= read -r line; do
-              line="${line%$'\r'}"
-              if [[ "${line}" =~ ${pattern} ]]; then
-                title="$(printf '%s\n' "${BASH_REMATCH[1]}" | sed 's/[\<*_&[@`:.]/\\&/g')"
-                line="* ${title} by @${BASH_REMATCH[2]} in ${BASH_REMATCH[3]}"
-              fi
-              escaped+="${line}"$'\n'
-            done <<< "${notes}"
-            notes="${escaped%$'\n'}"
           fi
           printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
 

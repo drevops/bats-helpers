@@ -95,7 +95,9 @@ prepare_release_publish() {
   mock_set_side_effect "$(mock_command "gh")" '
     case "$*" in
       *"--json isDraft"*) [ -z "${NOTES}" ] || exit 1; echo "draft" ;;
-      *"--json body"*) printf "%s\n" "${NOTES}" ;;
+      *"/releases/generate-notes "*) printf "%s\n" "${NOTES}" ;;
+      "release create "*) cp "${RUNNER_TEMP}/notes.md" "${RUNNER_TEMP}/draft.md" ;;
+      *"--json body"*) [ ! -f "${RUNNER_TEMP}/draft.md" ] || cat "${RUNNER_TEMP}/draft.md" ;;
       *"--json assets"*)
         if [ -f "${RUNNER_TEMP}/uploaded" ]; then
           printf "%s\n" "${ASSETS_AFTER}"
@@ -300,7 +302,8 @@ prepare_release_publish() {
   assert_equal '## Changes
 * Fixed \[a](b\.c) by \@x in \<y> \& \`z\`\\ by @author[bot] in https://github.com/example/example/pull/1
 
-**Full Changelog**: https://github.com/example/example/compare/1.2.2...1.2.3' "$(cat "${BATS_TEST_TMPDIR}/notes.md")"
+**Full Changelog**: https://github.com/example/example/compare/1.2.2...1.2.3' "$(cat "${BATS_TEST_TMPDIR}/draft.md")"
+  assert_files_equal "${BATS_TEST_TMPDIR}/draft.md" "${BATS_TEST_TMPDIR}/notes.md"
 }
 
 @test "Publish the release waits a limited time and only for runs of a push" {

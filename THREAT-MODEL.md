@@ -45,7 +45,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 - paths: `.github/workflows/test-shell.yml`, `.github/workflows/audit.yml`, `.github/workflows/assign-author.yml`, `.github/workflows/update-dependencies.yml`, `tests/package-lock.json`, `tests/lowest/package-lock.json`, `renovate.json`, `.npmrc`
 - reached by: P1, P2
-- input: branch code that runs as tests, pull request metadata, and downloaded actions, images, packages and the kcov source
+- input: branch code that runs as tests, the coverage report that this code writes and other jobs upload, pull request metadata, and downloaded actions, images, packages and the kcov source
 - invariants:
   - I1 Every workflow sets `permissions: {}` and each job grants only what it uses. Enforced: `.github/workflows/*.yml` `permissions`.
   - I2 Pull request code runs under the `pull_request` event, never `pull_request_target`. Enforced: `.github/workflows/test-shell.yml` `on`.
@@ -68,7 +68,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I10 Before anything is published, the checksum signature verifies against the key that keys.openpgp.org confirms for the signing address. Enforced: `.github/workflows/release-nodejs.yml` `Sign checksums`.
   - I11 Packing and publishing run no package lifecycle scripts. Enforced: `.github/workflows/release-nodejs.yml` `--ignore-scripts`.
   - I12 npm publishing uses trusted publishing, so no npm token is stored. Enforced: `.github/workflows/release-nodejs.yml` `id-token: write`.
-  - I13 Pull request titles are escaped before they enter the release notes, both in the draft of Release Drafter and in the notes that GitHub generates when there is no draft. Enforced: `.github/release-drafter.yml` `change-title-escapes`, `.github/workflows/release-nodejs.yml` `Publish the release`.
+  - I13 Pull request titles are escaped before they enter the release notes, both in the draft of Release Drafter and in the notes that GitHub generates when there is no draft, before a draft holds them. Enforced: `.github/release-drafter.yml` `change-title-escapes`, `.github/workflows/release-nodejs.yml` `Publish the release`.
   - I51 A version that is already on npm stops the release unless its integrity matches the built package. Enforced: `.github/workflows/release-nodejs.yml` `Publish to npm`.
   - I58 The publish job waits only for runs that a push started, and for a limited time. Enforced: `.github/workflows/release-nodejs.yml` `Publish the release` and `timeout-minutes`.
   - I52 The GitHub release is published only with the assets that the run built. Enforced: `.github/workflows/release-nodejs.yml` `Publish the release`.
