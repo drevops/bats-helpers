@@ -5,9 +5,10 @@
 #
 
 # The key signs the lines of the registry. It is never exported, so a subshell
-# of the test has it and a process that the test runs does not.
+# of the test has it and a process that the test runs does not. Without 'od',
+# the library still loads, and only the cleanup functions fail.
 if [ -z "${_BATS_HELPERS_CLEANUP_KEY-}" ]; then
-  _BATS_HELPERS_CLEANUP_KEY="$(od -An -N 32 -t x1 /dev/urandom)"
+  _BATS_HELPERS_CLEANUP_KEY="$(! type -P od >/dev/null || od -An -N 32 -t x1 /dev/urandom)"
   _BATS_HELPERS_CLEANUP_KEY="${_BATS_HELPERS_CLEANUP_KEY//[!0-9a-f]/}"
 fi
 
@@ -178,7 +179,7 @@ _cleanup_sign() {
   local line="${1}"
 
   if [ -z "${_BATS_HELPERS_CLEANUP_SUM}" ] || [ -z "${_BATS_HELPERS_CLEANUP_KEY}" ]; then
-    flunk "Cleanup needs the 'sha256sum' or 'shasum' command and '/dev/urandom'."
+    flunk "Cleanup needs the 'od' command, the 'sha256sum' or 'shasum' command, and '/dev/urandom'."
     return 1
   fi
 

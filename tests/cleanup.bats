@@ -284,7 +284,18 @@ two"
 
   run cleanup_register touch "${BATS_TEST_TMPDIR}/marker"
   assert_failure
-  assert_output_contains "Cleanup needs the 'sha256sum' or 'shasum' command"
+  assert_output_contains "Cleanup needs the 'od' command, the 'sha256sum' or 'shasum' command, and '/dev/urandom'."
+  assert_file_not_exists "$(cleanup_registry_path)"
+}
+
+@test "cleanup_register without the 'od' command" {
+  mock_sandbox_enable
+
+  # shellcheck disable=SC2016 # The inner shell expands the argument.
+  run bash -c 'source "${1}" && echo "loaded" && cleanup_register true' _ "${BATS_TEST_DIRNAME}/../load.bash"
+  assert_failure
+  assert_equal "loaded" "${lines[0]}"
+  assert_output_contains "Cleanup needs the 'od' command"
   assert_file_not_exists "$(cleanup_registry_path)"
 }
 

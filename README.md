@@ -47,7 +47,7 @@
 
 ## 📦 Installation
 
-Requires [bats-core](https://github.com/bats-core/bats-core) `1.13` or newer, and Bash `4.0` or newer. macOS ships Bash `3.2`, so install a current one with `brew install bash`. [Cleanup](docs/cleanup.md#cleanup-sandbox) needs `sha256sum` or `shasum`, the [JSON assertions](docs/assertions-json.md) need `jq`, and the [pseudo-terminal runner](docs/tui.md#pseudo-terminal) needs Python 3.
+Requires [bats-core](https://github.com/bats-core/bats-core) `1.13` or newer, and Bash `4.0` or newer. macOS ships Bash `3.2`, so install a current one with `brew install bash`. [Cleanup](docs/cleanup.md#cleanup-sandbox) needs `od` and either `sha256sum` or `shasum`, the [JSON assertions](docs/assertions-json.md) need `jq`, and the [pseudo-terminal runner](docs/tui.md#pseudo-terminal) needs Python 3.
 
 ### NPM
 
