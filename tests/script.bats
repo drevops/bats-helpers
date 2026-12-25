@@ -126,6 +126,8 @@ source() { echo "loaded source"; }
 target() { echo "original"; }
 SCRIPT
 
+  local mock_target
+
   # The subshell keeps the functions out of the test.
   (
     script_load_functions "${script}" eval source target
