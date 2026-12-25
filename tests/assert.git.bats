@@ -131,7 +131,7 @@ load _test_helper
   assert_failure
   assert_output_contains "-- File is not tracked in git --"
   assert_output_contains "file      : 2.txt"
-  assert_output_contains "directory : "
+  assert_output_contains "directory : \${BATS_TEST_TMPDIR}/fixture/git_repo"
 
   run assert_git_file_tracked "1.txt" "${BATS_TEST_TMPDIR}/fixture/not_git_repo"
   assert_failure
@@ -165,7 +165,7 @@ load _test_helper
   assert_failure
   assert_output_contains "-- File is tracked in git, but should not be --"
   assert_output_contains "file      : 1.txt"
-  assert_output_contains "directory : "
+  assert_output_contains "directory : \${BATS_TEST_TMPDIR}/fixture/git_repo"
 
   run assert_git_file_not_tracked "2.txt" "${BATS_TEST_TMPDIR}/fixture/not_git_repo"
   assert_failure

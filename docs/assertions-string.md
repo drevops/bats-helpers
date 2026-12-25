@@ -41,11 +41,13 @@ assert_dir_contains_string "${dir}" "needle"
 | `string_match`           | Reports whether a needle matches a haystack, without asserting on it |
 | `string_format_to_regex` | Translates a format string into an extended regular expression       |
 
-Use `string_match` to make the same comparison as an assertion without failing the test. Use `string_format_to_regex` to see what a format string expands to:
+`string_match` makes the same comparison as an assertion, but returns its result without a failure report. Call it in a condition, because a bare call that doesn't match still fails the test. Use `string_format_to_regex` to see what a format string expands to:
 
 ```bash
 # Haystack, needle, mode, case sensitivity, anchor.
-string_match "Deleted 12 files" "deleted" "literal" 0 "start"
+if string_match "Deleted 12 files" "deleted" "literal" 0 "start"; then
+  echo "The files were deleted."
+fi
 
 # Prints 'Deleted [0-9]+ files'.
 string_format_to_regex "Deleted %d files"

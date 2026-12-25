@@ -218,7 +218,7 @@ mock_assert_calls_in_order \
 
 It takes the same call format as `mock_assert_calls`. List a call twice to require it twice. A failure names the first call that wasn't found, the expected call before it and the log. The assertion also fails when it gets no calls, or when a call names a command that was never mocked.
 
-`mock_assert_no_calls` asserts that nothing ran at all. `mock_assert_called` and `mock_assert_not_called` check 1 command, by its name. They fail when that command was never mocked, so a typo can't pass:
+`mock_assert_no_calls` asserts that no mocked command ran, apart from those excluded with `mock_log_exclude`. `mock_assert_called` and `mock_assert_not_called` check 1 command, by its name. They fail when that command was never mocked, so a typo can't pass:
 
 ```bash
 mock_command "git" >/dev/null
@@ -313,7 +313,7 @@ mock_spec_count "${spec}" 2
 
 You can constrain each argument index once per specification, and a second constraint on it is an error. You can repeat `*`, and each repetition is a separate requirement.
 
-To mock only some calls of a command, use `mock_set_forward`. It runs the real command for the calls that no specification accepts:
+To mock only some calls of a command, use `mock_set_forward`. It runs the real command for each call that no specification accepts and that has no response for its call index:
 
 ```bash
 mock_curl="$(mock_command "curl")"
@@ -559,7 +559,7 @@ teardown() {
 
 Call `mock_verify` from `teardown()` in every file that uses the mode. Otherwise a test passes when its script ignores the exit status of a denied command.
 
-Bash scripts that the test runs print the same message, because the mode exports a `command_not_found_handle` function. Some lookups never call that function: `exec`, a compiled program that starts another one and a shell that doesn't support it. Those fail with `command not found` and exit status `127`, and the report doesn't list them.
+Bash scripts that the test runs print the same message, because the mode exports a `command_not_found_handle` function. Some lookups never call that function: `exec`, a compiled program that starts another one and a shell that doesn't support it. The report doesn't list those lookups, and the program that made the lookup decides the message and the exit status. Most shells print `command not found` and exit with status `127`, but a program can also ignore the failure.
 
 ### When PATH is rewritten
 

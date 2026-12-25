@@ -45,6 +45,7 @@ assert_string_contains "some needle in a haystack" "needle"
 | `RUN_STEPS_DEBUG` | `BATS_HELPERS_STEPS_DEBUG` | |
 | `BATS_FIXTURE_EXPORT_CODEBASE_ENABLED` | `BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED` | |
 | `BATS_HELPERS_BACKUP_DIR` | `BATS_HELPERS_FILE_BACKUP_DIR` | |
+| `BATS_HELPERS_DEPRECATION_QUIET` | None | The library prints no deprecation notices, so remove it. |
 
 `mock_setup` exports the mock directory as `BATS_HELPERS_MOCK_TMPDIR`. The error message for a missing directory names this variable too, so update a test that asserts on `Set BATS_MOCK_TMPDIR to a writable directory`.
 
