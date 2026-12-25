@@ -488,11 +488,11 @@ _process_wait_match() {
   ## Failure report.
   ##
 
-  local case_decided=0
-  string_match "${contents}" "${pattern}" "regex" "$((1 - case_sensitive))" "anywhere" && case_decided=1
+  local opposite_outcome=""
+  string_match "${contents}" "${pattern}" "regex" "$((1 - case_sensitive))" "anywhere" && opposite_outcome="matches"
 
   local -a footer=()
-  mapfile -t footer < <(_string_match_rows "regex" "${case_sensitive}" "${case_decided}")
+  mapfile -t footer < <(_string_match_rows "regex" "${case_sensitive}" "${opposite_outcome}")
 
   local title="Process output did not match regular expression within the deadline"
   local -a outcome=("deadline" "${timeout} second(s)")

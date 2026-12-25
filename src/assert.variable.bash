@@ -360,13 +360,13 @@ _variable_assert_not_leaked() {
   local -a _variable_names=()
   local -A _variable_state=()
 
-  _variable_run_untrapped _variable_snapshot "before" "${_variable_allowed}"
+  _variable_run_isolated _variable_snapshot "before" "${_variable_allowed}"
 
   # In an '||' list, Bash would ignore 'errexit' inside the function.
   "$@"
   local _variable_status="$?"
 
-  _variable_run_untrapped _variable_snapshot "after" "${_variable_allowed}"
+  _variable_run_isolated _variable_snapshot "after" "${_variable_allowed}"
 
   # The report runs external commands, and the function can leak these.
   local PATH="${_variable_path}"
@@ -378,7 +378,7 @@ _variable_assert_not_leaked() {
   local _variable_expected=""
   local _variable_actual=""
 
-  _variable_run_untrapped _variable_compare
+  _variable_run_isolated _variable_compare
 
   local -a _variable_rows=("function" "${1}")
 
@@ -406,16 +406,25 @@ _variable_assert_not_leaked() {
 }
 
 ##
-# Runs a function without the 'DEBUG' trap of bats-core.
+# Runs a function without the 'DEBUG' trap of bats-core and with case-sensitive
+# matching.
 #
 # With 'functrace' on, the trap runs for each command of the function, which
-# is slow in a loop over every variable.
+# is slow in a loop over every variable. With 'nocasematch' on in the consumer's
+# shell, 'case' would treat names and values that differ only in case as equal.
 #
 # Arguments:
 #   1. function: Name of the function.
 #   2+. args: Arguments of the function. Optional.
 ##
-_variable_run_untrapped() {
+_variable_run_isolated() {
+  local _variable_nocasematch=0
+
+  if shopt -q nocasematch; then
+    _variable_nocasematch=1
+    shopt -u nocasematch
+  fi
+
   case "$-" in
     *T*)
       set +T
@@ -424,6 +433,10 @@ _variable_run_untrapped() {
       ;;
     *) "$@" ;;
   esac
+
+  if [ "${_variable_nocasematch}" = "1" ]; then
+    shopt -s nocasematch
+  fi
 }
 
 ##
@@ -755,9 +768,11 @@ _array_load() {
   eval "_array_keys=(\"\${!${1}[@]}\")"
   eval "_array_elements=(\"\${${1}[@]}\")"
 
-  case "${_array_declared}" in
-    "declare -A"*) _array_sort ;;
-  esac
+  # 'case' would follow the 'nocasematch' option of the consumer's shell and
+  # sort an indexed array too.
+  if [ "${_array_declared:0:10}" = "declare -A" ]; then
+    _array_sort
+  fi
 }
 
 ##

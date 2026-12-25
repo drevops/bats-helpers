@@ -638,6 +638,25 @@ provide_matrix_triples() {
   assert_equal "a1x a1y a2x a2y b1x b1y b2x b2y" "${matrix_seen[*]}"
 }
 
+@test "dataprovider_matrix with lists named as common variables" {
+  declare -a matrix_seen=()
+
+  provide_matrix_named() {
+    dataprovider_matrix "matrix_emit_pair" matrix_first "${matrix_name}"
+  }
+
+  local matrix_name
+  for matrix_name in values counts list name ref case_func list_count cursor i combination offset position func_name cases_func assertion; do
+    declare -a matrix_first=("a" "b")
+    declare -a "${matrix_name}=(1 2 3)"
+    matrix_seen=()
+
+    dataprovider_run_cases "concat_values" "provide_matrix_named"
+
+    assert_equal "a|1 a|2 a|3 b|1 b|2 b|3" "${matrix_seen[*]}"
+  done
+}
+
 @test "dataprovider_matrix keeps each conditional on 1 trace line" {
   local trace="${BATS_TEST_TMPDIR}/trace.log"
   declare -a matrix_first=($'first\nsecond' "third")

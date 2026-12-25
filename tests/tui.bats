@@ -203,6 +203,22 @@ process_is_gone() {
   retry_run 20 0.1 process_is_gone "${worker_pid}"
 }
 
+@test "tui_run ends a process that ignores the first signal at the deadline" {
+  # shellcheck disable=SC2016 # The script expands the variables.
+  printf '%s\n' '#!/usr/bin/env bash' '(trap "" TERM; while true; do sleep 0.1; done) &' 'echo "$!" >"${WORKER_PID_FILE}"' 'while true; do sleep 0.1; done' >"${BATS_TEST_TMPDIR}/parent.sh"
+  chmod +x "${BATS_TEST_TMPDIR}/parent.sh"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/parent.sh"
+  export WORKER_PID_FILE="${BATS_TEST_TMPDIR}/worker.pid"
+  export BATS_HELPERS_TUI_TIMEOUT=1
+
+  run tui_run
+  assert_failure
+  assert_output_contains "Script did not finish within the deadline"
+
+  worker_pid="$(cat "${WORKER_PID_FILE}")"
+  retry_run 20 0.1 process_is_gone "${worker_pid}"
+}
+
 @test "tui_run with a configured deadline" {
   export SCRIPT_FILE="tests/fixtures/tui_script_prompts.sh"
   export BATS_HELPERS_TUI_TIMEOUT=30

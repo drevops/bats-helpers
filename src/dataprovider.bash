@@ -119,30 +119,31 @@ dataprovider_run() {
 #   dataprovider_run_cases "add_numbers" "provide_cases"
 ##
 dataprovider_run_cases() {
-  local func_name="${1-}"
-  local cases_func="${2-}"
-  local assertion="${3:-assert_output_contains}"
+  # The cases function can pass any variable of the test to
+  # 'dataprovider_matrix' by name, so a plain local here would hide it.
+  local _dataprovider_cases_func="${2-}"
+  local _dataprovider_assertion="${3:-assert_output_contains}"
 
-  _dataprovider_validate_function "${func_name}" "Function" || return 1
-  _dataprovider_validate_function "${cases_func}" "Cases function" || return 1
-  _dataprovider_validate_function "${assertion}" "Assertion" || return 1
+  _dataprovider_validate_function "${1-}" "Function" || return 1
+  _dataprovider_validate_function "${_dataprovider_cases_func}" "Cases function" || return 1
+  _dataprovider_validate_function "${_dataprovider_assertion}" "Assertion" || return 1
 
   # 'dataprovider_case' reads the run's state from this frame through dynamic
   # scoping, so a shared helper cannot declare the state.
-  local BATS_HELPERS_DATAPROVIDER_FUNC="${func_name}"
-  local BATS_HELPERS_DATAPROVIDER_ASSERT="${assertion}"
+  local BATS_HELPERS_DATAPROVIDER_FUNC="${1}"
+  local BATS_HELPERS_DATAPROVIDER_ASSERT="${_dataprovider_assertion}"
   local BATS_HELPERS_DATAPROVIDER_INDEX=0
   local BATS_HELPERS_DATAPROVIDER_LABELLED=0
   local -a BATS_HELPERS_DATAPROVIDER_FAILED=()
 
-  if ! "${cases_func}"; then
-    flunk "Cases function '${cases_func}' exited with a non-zero status."
+  if ! "${_dataprovider_cases_func}"; then
+    flunk "Cases function '${_dataprovider_cases_func}' exited with a non-zero status."
     return 1
   fi
 
   # A provider that declares nothing runs nothing and would otherwise pass.
   if [ "${BATS_HELPERS_DATAPROVIDER_INDEX}" -eq 0 ]; then
-    flunk "Cases function '${cases_func}' declared no test cases."
+    flunk "Cases function '${_dataprovider_cases_func}' declared no test cases."
     return 1
   fi
 
@@ -359,7 +360,8 @@ _dataprovider_fail_case() {
 # Combinations are emitted in row-major order, so the last list varies fastest.
 #
 # Lists are passed by name, because any separator between them in 1 argument
-# list is also a valid value of a list.
+# list is also a valid value of a list. A name that starts with
+# '_dataprovider_' is reserved for the locals of this file.
 #
 # Arguments:
 #   1. case_func: Function called once per combination, with the combination as
@@ -372,9 +374,9 @@ _dataprovider_fail_case() {
 #   dataprovider_matrix "emit_case" modes flags
 ##
 dataprovider_matrix() {
-  local case_func="${1-}"
+  local _dataprovider_case_func="${1-}"
 
-  _dataprovider_validate_function "${case_func}" "Case function" || return 1
+  _dataprovider_validate_function "${_dataprovider_case_func}" "Case function" || return 1
 
   if [ "$#" -lt 2 ]; then
     flunk "At least one value list is required."
@@ -387,83 +389,83 @@ dataprovider_matrix() {
   ## List resolution.
   ##
 
-  local -a values=()
-  local -a counts=()
-  local name
-  local ref
-  local -a list
+  local -a _dataprovider_values=()
+  local -a _dataprovider_counts=()
+  local _dataprovider_name
+  local _dataprovider_ref
+  local -a _dataprovider_list
 
-  for name in "$@"; do
-    if ! [[ ${name} =~ ^[A-Za-z_][A-Za-z_0-9]*$ ]]; then
-      flunk "Value list name '${name}' is not a valid variable name."
+  for _dataprovider_name in "$@"; do
+    if ! [[ ${_dataprovider_name} =~ ^[A-Za-z_][A-Za-z_0-9]*$ ]]; then
+      flunk "Value list name '${_dataprovider_name}' is not a valid variable name."
       return 1
     fi
 
-    if ! declare -p "${name}" >/dev/null 2>&1; then
-      flunk "Value list '${name}' is not declared."
+    if ! declare -p "${_dataprovider_name}" >/dev/null 2>&1; then
+      flunk "Value list '${_dataprovider_name}' is not declared."
       return 1
     fi
 
-    case "$(declare -p "${name}")" in
+    case "$(declare -p "${_dataprovider_name}")" in
       "declare -a"*) ;;
       *)
-        flunk "Value list '${name}' is not an indexed array."
+        flunk "Value list '${_dataprovider_name}' is not an indexed array."
         return 1
         ;;
     esac
 
-    ref="${name}[@]"
-    list=("${!ref}")
+    _dataprovider_ref="${_dataprovider_name}[@]"
+    _dataprovider_list=("${!_dataprovider_ref}")
 
     # An empty list makes the product empty, which would run no cases at all and
     # report nothing.
-    if [ "${#list[@]}" -eq 0 ]; then
-      flunk "Value list '${name}' is empty."
+    if [ "${#_dataprovider_list[@]}" -eq 0 ]; then
+      flunk "Value list '${_dataprovider_name}' is empty."
       return 1
     fi
 
-    counts+=("${#list[@]}")
-    values+=("${list[@]}")
+    _dataprovider_counts+=("${#_dataprovider_list[@]}")
+    _dataprovider_values+=("${_dataprovider_list[@]}")
   done
 
   ##
   ## Product walk.
   ##
 
-  local list_count="$#"
-  local -a cursor=()
-  local i
+  local _dataprovider_list_count="$#"
+  local -a _dataprovider_cursor=()
+  local _dataprovider_i
 
-  for ((i = 0; i < list_count; i++)); do
-    cursor[i]=0
+  for ((_dataprovider_i = 0; _dataprovider_i < _dataprovider_list_count; _dataprovider_i++)); do
+    _dataprovider_cursor[_dataprovider_i]=0
   done
 
-  local -a combination
-  local offset
-  local position
+  local -a _dataprovider_combination
+  local _dataprovider_offset
+  local _dataprovider_position
 
   while true; do
-    combination=()
-    offset=0
+    _dataprovider_combination=()
+    _dataprovider_offset=0
 
-    for ((i = 0; i < list_count; i++)); do
-      combination+=("${values[offset + cursor[i]]}")
-      offset=$((offset + counts[i]))
+    for ((_dataprovider_i = 0; _dataprovider_i < _dataprovider_list_count; _dataprovider_i++)); do
+      _dataprovider_combination+=("${_dataprovider_values[_dataprovider_offset + _dataprovider_cursor[_dataprovider_i]]}")
+      _dataprovider_offset=$((_dataprovider_offset + _dataprovider_counts[_dataprovider_i]))
     done
 
-    "${case_func}" "${combination[@]}" || return 1
+    "${_dataprovider_case_func}" "${_dataprovider_combination[@]}" || return 1
 
-    for ((position = list_count - 1; position >= 0; position--)); do
-      cursor[position]=$((cursor[position] + 1))
+    for ((_dataprovider_position = _dataprovider_list_count - 1; _dataprovider_position >= 0; _dataprovider_position--)); do
+      _dataprovider_cursor[_dataprovider_position]=$((_dataprovider_cursor[_dataprovider_position] + 1))
 
-      if [ "${cursor[position]}" -lt "${counts[position]}" ]; then
+      if [ "${_dataprovider_cursor[_dataprovider_position]}" -lt "${_dataprovider_counts[_dataprovider_position]}" ]; then
         break
       fi
 
-      cursor[position]=0
+      _dataprovider_cursor[_dataprovider_position]=0
     done
 
-    if [ "${position}" -lt 0 ]; then
+    if [ "${_dataprovider_position}" -lt 0 ]; then
       break
     fi
   done

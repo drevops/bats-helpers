@@ -633,8 +633,11 @@ _string_assert_match() {
   local opposite_status=0
   string_match "${haystack}" "${pattern}" "${pattern_mode}" "${opposite_case}" "${anchor}" || opposite_status=$?
 
-  local case_decided=0
-  [ "${opposite_status}" -ne "${match_status}" ] && case_decided=1
+  local opposite_outcome=""
+  if [ "${opposite_status}" -ne "${match_status}" ]; then
+    opposite_outcome="matches"
+    [ "${opposite_status}" -eq 0 ] || opposite_outcome="does not match"
+  fi
 
   local -a subject_rows=("${subject}" "${haystack}")
 
@@ -643,7 +646,7 @@ _string_assert_match() {
   fi
 
   local -a footer=()
-  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${case_decided}")
+  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${opposite_outcome}")
 
   format_error "${title}" "${subject_rows[@]}" "${noun}" "${needle}" "${footer[@]}" | flunk
 }
@@ -707,8 +710,9 @@ _string_subject_noun() {
 # Arguments:
 #   1. mode: How the needle was read - 'literal', 'regex' or 'format'.
 #   2. case_sensitive: '1' when the match was case-sensitive, '0' when not.
-#   3. case_decided: '1' when the opposite case setting would have decided the
-#      assertion the other way.
+#   3. opposite_outcome: What happens under the opposite case setting -
+#      'matches', 'does not match' or 'passes'. An empty string when that
+#      setting would not change the outcome of the assertion.
 #
 # Outputs:
 #   STDOUT: Alternating keys and values, one per line, ending with a note naming
@@ -717,20 +721,19 @@ _string_subject_noun() {
 _string_match_rows() {
   local mode="${1}"
   local case_sensitive="${2}"
-  local case_decided="${3}"
+  local opposite_outcome="${3}"
 
   local case_label="insensitive"
   [ "${case_sensitive}" = "1" ] && case_label="sensitive"
 
   printf '%s\n' "match mode" "${mode}" "case" "${case_label}"
 
-  [ "${case_decided}" = "1" ] || return 0
+  [ -n "${opposite_outcome}" ] || return 0
 
-  if [ "${case_sensitive}" = "1" ]; then
-    printf '%s\n' "note" "it matches without the '_case' suffix"
-  else
-    printf '%s\n' "note" "it does not match with the '_case' suffix"
-  fi
+  local preposition="with"
+  [ "${case_sensitive}" = "1" ] && preposition="without"
+
+  printf '%s\n' "note" "it ${opposite_outcome} ${preposition} the '_case' suffix"
 }
 
 ##

@@ -926,11 +926,14 @@ _line_assert_index_match() {
   local opposite_status=0
   string_match "${haystack}" "${pattern}" "${pattern_mode}" $((1 - case_sensitive)) "anywhere" || opposite_status=$?
 
-  local case_decided=0
-  [ "${opposite_status}" -ne "${match_status}" ] && case_decided=1
+  local opposite_outcome=""
+  if [ "${opposite_status}" -ne "${match_status}" ]; then
+    opposite_outcome="matches"
+    [ "${opposite_status}" -eq 0 ] || opposite_outcome="does not match"
+  fi
 
   local -a footer=()
-  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${case_decided}")
+  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${opposite_outcome}")
 
   format_error "${title}" "line" "$(_line_label "${given}" "${index}")" "${noun}" "${needle}" "${footer[@]}" "context" "$(_line_context "${index}")" | flunk
 }
@@ -1027,11 +1030,11 @@ _line_assert_any_match() {
   # shellcheck disable=SC2206
   local -a opposite_indices=(${opposite})
 
-  local case_decided=0
+  local opposite_outcome=""
   if [ "${negate}" = "1" ]; then
-    [ "${#opposite_indices[@]}" -eq 0 ] && case_decided=1
+    [ "${#opposite_indices[@]}" -eq 0 ] && opposite_outcome="does not match"
   else
-    [ "${#opposite_indices[@]}" -gt 0 ] && case_decided=1
+    [ "${#opposite_indices[@]}" -gt 0 ] && opposite_outcome="matches"
   fi
 
   local noun
@@ -1048,7 +1051,7 @@ _line_assert_any_match() {
   fi
 
   local -a footer=()
-  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${case_decided}")
+  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${opposite_outcome}")
 
   local -a rows=("${noun}" "${needle}" "${footer[@]}")
 
@@ -1183,8 +1186,9 @@ _line_assert_count_match() {
   # shellcheck disable=SC2206
   local -a opposite_indices=(${opposite})
 
-  local case_decided=0
-  [ "${#opposite_indices[@]}" -eq "${expected}" ] && case_decided=1
+  # Lines can match under both case settings, so only the count is compared.
+  local opposite_outcome=""
+  [ "${#opposite_indices[@]}" -eq "${expected}" ] && opposite_outcome="passes"
 
   local noun
   noun="$(_string_needle_noun "${mode}")"
@@ -1193,7 +1197,7 @@ _line_assert_count_match() {
   participle="$(_line_participle "${mode}" "${negate}")"
 
   local -a footer=()
-  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${case_decided}")
+  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${opposite_outcome}")
 
   format_error "Output does not have the expected number of lines ${participle} ${noun}" \
     "${noun}" "${needle}" \

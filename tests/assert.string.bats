@@ -514,6 +514,33 @@ load _test_helper
   assert_output_contains "Unknown format placeholder '%z'."
 }
 
+@test "Failure report describes the match under the opposite case setting" {
+  # A negated bracket expression can match only when case is respected.
+  run assert_string_matches "A" '^[^a]$'
+  assert_failure
+  assert_output_contains "it matches with the '_case' suffix"
+
+  run assert_string_not_matches_case "A" '^[^a]$'
+  assert_failure
+  assert_output_contains "it does not match without the '_case' suffix"
+
+  run printf 'A\n'
+  run assert_line_matches 0 '^[^a]$'
+  assert_failure
+  assert_output_contains "it matches with the '_case' suffix"
+
+  run printf 'A\n'
+  run assert_any_line_matches '^[^a]$'
+  assert_failure
+  assert_output_contains "it matches with the '_case' suffix"
+
+  mkdir "${BATS_TEST_TMPDIR}/tree"
+  printf 'A' >"${BATS_TEST_TMPDIR}/tree/file.txt"
+  run assert_dir_matches "${BATS_TEST_TMPDIR}/tree" '^[^a]$'
+  assert_failure
+  assert_output_contains "it matches with the '_case' suffix"
+}
+
 # A report carries the string it was given, so each case clears the capture the
 # previous 'run' left behind. Otherwise the text of an earlier failure could
 # satisfy a later assertion.

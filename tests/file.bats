@@ -49,6 +49,45 @@ load _test_helper
   popd
 }
 
+@test "file_read_env restores exported variables after the evaluation" {
+  pushd "${BATS_TEST_TMPDIR}"
+
+  export ENV_CHANGED=$'before\nsecond line'
+  export ENV_REMOVED="unset"
+  export ENV_KEPT="kept"
+  readonly ENV_KEPT
+  printf '%s\n' 'ENV_CHANGED=fromenv' 'unset ENV_REMOVED' 'ENV_ADDED=added' 'name=plain' 'false' >.env
+
+  # shellcheck disable=SC2016
+  file_read_env '${ENV_CHANGED} ${ENV_REMOVED-none} ${ENV_KEPT} ${ENV_ADDED} ${name}' >actual
+
+  assert_equal "fromenv none kept added plain" "$(cat actual)"
+  assert_equal $'before\nsecond line' "${ENV_CHANGED}"
+  assert_equal "unset" "${ENV_REMOVED}"
+  assert_variable_exported ENV_REMOVED
+  assert_equal "added" "${ENV_ADDED}"
+  assert_variable_exported ENV_ADDED
+
+  # A later assignment is not exported.
+  # shellcheck disable=SC2034
+  ENV_LATER="value"
+  assert_variable_not_exported ENV_LATER
+
+  popd
+}
+
+@test "file_read_env without a file" {
+  pushd "${BATS_TEST_TMPDIR}"
+  export ENV_CHANGED="before"
+
+  # shellcheck disable=SC2016
+  run file_read_env '${ENV_CHANGED}'
+  assert_success
+  assert_output "before"
+
+  popd
+}
+
 @test "file_backup_path" {
   run file_backup_path "${BATS_TEST_TMPDIR}/.env"
   assert_success

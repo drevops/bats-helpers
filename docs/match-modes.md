@@ -105,6 +105,8 @@ note       : it matches without the '_case' suffix
 --
 ```
 
+For an assertion that counts lines, the note says that it `passes` with the opposite case sensitivity.
+
 ## Matching without asserting
 
 `string_match` makes the same comparison without asserting on it, and `string_format_to_regex` expands a format string. See [String utilities](assertions-string.md#string-utilities).

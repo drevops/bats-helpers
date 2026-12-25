@@ -41,25 +41,50 @@ file_trim() {
 # once the expression has been evaluated. Variables that './.env' introduces
 # stay exported. The file is sourced, so any command it holds runs.
 #
+# Every local is prefixed with '_file_env_', because a plain name would hide a
+# variable of the same name from the file and from the expression.
+#
 # Arguments:
 #   1. expression: Expression to evaluate.
 #
-# Globals:
-#   BATS_TEST_TMPDIR: Per-test sandbox the snapshot of exported variables is
-#     written to.
-#
 # Outputs:
 #   STDOUT: The evaluated expression.
+#
+# Returns:
+#   The status of the evaluation.
 ##
 file_read_env() {
-  local t
-  # The snapshot lives in the per-test sandbox so that bats removes it even when
-  # the restore below never runs.
-  # shellcheck disable=SC1090,SC1091
-  [ -f "./.env" ] && t="$(mktemp "${BATS_TEST_TMPDIR}/bats-helpers-env.XXXXXX")" && export -p >"${t}" && set -a && . "./.env" && set +a && . "${t}" && rm "${t}" && unset t
+  local -a _file_env_names=()
+  local -A _file_env_values=()
+  local _file_env_name
+  local _file_env_status=0
+
+  if [ -f "./.env" ]; then
+    mapfile -t _file_env_names < <(compgen -e)
+
+    for _file_env_name in "${_file_env_names[@]}"; do
+      _file_env_values["${_file_env_name}"]="${!_file_env_name-}"
+    done
+
+    set -a
+    # shellcheck disable=SC1091
+    . "./.env" || true
+    set +a
+  fi
 
   # shellcheck disable=SC2294
-  eval echo "$@"
+  eval echo "$@" || _file_env_status="$?"
+
+  for _file_env_name in "${_file_env_names[@]}"; do
+    # An unchanged variable can be read-only, so it is not assigned.
+    if [ -n "${!_file_env_name+x}" ] && [ "${!_file_env_name}" = "${_file_env_values["${_file_env_name}"]}" ]; then
+      continue
+    fi
+
+    export "${_file_env_name}=${_file_env_values["${_file_env_name}"]}"
+  done
+
+  return "${_file_env_status}"
 }
 
 ##

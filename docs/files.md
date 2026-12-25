@@ -54,6 +54,8 @@ run file_read_env '${APP_NAME}'
 assert_output "my_app"
 ```
 
+A value in the file takes precedence over a variable that is already exported. The exported variable gets its previous value back after the expansion.
+
 Any command in the file runs in your test, so use `file_read_env` only on a file you trust.
 
 `file_add_var` writes the value exactly as you pass it. It adds no line break before the assignment, so in a file without a final newline the assignment joins the last line. When a shell will read the file, quote a value that you don't control:

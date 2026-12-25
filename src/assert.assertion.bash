@@ -76,7 +76,8 @@ assert_assertion_fails_with_title() {
 
   local title
   for title in "${titles[@]}"; do
-    case "${title}" in "${1}") return 0 ;; esac
+    # 'case' would follow the 'nocasematch' option of the consumer's shell.
+    [ "${title}" = "${1}" ] && return 0
   done
 
   local -a rows=("assertion" "${2}" "expected" "${1}" "actual" "$(printf '%s\n' "${titles[@]-no title}")")

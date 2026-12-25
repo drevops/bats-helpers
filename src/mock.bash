@@ -2660,7 +2660,7 @@ _mock_log_calls_of() {
 
   local line
   while IFS= read -r line; do
-    [ "${line%% *}" = "${name}" ] && printf '%s\n' "${line}"
+    [ "${line%% \'*}" = "${name}" ] && printf '%s\n' "${line}"
   done <"${log}"
 
   return 0
@@ -3368,7 +3368,9 @@ mock_assert_calls_in_order() {
 
   local call
   for call in "$@"; do
-    _mock_assert_registered "${call%% *}" || return 1
+    # A call can lack the quotes around its arguments, so its first word is
+    # checked before the name that ends at the first quoted argument.
+    _mock_name_registered "${call%% *}" || _mock_assert_registered "${call%% \'*}" || return 1
   done
 
   local log
