@@ -70,6 +70,8 @@ npm run test
 ### Releasing
 `RELEASING.md` describes how to release the project: `npm version` and a tag push start `.github/workflows/release-nodejs.yml`, which publishes to npm with provenance and attaches the package tarball, its signed checksum and its attestation to the release. When asked to release a version, follow it. Update it in the same change as any release workflow.
 
+Every job that publishes a release uses the `release` environment, which must accept deployments from version tags only and need a reviewer's approval. Keep it that way in any new or changed release workflow.
+
 ### Security Audit
 `.github/workflows/audit.yml` runs OpenSSF Scorecard and CodeQL. The results appear under **Security > Code scanning** in the GitHub repository.
 
@@ -80,7 +82,7 @@ The repository infrastructure (CI workflows, release workflow, `.npmrc`, `renova
 bash install.sh --namespace=DrevOps --name=bats-helpers --author="Alex Skrypnyk" --no-php --nodejs --nodejs-library --shell --no-docker --no-docs --windows
 ```
 
-The generated files differ from this repository where the project needs it: `test-shell.yml` adds the lowest-dependencies and Alpine legs and runs coverage on `ubuntu-24.04`, the JavaScript tooling and `test-nodejs.yml` are left out because the project ships no JavaScript, the `docs/architecture` page is left out because `docs/` holds 1 page per module, and `.claude/settings.json` is left out because committing it needs `.gitignore` to ignore `.claude/settings.local.json`. Configure the GitHub repository with `curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github`, which needs a token in `SCAFFOLD_GITHUB_TOKEN` and accepts `--dry-run`.
+The generated files differ from this repository where the project needs it: `test-shell.yml` adds the lowest-dependencies and Alpine legs and runs coverage on `ubuntu-24.04`, the JavaScript tooling and `test-nodejs.yml` are left out because the project ships no JavaScript, `release-shell.yml` and the step of `release-nodejs.yml` that waits for it are left out because the project has no single-file script to release, `CODEOWNERS` is left out because its generated owner is an organization, which GitHub does not accept as a code owner, the `docs/architecture` page is left out because `docs/` holds 1 page per module, and `.claude/settings.json` is left out because committing it needs `.gitignore` to ignore `.claude/settings.local.json`. Configure the GitHub repository with `curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github`, which needs a token in `SCAFFOLD_GITHUB_TOKEN` and accepts `--dry-run`.
 
 ## Key Patterns
 

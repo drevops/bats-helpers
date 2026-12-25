@@ -49,7 +49,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - invariants:
   - I1 Every workflow sets `permissions: {}` and each job grants only what it uses. Enforced: `.github/workflows/*.yml` `permissions`.
   - I2 Pull request code runs under the `pull_request` event, never `pull_request_target`. Enforced: `.github/workflows/test-shell.yml` `on`.
-  - I3 Every action is pinned to a full commit SHA and the Alpine image to a digest. Enforced: `.github/workflows/*.yml` `uses` and `image`.
+  - I3 Every action and the kcov source are pinned to a full commit SHA, and the Alpine image to a digest. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT`.
   - I4 Test dependencies come from a committed lockfile and install without lifecycle scripts. Enforced: `.github/workflows/test-shell.yml` `npm ci --ignore-scripts`.
   - I5 Checkout keeps its token out of the working tree. Enforced: `.github/workflows/test-shell.yml` `persist-credentials: false`.
   - I6 Only a manually started workflow uses the Renovate token. Enforced: `.github/workflows/update-dependencies.yml` `workflow_dispatch`.
@@ -62,7 +62,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - input: the pushed tag, the merged code and the titles of merged pull requests
 - invariants:
   - I7 A release tag is a version, equals the version in `package.json` and points to a commit on the default branch. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` in the `build` job.
-  - I8 The tag still points to the built commit when the publish job starts. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` in the `publish` job.
+  - I8 The tag still points to the built commit when the publish job starts and again before the GitHub release is published. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` and `Publish the release` in the `publish` job.
   - I9 Only the job that uses the `release` environment reads the signing key. Enforced: `.github/workflows/release-nodejs.yml` `environment: release`.
   - I10 Before anything is published, the checksum signature verifies against the key that keys.openpgp.org confirms for the signing address. Enforced: `.github/workflows/release-nodejs.yml` `Sign checksums`.
   - I11 Packing and publishing run no package lifecycle scripts. Enforced: `.github/workflows/release-nodejs.yml` `--ignore-scripts`.

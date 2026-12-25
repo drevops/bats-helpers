@@ -85,7 +85,7 @@ jobs:
         run: |
           for asset in *; do
             case "${asset}" in *.intoto.jsonl) continue ;; esac
-            gh attestation verify "${asset}" --bundle "${RELEASE_NAME}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}"
+            gh attestation verify "${asset}" --bundle "${RELEASE_NAME}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release-nodejs.yml" --source-ref "${GITHUB_REF}"
           done
 
       - name: Upload release assets as an artifact
@@ -300,5 +300,13 @@ jobs:
             notes="${notes//...${draft}/...${TAG}}"
           fi
           printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
+
+          # npm and Release Drafter run since the last check, and the tag can
+          # move meanwhile.
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
+            echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
+            exit 1
+          fi
 
           gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
