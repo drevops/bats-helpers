@@ -31,10 +31,11 @@ We disclose the issue in a GitHub security advisory, published with the release 
 
 ## How releases are signed
 
-Each release carries the npm package tarball and 2 files that prove where it came from:
+Each release carries the npm package tarball and 3 files that prove where it came from:
 
 - A `.sha256` file holds the SHA-256 checksum of the tarball.
 - A `.sha256.asc` file holds a GPG signature of that checksum file.
+- An `.intoto.jsonl` file holds the build attestation, a signed record of the workflow run that built the tarball.
 
 The release workflow signs with the maintainers' key. The public half of that key is on [keys.openpgp.org](https://keys.openpgp.org), under the project's signing address `alex+bats-helpers@drevops.com`:
 

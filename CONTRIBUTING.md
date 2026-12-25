@@ -20,7 +20,7 @@ To apply the formatting that shfmt reports, run `npm run lint-fix`. It doesn't f
 
 ### Running the tests
 
-Pass any other flag, or a single file, to `bats`:
+To run a single file or change the output, pass the file or a flag to `bats`:
 
 ```bash
 ./tests/node_modules/.bin/bats tests/assert.base.bats
@@ -32,7 +32,7 @@ Pass any other flag, or a single file, to `bats`:
 
 On Windows, run the suite from Git Bash. The symlink tests need Developer Mode or an elevated shell, because Windows creates a native symlink only with that privilege.
 
-Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov) in CI and uploaded to [Codecov](https://codecov.io/gh/drevops/bats-helpers). CI runs the suite on Ubuntu, macOS and Windows, against both the current and the lowest supported `bats-core`. It also runs it on Alpine against the current one, where `stat`, `grep` and `diff` are BusyBox rather than GNU or BSD tools.
+Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov) in CI and uploaded to [Codecov](https://codecov.io/gh/drevops/bats-helpers). CI runs the suite on Ubuntu, macOS and Windows, against both the current and the lowest supported `bats-core`. It also runs the suite on Alpine against the current one. On Alpine, `stat`, `grep` and `diff` come from BusyBox.
 
 The current `bats-core` is pinned in `tests/package.json` and the lowest supported one in `tests/lowest/package.json`. Renovate skips the `tests` directory, so update both pins by hand when the `bats` range in the root `package.json` changes, then regenerate their lockfiles:
 
@@ -43,12 +43,12 @@ npm install --package-lock-only --ignore-scripts --prefix tests/lowest
 
 ## Coding standards
 
-[`AGENTS.md`](AGENTS.md) holds the conventions this library is written to: how helpers are named, how failure messages are worded, and how file headers and function docblocks are laid out. Read it before adding a helper.
+[`AGENTS.md`](AGENTS.md) holds the conventions this library is written to: how helpers are named, how failure messages are worded and how file headers and function docblocks are laid out. Read it before adding a helper.
 
 2 rules are easy to miss:
 
 - A helper is named `<subject>_<verb>` after the module that owns it, because Bash has no namespaces and the prefix is the namespace. The `assert_*` family is the exception and keeps the verb first.
-- Every assertion is tested for both its positive and its negative behavior, in one `@test` per assertion.
+- Every assertion is tested for both its positive and its negative behavior, in 1 `@test` per assertion.
 
 ## Submit a change
 
@@ -59,10 +59,11 @@ Follow these rules for every pull request:
 - Add tests with every feature and every bug fix. A test for a bug fix fails without the fix.
 - Make every check on the pull request pass. The `main` branch ruleset blocks the merge until they do.
 
-The checks come from these workflows:
+The checks come from these sources:
 
-- `Test shell`
-- `Audit`, which scans the code with CodeQL
+- The `Test shell` workflow
+- The `Audit` workflow, which scans the GitHub workflows with CodeQL
+- Codecov, which compares the test coverage with `main`
 
 To report a security issue, follow [`SECURITY.md`](SECURITY.md) instead of opening a pull request.
 
@@ -72,11 +73,11 @@ Only the project's maintainers need the steps in this section.
 
 ### Update from the template
 
-To pull the latest infrastructure from the Scaffold template into this project, follow "Updating from the Template" in [`AGENTS.md`](AGENTS.md).
+To pull the latest infrastructure from the Scaffold template into this project, follow [Updating from the Template](AGENTS.md#updating-from-the-template) in `AGENTS.md`.
 
 ### Configure the GitHub repository
 
-To apply the Scaffold repository settings, labels, security settings and rulesets to this project's GitHub repository, download the Scaffold installer, then verify and run it in the project's root directory:
+The Scaffold installer applies the repository settings, labels, security settings and rulesets to this project's GitHub repository. Download the installer, then verify and run it in the project's root directory:
 
 ```bash
 gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .artifacts/tmp --clobber &&
@@ -84,7 +85,7 @@ gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .art
   bash .artifacts/tmp/install.sh github
 ```
 
-The installer runs only when its attestation shows that Scaffold's own workflow built it. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
+The installer runs only when its attestation shows that a workflow in the Scaffold repository built it. The attestation check accepts any workflow of that repository. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
 
 After the repository is configured, follow [Harden your project](https://getscaffold.dev/harden) for the security steps that only the project's owner can take, such as earning the OpenSSF Best Practices badge.
 

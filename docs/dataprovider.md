@@ -8,13 +8,13 @@ Source: [`src/dataprovider.bash`](../src/dataprovider.bash)
 |----------------------------|-------------------------------------------------------------|----------------------------------------------------|
 | `dataprovider_run`         | Runs the cases held in the `TEST_CASES` array               | `func_name`, `[args_per_row]`, `[assertion]`       |
 | `dataprovider_run_cases`   | Runs the cases that a function declares                     | `func_name`, `cases_func`, `[assertion]`           |
-| `dataprovider_case`        | Declares and runs one case                                  | `label`, `[arg...]`, `expected`                    |
-| `dataprovider_case_status` | Declares and runs one case that also expects an exit status | `label`, `expected_status`, `[arg...]`, `expected` |
+| `dataprovider_case`        | Declares and runs 1 case                                    | `label`, `[arg...]`, `expected`                    |
+| `dataprovider_case_status` | Declares and runs 1 case that also expects an exit status   | `label`, `expected_status`, `[arg...]`, `expected` |
 | `dataprovider_matrix`      | Expands value lists into their cartesian product            | `case_func`, `list_name...`                        |
 
 | Variable     | Read by            | Description                                                                                        |
 |--------------|--------------------|----------------------------------------------------------------------------------------------------|
-| `TEST_CASES` | `dataprovider_run` | Array of test cases, each row ending with its expected value. Declared with `declare -a` above the call |
+| `TEST_CASES` | `dataprovider_run` | Array of test cases, each row ending with its expected value. Declared with `declare -a` before the call |
 
 Pick the form that matches your cases:
 
@@ -26,7 +26,7 @@ Every form runs the function under test with `run`, then passes the expected val
 
 ## Flat array
 
-`TEST_CASES` holds the cases as rows, one after another. `args_per_row` sets the number of values in a row, including the expected value at the end:
+`TEST_CASES` holds the cases as rows, one after another. `args_per_row` sets the number of values in a row, including the expected value at the end. The default is `1`, which passes no arguments to the function:
 
 ```bash
 # Function to test.
@@ -44,7 +44,7 @@ add_numbers() {
 }
 ```
 
-A failure names the rows that failed by their zero-based index:
+A failure names the rows that failed by their index, which starts at 0:
 
 ```text
 Failed sets (0-based): 1, 3
@@ -64,7 +64,7 @@ dataprovider_run "add_numbers" 3 "assert_output"
 
 ## Declared cases
 
-A function declares 1 case with each `dataprovider_case` call. Each call can have a different number of arguments, and a value can be empty or hold spaces, tabs or newlines:
+A function declares 1 case with each `dataprovider_case` call. Each call can have a different number of arguments, and a value can be empty or hold spaces, tabs or newlines. The run fails when the function that declares the cases returns a non-zero status or declares no cases:
 
 ```bash
 # Function to test.
@@ -163,4 +163,4 @@ provide_cases() {
 
 This runs 6 cases in the order `literal 0`, `literal 1`, `regex 0`, `regex 1`, `format 0`, `format 1`. The last list varies fastest.
 
-Pass the lists by name. An empty list is an error, because it would produce no cases and the test would pass without checking anything.
+Pass the lists by name. `dataprovider_matrix` uses the names `values`, `counts`, `list`, `name`, `ref` and `case_func` itself, so give your lists other names. Inside `dataprovider_run_cases`, avoid `func_name`, `cases_func` and `assertion` too. An empty list is an error, because it would produce no cases and the test would pass without checking anything.

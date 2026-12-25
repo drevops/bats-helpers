@@ -85,5 +85,5 @@ ${PWD}/tests/server.bats:13: assert_assertion_passes
 These fail every check, including the ones that expect a failure:
 
 - A name that isn't a function, such as a misspelled assertion.
-- A command inside your assertion that isn't found, when its status becomes the status of your assertion. The report is titled `Assertion did not fail cleanly`.
+- A command inside your assertion that isn't found or can't run, when its status becomes the status of your assertion. The checks that expect a failure title this report `Assertion did not fail cleanly`.
 - An assertion that ends with the status of a signal.

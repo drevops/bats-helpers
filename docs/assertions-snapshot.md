@@ -25,6 +25,8 @@ Use a snapshot when the expected value is too long to keep in the test:
 }
 ```
 
+`assert_stderr_equals_snapshot` needs `run --separate-stderr`. See [Standard error](assertions-command.md#standard-error).
+
 ## Create and update snapshots
 
 To create or update snapshots, run the tests in update mode:
@@ -59,7 +61,7 @@ run the test with BATS_HELPERS_SNAPSHOT_UPDATE=1 to update the snapshot
 
 The test `prints usage` in `tests/usage.bats` uses the snapshot `tests/__snapshots__/usage.bats/test_prints_usage.snap`. The filename is the name bats-core gives the test: a space becomes `_`, and any other special character becomes its hexadecimal code. When you rename a test, rename its snapshot too.
 
-When a test needs more than 1 snapshot, pass a name to each assertion. A name can hold letters, digits, `_`, `.` and `-`:
+When a test needs more than 1 snapshot, pass a name to each assertion. A name can hold letters, digits, `_`, `.` and `-`. It goes before the extension, as in `test_prints_usage.summary.snap`:
 
 ```bash
 assert_output_equals_snapshot "summary"
@@ -80,7 +82,7 @@ Progress: 100%%
 
 Write a literal `%` as `%%`. Update mode writes it that way for you.
 
-Update mode keeps your placeholders and rewrites the lines around them. When a line with a placeholder matches no line of the new value, the update fails and leaves the snapshot unchanged. It also fails when the difference is too large to place the placeholders, at more than about 200 changed lines. Edit the snapshot by hand, or delete it and create it again.
+Update mode keeps your placeholders and rewrites the lines around them. When a line with a placeholder matches no line of the new value, the update fails and leaves the snapshot unchanged. It also fails when the changed part holds a placeholder and is too long. The changed part runs from the first to the last changed line. Its line count in the snapshot multiplied by its line count in the new value can be at most 40,000. Edit the snapshot by hand, or delete it and create it again.
 
 ## What is compared
 

@@ -1,6 +1,6 @@
 # Variable assertions
 
-Assertions for shell variables and arrays, taken by name, and for the variables a function leaks.
+Assertions for shell variables and arrays, and for the variables a function leaks.
 
 Source: [`src/assert.variable.bash`](../src/assert.variable.bash)
 
@@ -26,11 +26,11 @@ assert_variable_set hosts
 | Function Name                    | Description                                                               | Arguments                |
 |----------------------------------|---------------------------------------------------------------------------|--------------------------|
 | `assert_variable_set`            | Asserts that a variable is set, even to an empty value                    | `name`                   |
-| `assert_variable_not_set`        | Asserts that a variable is not set                                        | `name`                   |
+| `assert_variable_not_set`        | Asserts that a variable isn't set                                        | `name`                   |
 | `assert_variable_exported`       | Asserts that a variable is exported                                       | `name`                   |
-| `assert_variable_not_exported`   | Asserts that a variable is not exported                                   | `name`                   |
+| `assert_variable_not_exported`   | Asserts that a variable isn't exported                                   | `name`                   |
 | `assert_variable_readonly`       | Asserts that a variable is read-only                                      | `name`                   |
-| `assert_variable_not_readonly`   | Asserts that a variable is not read-only                                  | `name`                   |
+| `assert_variable_not_readonly`   | Asserts that a variable isn't read-only                                  | `name`                   |
 
 A variable with an empty value is set, and so is an empty array. A variable that is only declared, as with `local name` or `export name`, isn't set.
 
@@ -48,13 +48,13 @@ declaration : declare -x APP_ENV="dev"
 | Function Name                    | Description                                                               | Arguments                |
 |----------------------------------|---------------------------------------------------------------------------|--------------------------|
 | `assert_array_equal`             | Asserts that an array holds exactly the given elements, in order          | `name`, `[elements...]`  |
-| `assert_array_not_equal`         | Asserts that an array does not hold exactly the given elements, in order  | `name`, `[elements...]`  |
+| `assert_array_not_equal`         | Asserts that an array doesn't hold exactly the given elements, in order  | `name`, `[elements...]`  |
 | `assert_array_has_element`       | Asserts that an array has an element equal to a value                     | `name`, `element`        |
 | `assert_array_not_has_element`   | Asserts that an array has no element equal to a value                     | `name`, `element`        |
 | `assert_array_has_key`           | Asserts that an array has a key                                           | `name`, `key`            |
-| `assert_array_not_has_key`       | Asserts that an array does not have a key                                 | `name`, `key`            |
+| `assert_array_not_has_key`       | Asserts that an array doesn't have a key                                 | `name`, `key`            |
 | `assert_array_has_length`        | Asserts that an array has a number of elements                            | `name`, `length`         |
-| `assert_array_not_has_length`    | Asserts that an array does not have a number of elements                  | `name`, `length`         |
+| `assert_array_not_has_length`    | Asserts that an array doesn't have a number of elements                  | `name`, `length`         |
 
 These work on indexed and associative arrays:
 
@@ -69,7 +69,7 @@ assert_array_equal ports 5432 80
 
 Elements and keys compare 1 by 1 and exactly, so `("a b")` and `("a" "b")` are different arrays. Pass no elements to `assert_array_equal` to check that an array is empty.
 
-`assert_array_equal` ignores the indexes of an indexed array, so gaps between them don't matter. Bash keeps no order for an associative array, so its elements are compared in the byte order of their keys: `db` comes before `web` in the example above.
+`assert_array_equal` ignores the indexes of an indexed array, so gaps between them don't matter. Bash keeps no order for an associative array, so its elements are compared in the byte order of their keys: `db` comes before `web` in the preceding example.
 
 A failure lists the elements of the array 1 per line. Each one is in single quotes, with a line break shown as `\n` and a tab as `\t`:
 
@@ -85,13 +85,13 @@ elements (2 lines):
 --
 ```
 
-`assert_array_equal` shows a diff of the 2 lists instead.
+`assert_array_equal` compares the 2 lists in its report instead. It shows a diff when a list has more than 1 element.
 
 ## Leaked variables
 
 | Function Name                       | Description                                                                   | Arguments                        |
 |-------------------------------------|-------------------------------------------------------------------------------|----------------------------------|
-| `assert_function_not_leaks`         | Asserts that a function does not add, change or remove a variable outside it  | `function`, `[args...]`          |
+| `assert_function_not_leaks`         | Asserts that a function doesn't add, change or remove a variable outside it  | `function`, `[args...]`          |
 | `assert_function_not_leaks_except`  | Asserts that a function adds, changes or removes only the listed variables    | `names`, `function`, `[args...]` |
 
 A function that forgets `local` changes the variables of its caller. Pass the function and its arguments to check that it doesn't:
@@ -124,7 +124,7 @@ assert_function_not_leaks_except "APP_ENV hosts" load_config "app.conf"
 
 The assertion calls the function in the shell of the test, so everything the function changes stays changed for the rest of the test.
 
-The assertion also fails when the function fails, because a function that stops early might not reach the leak. To check a function that is meant to fail, wrap it:
+The test also fails when the function fails, because a function that stops early might not reach the leak. It stops at the command that failed, without a report from the assertion. To check a function that is meant to fail, wrap it:
 
 ```bash
 deploy_fails() { ! deploy "missing"; }
@@ -139,7 +139,7 @@ The assertions ignore these variables:
 - Variables Bash changes by itself, such as `RANDOM`, `SECONDS`, `LINENO`, `PIPESTATUS` and `BASH_*`.
 - `PWD`, `OLDPWD` and `DIRSTACK`, which follow the current directory, and `LINES` and `COLUMNS`, which follow the size of the terminal.
 - `SHELLOPTS` and `BASHOPTS`, which list the shell options. A function can change an option and still pass.
-- Names that start with `BATS_`, which covers bats-core and this library.
+- Names that start with `BATS_`, `bats_`, `_bats_` or `__bats_`, which covers bats-core and this library.
 
 Every other variable is reported. That includes `OPTIND` and `OPTARG`, which `getopts` sets, and `REPLY`, which `read` sets when it gets no name. Declare them with `local` in a function that uses these commands. It also includes `output`, `status` and `lines`, because a function that leaks one of them overwrites the result of `run` in your test.
 
@@ -156,4 +156,4 @@ These fail every assertion that meets them, including the `not_` ones:
 
 Any name works, except names that start with `_variable_` or `_array_`. The assertions use those for their own variables, and the leak assertions ignore them.
 
-Read-only global variables have 1 limit. When an assertion fails and a read-only global is called `title`, `message`, `text` or another name the [failure reporting](failure-reporting.md) uses, the test still fails, but Bash prints `readonly variable` errors in place of the report.
+Read-only global variables have 1 limit. The [failure reporting](failure-reporting.md) uses names such as `title`, `message` and `text`. When an assertion fails and a read-only global has one of these names, the test still fails. Bash then prints `readonly variable` errors in place of the report.

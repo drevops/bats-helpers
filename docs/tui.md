@@ -26,13 +26,13 @@ Source: [`src/tui.bash`](../src/tui.bash)
 
 | Variable                   | Read by                                         | Description                                                   |
 |----------------------------|-------------------------------------------------|---------------------------------------------------------------|
-| `SCRIPT_FILE`              | `tui_run`, `tui_run_pty`                        | Path to the script to run, relative to the current directory  |
+| `SCRIPT_FILE`              | `tui_run`, `tui_run_pty`                        | Path to the script to run, relative to the current directory. The script must be executable |
 | `BATS_HELPERS_TUI_TIMEOUT` | `tui_run`, `tui_run_pty`                        | Whole seconds the script is given to finish. Defaults to `60`  |
 | `BATS_HELPERS_TUI_ANSWERS` | `tui_assert_prompts`, `tui_assert_prompts_case` | Number of answers in the last run, set by `tui_run` and `tui_run_pty` |
 
 `tui_run` sends each answer with a newline after it. Pass `""` to send an empty line, which accepts the default of a prompt. Any other answer reaches the script exactly as written, including quotes, `%`, backslashes and spaces.
 
-`tui_run` sets `output`, `status` and `lines` as `run` does, so you can use the command assertions after it.
+`tui_run` sets `output`, `status` and `lines` as `run` does, so you can use the command assertions after it. It doesn't fail when the script exits with an error, so check the status with `assert_success`.
 
 ## Deadline
 

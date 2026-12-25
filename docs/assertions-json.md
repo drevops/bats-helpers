@@ -12,7 +12,7 @@ These assertions run [`jq`](https://jqlang.org/), so install it before you call 
 | `assert_json_equal`           | Asserts that a JSON document equals another one     | `expected`, `[json]`       |
 | `assert_json_path_equal`      | Asserts that a path of a JSON document holds a value | `path`, `expected`, `[json]` |
 | `assert_json_path_exists`     | Asserts that a path exists in a JSON document       | `path`, `[json]`           |
-| `assert_json_path_not_exists` | Asserts that a path does not exist in a JSON document | `path`, `[json]`         |
+| `assert_json_path_not_exists` | Asserts that a path doesn't exist in a JSON document | `path`, `[json]`         |
 
 Leave out `json` to check the output of the last `run`:
 

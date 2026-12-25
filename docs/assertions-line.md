@@ -11,13 +11,13 @@ Assert a line by index. A negative index counts back from the end, so `-1` is th
 | Function Name                    | Description                                                        |
 |----------------------------------|--------------------------------------------------------------------|
 | `assert_line`                    | Asserts that the line at an index equals a string                  |
-| `assert_line_not`                | Asserts that the line at an index does not equal a string          |
+| `assert_line_not`                | Asserts that the line at an index doesn't equal a string          |
 | `assert_line_contains`           | Asserts that the line at an index contains a string                |
-| `assert_line_not_contains`       | Asserts that the line at an index does not contain a string        |
+| `assert_line_not_contains`       | Asserts that the line at an index doesn't contain a string        |
 | `assert_line_matches`            | Asserts that the line at an index matches a regular expression     |
-| `assert_line_not_matches`        | Asserts that the line at an index does not match a regular expression |
+| `assert_line_not_matches`        | Asserts that the line at an index doesn't match a regular expression |
 | `assert_line_matches_format`     | Asserts that the line at an index matches a format string          |
-| `assert_line_not_matches_format` | Asserts that the line at an index does not match a format string   |
+| `assert_line_not_matches_format` | Asserts that the line at an index doesn't match a format string   |
 
 ## Any line
 
@@ -43,11 +43,11 @@ Assert how many lines there are, or how many of them a needle matches:
 | `assert_line_count`                  | Asserts the number of lines                                |
 | `assert_line_count_not`              | Asserts that the number of lines differs                   |
 | `assert_line_count_contains`         | Asserts how many lines contain a string                    |
-| `assert_line_count_not_contains`     | Asserts how many lines do not contain a string             |
+| `assert_line_count_not_contains`     | Asserts how many lines don't contain a string             |
 | `assert_line_count_matches`          | Asserts how many lines match a regular expression          |
-| `assert_line_count_not_matches`      | Asserts how many lines do not match a regular expression   |
+| `assert_line_count_not_matches`      | Asserts how many lines don't match a regular expression   |
 | `assert_line_count_matches_format`   | Asserts how many lines match a format string               |
-| `assert_line_count_not_matches_format` | Asserts how many lines do not match a format string      |
+| `assert_line_count_not_matches_format` | Asserts how many lines don't match a format string      |
 
 Every `contains`, `matches` and `matches_format` assertion on this page has a `_case` twin that matches case-sensitively, such as `assert_line_contains_case`. The other assertions compare exactly and have no twin. See [Match modes](match-modes.md).
 
@@ -80,7 +80,7 @@ An index outside the captured lines is an error that names the index and the num
 Line index '5' is out of range for output with 2 lines.
 ```
 
-A failure shows the line with the lines around it. A `>` marks the line:
+The assertions by index and the `assert_no_line` assertions show the line with the lines around it. A `>` marks the line:
 
 ```text
 -- Line does not contain substring --

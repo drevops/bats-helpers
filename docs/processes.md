@@ -34,9 +34,9 @@ Source: [`src/process.bash`](../src/process.bash)
 
 ## Starting a process
 
-A name holds letters, digits, `.`, `_` and `-`, and doesn't start with a dot. It belongs to the current test, and can be used again once its process has stopped.
+A name holds letters, digits, `.`, `_` and `-`, and doesn't start with a dot. It belongs to the current test. You can use the name again after the process and every process in its group stop.
 
-The command can be a function. It runs with an empty STDIN and, as under `run`, without `set -e`. The output is kept in `${BATS_TEST_TMPDIR}`, so processes are started from a test or from `setup`, not from `setup_file`.
+The command can be a function. It runs with an empty STDIN and, as under `run`, without `set -e`. The output is kept in `${BATS_TEST_TMPDIR}`, so start a process from a test or from `setup`. `process_start` fails in `setup_file`.
 
 `process_start` closes every file descriptor the command would inherit from BATS. A process started with a plain `&` keeps them open, and BATS then hangs after the last test until that process ends.
 
