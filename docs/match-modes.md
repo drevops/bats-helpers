@@ -30,7 +30,7 @@ assert_string_starts_with_case    "${line}" "WARNING"
 assert_file_not_matches_case      "${log}" 'FATAL'
 ```
 
-`string`, `output`, `stderr` and `file` each have these 12 names for `contains`, `matches` and `matches_format`. The [line assertions](assertions-line.md) have them too, with an index or a count. The [directory assertions](assertions-file.md#searching-a-directory) have `contains_string` and `matches`. The prefix and suffix assertions exist for `string` only. A needle that looks like an option needs no escaping:
+`string`, `output`, `stderr` and `file` each have these 12 names for `contains`, `matches` and `matches_format`. The [line assertions](assertions-line.md) have them too, for a line at an index, for any line and for a count of lines. The [directory assertions](assertions-file.md#searching-a-directory) have `contains_string` and `matches`. The prefix and suffix assertions exist for `string` only. A needle that looks like an option needs no escaping:
 
 ```bash
 assert_output_contains "usage: --verbose enables logging"

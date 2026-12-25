@@ -27,7 +27,7 @@ Set `BATS_HELPERS_FILE_BACKUP_DIR` to store them elsewhere. Keep the directory i
 export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/backups"
 ```
 
-Each `file_add_var` call replaces the backup, so `file_restore` undoes only the last call. Write the path in the same way in both calls, because a relative path and an absolute one have separate backups.
+Each `file_add_var` call replaces the backup, so `file_restore` undoes only the last call. The backup path is the path as you write it, without a leading `/`, so write it in the same way in both calls. 2 files share a backup when their paths differ only in that `/`, such as `tmp/config` and `/tmp/config`.
 
 Only the current user can read the backups. When the file was deleted, `file_restore` creates it with read and write access for the current user alone. A writable file that still exists keeps its permissions.
 

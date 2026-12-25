@@ -97,4 +97,4 @@ Use `cleanup_registry_path` to resolve where the registry is stored:
 assert_file_not_exists "$(cleanup_registry_path)"
 ```
 
-`cleanup_run` empties the registry before it runs the commands, so a second call runs only what the first call registered.
+`cleanup_run` empties the registry before it runs the commands, so a second call runs only what was registered after that point.

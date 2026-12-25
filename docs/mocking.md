@@ -59,7 +59,7 @@ Source: [`src/mock.bash`](../src/mock.bash)
 
 The first call has the call index `1`. Without a call index, a function that sets a response sets it for every call, and a function that reads or asserts a call uses the last one. Reading a call that didn't happen fails.
 
-`mock_assert_call_args` compares the arguments joined by spaces, so `"a b"` and `a b` are equal. A mismatch returns `1` without a report. To tell such arguments apart, or to get a report, use `mock_assert_calls`.
+`mock_assert_call_args` compares the arguments joined by spaces, so `"a b"` and `a b` are equal. A mismatch returns `1` without a report. To tell such arguments apart, or to get a report, use `mock_assert_calls`. With `*` as the expected arguments, `mock_assert_call_args` passes even when the mock was never called, so check the call with `mock_assert_called`.
 
 ## Variables
 
@@ -198,7 +198,7 @@ mock_assert_calls \
   "git 'checkout' 'main'"
 ```
 
-A mismatch is reported as a unified diff, or as an `expected` and an `actual` row when each side is 1 call.
+A mismatch is reported as a unified diff, or as an `expected` and an `actual` row when neither side has more than 1 call.
 
 Each line is the command name followed by its arguments, each in single quotes. The quotes are required. They keep an empty argument visible as `''` and an argument with spaces in 1 piece. Inside the quotes, 4 characters are escaped:
 

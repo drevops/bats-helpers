@@ -163,4 +163,4 @@ provide_cases() {
 
 This runs 6 cases in the order `literal 0`, `literal 1`, `regex 0`, `regex 1`, `format 0`, `format 1`. The last list varies fastest.
 
-Pass the lists by name. `dataprovider_matrix` uses the names `values`, `counts`, `list`, `name`, `ref` and `case_func` itself, so give your lists other names. An empty list is an error, because it would produce no cases and the test would pass without checking anything.
+Pass the lists by name. `dataprovider_matrix` uses the names `values`, `counts`, `list`, `name`, `ref` and `case_func` itself, so give your lists other names. Inside `dataprovider_run_cases`, avoid `func_name`, `cases_func` and `assertion` too. An empty list is an error, because it would produce no cases and the test would pass without checking anything.

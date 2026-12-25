@@ -76,9 +76,10 @@ Mock a command with the given status, optional output and optional side effect.
   - Add 1 step for each call: the first step answers the first call, the second step answers the second
   - All steps of a command share 1 mock
 - `<args>` - arguments to match (optional):
-  - Without arguments, the step expects a call without arguments
+  - Without arguments, the step expects a call without arguments. A call with 1 empty argument matches too
   - Match is exact, after the arguments of the call are joined by spaces
-  - Write the arguments without quotes: `@git commit -m first change` matches `git commit -m "first change"`
+  - Write the arguments without quotes: `@git commit -m first change` matches `git commit -m "first change"`. Repeated spaces in a step count as 1, so an argument that holds them never matches
+  - To check empty arguments or exact spaces, add an [expected call](#expected-call) step
   - Use `*` in place of all arguments to accept any arguments. `*` next to other arguments is literal
 - `<mock_status>` - exit status to return (optional):
   - If not specified, `0` exit code will be used
