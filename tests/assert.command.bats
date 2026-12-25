@@ -272,6 +272,57 @@ bats_require_minimum_version 1.13.0
   assert_output_contains "actual   : 1"
 }
 
+# 'run' assigns 'status' only after the command has finished, so the assertion
+# reads the value set before it. The result is checked without the library,
+# whose own status assertions are under test.
+@test "Status assertions fail when no status was captured" {
+  local -a assertions=(
+    "assert_success"
+    "assert_success output"
+    "assert_failure"
+    "assert_failure output"
+    "assert_failure_status 2"
+    "assert_failure_clean"
+    "assert_status 0"
+    "assert_status 2"
+    "assert_status_general_error"
+    "assert_status_command_not_found"
+  )
+  local assertion
+  local value
+  local -a call
+
+  for assertion in "${assertions[@]}"; do
+    read -r -a call <<<"${assertion}"
+
+    unset status output stderr
+    run "${call[@]}"
+    [ "${status}" -eq 1 ]
+    assert_output_contains "Exit status was not captured. Run the command with 'run'."
+    assert_output_not_contains "integer expression expected"
+
+    for value in "" "done" "-1" "1 2" $'0\n1'; do
+      status="${value}"
+      run "${call[@]}"
+      [ "${status}" -eq 1 ]
+      assert_output_contains "Exit status was not captured. Run the command with 'run'."
+    done
+  done
+}
+
+@test "_command_assert_status_captured" {
+  run true
+  _command_assert_status_captured
+
+  run false
+  _command_assert_status_captured
+
+  unset status
+  run _command_assert_status_captured
+  [ "${status}" -eq 1 ]
+  assert_output_contains "Exit status was not captured. Run the command with 'run'."
+}
+
 @test "_command_describe_status" {
   run _command_describe_status 0
   assert_success
