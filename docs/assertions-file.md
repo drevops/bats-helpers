@@ -71,13 +71,13 @@ A glob with a space anywhere in it doesn't work, and `assert_file_not_exists` ca
 
 ## Missing files
 
-The content assertions, such as `assert_file_contains` and `assert_dir_contains_string`, fail when the file or the directory doesn't exist. The negated ones fail too, so a typo in the path or a file that was never written doesn't pass as a file without the string:
+Every content assertion fails when the file or the directory doesn't exist, including negated ones such as `assert_file_not_contains` and `assert_dir_not_contains_string`. A typo in this path fails the test:
 
 ```bash
 assert_file_not_contains "${dir}/install.log" "error"
 ```
 
-The file content assertions need a regular file or a symlink to one, so a directory or a glob fails them. When the file is allowed to be missing, check for it first:
+The file content assertions need a regular file or a symlink to one, so a directory or a glob fails them. To search a file that might be missing, check for it first:
 
 ```bash
 if [ -f "${dir}/install.log" ]; then
