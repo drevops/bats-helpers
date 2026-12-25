@@ -385,9 +385,16 @@ _script_read_redirections() {
 _script_parse() {
   local code="${1}"
   local warnings
+  local is_posix="${POSIXLY_CORRECT+1}"
 
   # Bash only warns about a here-document that has no end.
   warnings="$(
+    # A function called 'set' or 'eval' would run in place of the builtin, and
+    # the code would then run. Only POSIX mode finds these builtins first.
+    POSIXLY_CORRECT=1
+    unset -f set eval || exit 1
+    [ "${is_posix}" = "1" ] || unset POSIXLY_CORRECT
+
     # A trace that goes to STDERR would be read as a warning.
     [ "${BASH_XTRACEFD:-2}" != "2" ] || { set +x; } 2>/dev/null
     # Older Bash loses the status of the 'eval' when 'set -n' is still on at

@@ -3956,6 +3956,50 @@ $(mock_log_suggest "calls")"
   assert_output_contains "Set BATS_HELPERS_MOCK_TMPDIR to a writable directory"
 }
 
+@test "A call replaces a call counter that is not a number" {
+  local mock
+  mock="$(mock_command "example")"
+  mock_set_output "${mock}" "answer"
+  example one
+
+  printf '%s' "a[\$(touch ${BATS_TEST_TMPDIR}/evaluated)0]" >"${mock}.call_num"
+  run example two
+
+  assert_success
+  assert_output "answer"
+  assert_equal 2 "$(mock_get_call_num "${mock}")"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/evaluated"
+}
+
+@test "Calls that run at the same time have records of their own" {
+  local mock
+  mock="$(mock_command "example")"
+  mock_set_output "${mock}" ""
+
+  local i
+  for ((i = 1; i <= 20; i++)); do
+    EXAMPLE_CALL="value ${i}" example "${i}" 3>&- &
+  done
+  wait
+
+  assert_equal 20 "$(mock_get_call_num "${mock}")"
+
+  local args
+  for ((i = 1; i <= 20; i++)); do
+    args="$(mock_get_call_args "${mock}" "${i}")"
+    assert_equal "value ${args}" "$(mock_get_call_env "${mock}" "EXAMPLE_CALL" "${i}")"
+    echo "${args}"
+  done >"${BATS_TEST_TMPDIR}/args"
+
+  assert_equal 20 "$(sort -u "${BATS_TEST_TMPDIR}/args" | grep -c .)"
+}
+
+@test "A mock that cannot record a call fails" {
+  run _mock_call_reserve "${BATS_TEST_TMPDIR}/absent/mock"
+  assert_failure
+  assert_output_contains "cannot record the call"
+}
+
 @test "A mock counter that is not a number is rejected and not evaluated" {
   local mock
   mock="$(mock_command "example")"
@@ -3973,7 +4017,6 @@ $(mock_log_suggest "calls")"
     "${mock}.spec_num" "example one"
     "${mock}.call_num" "mock_verify ${mock}"
     "${mock}.call_num" "mock_get_call_args ${mock}"
-    "${mock}.call_num" "example one"
     "${spec}.arg_num" "mock_spec_arg ${spec} 2 present"
     "${spec}.arg_num" "example one"
     "${spec}.env_num" "mock_spec_env ${spec} OTHER present"

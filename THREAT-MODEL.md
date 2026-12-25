@@ -93,6 +93,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I41 A mock that stops the script under test signals only its own ancestors below the first BATS or `src/tui.py` process, and signals nothing when no ancestor is one. Enforced: `src/mock.bash` `_mock_strict_stop`.
   - I56 The name of a denied command enters the sandbox report quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_sandbox_deny`.
   - I59 A counter in the mock directory enters Bash arithmetic only when it holds nothing but digits. Enforced: `src/mock.bash` `_mock_counter_read`.
+  - I63 Each call of a mock has records of its own, also when calls run at the same time. Enforced: `src/mock.bash` `_mock_call_reserve`.
   - I61 A recorded environment is sourced only in a process of its own, never in the test shell. Enforced: `src/mock.bash` `mock_get_call_env`.
   - I53 The shim of an allowed command replaces a symlink at its path, and never writes through it. Enforced: `src/mock.bash` `mock_sandbox_allow`.
 - sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory, `kill` in `_mock_strict_stop`
@@ -108,11 +109,12 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I19 A backup path never contains a parent directory reference. Enforced: `src/file.bash` `file_backup_path`.
   - I23 Before a backup creates a directory or a file, every component of its path below the backup root is absent, or is owned by the current user and isn't a symlink. Enforced: `src/file.bash` `_file_validate_backup`.
   - I55 A file to add a variable to or to restore is never a symlink. Enforced: `src/file.bash` `_file_validate_target`.
-  - I24 Backups are created under umask 077. Enforced: `src/file.bash` `file_add_var`.
+  - I24 A backup is always a new file, created under umask 077, so a link at its path is replaced and its target stays unchanged. Enforced: `src/file.bash` `_file_write_backup`.
+  - I62 A file is restored only from an open backup that belongs to the current user. Enforced: `src/file.bash` `file_restore`.
   - I25 Git assertions run with the repository's file system monitor, hooks and fetching of missing objects turned off. Content filters that the repository configures still run. Enforced: `src/assert.git.bash` `_git_run`.
   - I26 `assert_dirs_equal` compares symlinks by target, rejects special files, and fails when it can't list a directory. Enforced: `src/assert.file.bash` `_file_dirs_equal_one_way`.
-  - I42 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
-  - I43 A git fixture runs no hook, content filter or signing program that the repository names, and fetches no objects. Enforced: `src/fixture.bash` `_fixture_git`.
+  - I42 A git fixture writes only to the repository of the directory it names, never to one in a parent directory, in an inherited `GIT_DIR` or behind a `.git` file, a `commondir` file, a reference storage location or a symlink at or below `.git`. Enforced: `src/fixture.bash` `_fixture_git`.
+  - I43 A git fixture runs no hook, content filter or signing program that the repository or one nested in it names, and fetches no objects. This covers hook files and hooks in the git configuration. Enforced: `src/fixture.bash` `_fixture_git`.
   - I32 A snapshot is written only in update mode, below `__snapshots__` beside the test file, and never through a symlink there. Enforced: `src/assert.snapshot.bash` `_snapshot_write`.
   - I33 The record of the snapshots a test used is read or appended to only when it is absent, or is owned by the current user and isn't a symlink. Enforced: `src/assert.snapshot.bash` `_snapshot_assert`.
   - I34 The directory of an isolated environment is created with mode 700 at a fixed path below the test sandbox, and a symlink in its place is removed, not followed. Enforced: `src/env.bash` `_env_prepare_dir`.
@@ -137,7 +139,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I38 The name of a function to load matches a fixed character set. Enforced: `src/script.bash` `script_load_functions`.
   - I47 A key name matches a fixed set, and any other answer is typed as literal bytes. Enforced: `src/tui.bash` `_tui_add_keys`.
   - I48 The process group of a pseudo-terminal command is signalled only before its leader is reaped, so a reused group is never signalled. Enforced: `src/tui.py` `terminate`.
-  - I49 Listing the commands of a script never runs its text. Bash parses it under `set -n`, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
+  - I49 Listing the commands of a script never runs its text. Bash parses it under `set -n`, which a loaded function called `set` can't replace, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
   - I60 The state files of an interactive script and of a background process are created anew, and never written through a symlink. Enforced: `src/tui.bash` `tui_run` and `_tui_exec`, `src/tui.py` `main`, `src/process.bash` `_process_record`.
   - I54 The fields of a pseudo-terminal report enter Bash arithmetic only when they hold nothing but digits. Enforced: `src/tui.bash` `tui_run_pty`.
 - sinks: command names that `script_list_commands` prints as the script spells them, which can hold slashes, `..` and glob characters, `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec` and `src/tui.py`, removing and writing the run's report in `BATS_TEST_TMPDIR`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`

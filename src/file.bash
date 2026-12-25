@@ -222,20 +222,45 @@ file_add_var() {
   (umask 077 && mkdir -p "$(dirname "${backup}")") || return 1
   _file_validate_backup "${file}" "${backup}" || return 1
 
-  # Making the backup private would otherwise change the mode of the file.
+  # Replacing the backup would otherwise remove the file.
   if [ "${file}" -ef "${backup}" ]; then
     flunk "Backup path '${backup}' is the same file as '${file}'."
     return 1
   fi
 
-  # A copy over an existing backup keeps the mode of that backup.
-  if [ -f "${backup}" ]; then
-    chmod go= "${backup}" || return 1
-  fi
-
-  (umask 077 && cp -f "${file}" "${backup}") || return 1
+  _file_write_backup "${file}" "${backup}" || return 1
 
   printf '%s\n' "${name}=${value}" >>"${file}"
+}
+
+##
+# Writes the backup of a file as a new private file.
+#
+# In a shared directory, another user can put a link to a different file at the
+# path of the backup, so an existing entry is replaced and never written to.
+#
+# Arguments:
+#   1. file: File to back up.
+#   2. backup: Path returned by 'file_backup_path'.
+##
+_file_write_backup() {
+  local file="${1}"
+  local backup="${2}"
+
+  # The previous backup is kept when the file cannot be read.
+  if [ ! -r "${file}" ]; then
+    flunk "File '${file}' cannot be read."
+    return 1
+  fi
+
+  rm -f "${backup}" || return 1
+
+  if ! (umask 077 && set -C && cat "${file}" >"${backup}"); then
+    flunk "Backup '${backup}' cannot be written."
+    return 1
+  fi
+
+  [ ! -x "${file}" ] || chmod u+x "${backup}"
 }
 
 ##
@@ -259,5 +284,31 @@ file_restore() {
     return 1
   fi
 
-  cp -f "${backup}" "${file}"
+  # The path can change after it was validated, so the backup is copied from an
+  # open file whose own owner is checked.
+  local descriptor
+  exec {descriptor}<"${backup}" || return 1
+
+  if ! _file_is_owned "${backup}" || [ ! -O "/dev/fd/${descriptor}" ]; then
+    exec {descriptor}<&-
+    flunk "Backup path '${backup}' is a symlink or belongs to another user."
+    return 1
+  fi
+
+  local is_new=0
+  [ -e "${file}" ] || is_new=1
+
+  local copy_status=0
+  (umask 077 && cp -f "/dev/fd/${descriptor}" "${file}") || copy_status="$?"
+
+  exec {descriptor}<&-
+
+  [ "${copy_status}" -eq 0 ] || return "${copy_status}"
+
+  # A new file takes the mode of the descriptor on some platforms, which can be
+  # read-only.
+  if [ "${is_new}" = "1" ]; then
+    chmod u+rw "${file}" || return 1
+    [ ! -x "${backup}" ] || chmod u+x "${file}"
+  fi
 }

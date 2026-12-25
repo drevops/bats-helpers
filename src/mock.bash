@@ -288,6 +288,51 @@ _mock_counter_read() {
 }
 
 ##
+# Reserves the number of a call and records it as the number of calls.
+#
+# Calls of 1 mock can run at the same time. Creating the environment record
+# without overwriting one reserves the number for a single call.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. mock: Path to the mock.
+#
+# Outputs:
+#   STDOUT: Number of the call.
+##
+_mock_call_reserve() {
+  local mock="${1}"
+
+  # Another call can be writing the counter, and every reserved number is
+  # skipped, so the count starts from 0 when the counter holds no number.
+  local reserved
+  reserved="$(_mock_counter_read "${mock}.call_num" 2>/dev/null)" || reserved=0
+  reserved=$((reserved + 1))
+
+  until (set -C && : >"${mock}.env.${reserved}") 2>/dev/null; do
+    if [ ! -e "${mock}.env.${reserved}" ] && [ ! -L "${mock}.env.${reserved}" ]; then
+      echo "Mock '${mock}' cannot record the call." >&2
+      return 1
+    fi
+
+    reserved=$((reserved + 1))
+  done
+
+  # A call with a lower number can write the counter last, so the write is
+  # repeated until no higher number is reserved.
+  local last="${reserved}"
+  echo "${last}" >"${mock}.call_num"
+
+  while [ -e "${mock}.env.$((last + 1))" ]; do
+    last=$((last + 1))
+    echo "${last}" >"${mock}.call_num"
+  done
+
+  printf '%s\n' "${reserved}"
+}
+
+##
 # Writes the script that stands in for the mocked command.
 #
 # Arguments:
@@ -324,9 +369,7 @@ umask 077
 
 # An assignment to an exported name replaces the caller's value, so only
 # prefixed names are assigned until the environment is recorded.
-_mock_call_num="\$(_mock_counter_read ${mock_quoted}.call_num)"
-_mock_call_num="\$((_mock_call_num + 1))"
-echo "\${_mock_call_num}" > ${mock_quoted}.call_num
+_mock_call_num="\$(_mock_call_reserve ${mock_quoted})"
 
 for _mock_var in \$(compgen -e); do
   declare -p "\${_mock_var}"
@@ -1186,7 +1229,8 @@ _mock_match_hit() {
   local spec="${mock}.spec.${index}"
 
   local hits
-  hits="$(_mock_counter_read "${spec}.hits")" || return 1
+  # Another call can be writing the counter.
+  hits="$(_mock_counter_read "${spec}.hits" 2>/dev/null)" || hits=0
 
   echo -n "$((hits + 1))" >"${spec}.hits"
 }

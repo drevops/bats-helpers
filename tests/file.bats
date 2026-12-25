@@ -299,6 +299,47 @@ load _test_helper
   assert_file_not_contains "${file}" "VAR=value"
 }
 
+@test "file_add_var replaces a hard link at the backup path" {
+  export BATS_HELPERS_FILE_BACKUP_DIR="${BATS_TEST_TMPDIR}/custom"
+  mkdir "${BATS_HELPERS_FILE_BACKUP_DIR}"
+  cd "${BATS_TEST_TMPDIR}"
+  echo "line1" >".env"
+  echo "kept" >"other"
+  ln "other" "custom/.env"
+
+  file_add_var ".env" "VAR" "value"
+
+  assert_equal "kept" "$(cat "other")"
+  assert_equal "line1" "$(cat "custom/.env")"
+}
+
+@test "file_restore brings back a deleted file with access for the current user" {
+  skip_without_modes
+
+  local file="${BATS_TEST_TMPDIR}/script"
+  echo "line1" >"${file}"
+  chmod 755 "${file}"
+  file_add_var "${file}" "VAR" "value"
+
+  rm "${file}"
+  file_restore "${file}"
+  assert_file_mode "${file}" 700
+  assert_equal "line1" "$(cat "${file}")"
+}
+
+@test "file_restore keeps the mode of an existing file" {
+  skip_without_modes
+
+  local file="${BATS_TEST_TMPDIR}/.env"
+  echo "line1" >"${file}"
+  chmod 640 "${file}"
+  file_add_var "${file}" "VAR" "value"
+
+  file_restore "${file}"
+  assert_file_mode "${file}" 640
+  assert_equal "line1" "$(cat "${file}")"
+}
+
 @test "file_add_var keeps the backup private" {
   skip_without_modes
 

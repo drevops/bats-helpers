@@ -393,6 +393,34 @@ SCRIPT
   assert_file_not_exists "${BATS_TEST_TMPDIR}/ran"
 }
 
+@test "A loaded function does not replace the builtins that parse a script" {
+  create_script <<'SCRIPT'
+set() { echo "loaded set"; }
+eval() { echo "loaded eval"; }
+unset() { echo "loaded unset"; }
+touch "${BATS_TEST_TMPDIR}/ran"
+target() { echo "target"; }
+SCRIPT
+
+  # The subshell keeps the functions out of the test.
+  (
+    script_load_functions "${script}" set
+    script_load_functions "${script}" target
+    [ "$(target)" = "target" ] || exit 1
+    [ "$(set)" = "loaded set" ] || exit 1
+    script_list_commands "${script}" >"${BATS_TEST_TMPDIR}/commands"
+
+    script_load_functions "${script}" unset
+    script_list_commands "${script}" >"${BATS_TEST_TMPDIR}/commands"
+
+    script_load_functions "${script}" eval
+    script_list_commands "${script}" >"${BATS_TEST_TMPDIR}/commands"
+  )
+
+  assert_file_contains "${BATS_TEST_TMPDIR}/commands" "touch"
+  assert_file_not_exists "${BATS_TEST_TMPDIR}/ran"
+}
+
 # The function under test reads the variables through dynamic scoping.
 # shellcheck disable=SC2034
 @test "_script_read_definition rejects code that stops parsing" {

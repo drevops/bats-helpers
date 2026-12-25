@@ -63,7 +63,7 @@ tui_run() {
 
   # Written with '%s' rather than '%b' so that an apostrophe, a '%' directive, a
   # backslash escape or a space reaches the script literally.
-  if ! (set -C && printf '%s' "${input}" >"${input_file}" && : >"${output_file}"); then
+  if ! (umask 077 && set -C && printf '%s' "${input}" >"${input_file}" && : >"${output_file}"); then
     flunk "The input and output files of the script cannot be created in '${dir}'."
     return 1
   fi
