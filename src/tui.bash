@@ -58,10 +58,15 @@ tui_run() {
   local output_file="${dir%/}/bats-helpers-tui.out"
   local expiry_file="${dir%/}/bats-helpers-tui.expiry"
 
+  # A script that ran earlier in the test can leave a symlink at these paths.
+  rm -f "${input_file}" "${output_file}" "${expiry_file}"
+
   # Written with '%s' rather than '%b' so that an apostrophe, a '%' directive, a
   # backslash escape or a space reaches the script literally.
-  printf '%s' "${input}" >"${input_file}"
-  rm -f "${expiry_file}"
+  if ! (set -C && printf '%s' "${input}" >"${input_file}" && : >"${output_file}"); then
+    flunk "The input and output files of the script cannot be created in '${dir}'."
+    return 1
+  fi
 
   run _tui_exec "${script_path}" "${input_file}" "${output_file}" "${expiry_file}" "${timeout}"
 
@@ -392,7 +397,7 @@ _tui_exec_pty() {
 # Arguments:
 #   1. script_path: Script to run.
 #   2. input_file: File holding the answers.
-#   3. output_file: File the script's STDOUT and STDERR are written to.
+#   3. output_file: File the script's STDOUT and STDERR are appended to.
 #   4. expiry_file: File written with the elapsed seconds when the deadline
 #      passes, and left absent when it does not.
 #   5. timeout: Seconds the script is given to finish.
@@ -418,7 +423,7 @@ _tui_exec() {
   local start="${SECONDS}"
 
   set -m
-  "${script_path}" <"${input_file}" >"${output_file}" 2>&1 3>&- &
+  "${script_path}" <"${input_file}" >>"${output_file}" 2>&1 3>&- &
   local script_pid="$!"
   set +m
 
@@ -430,6 +435,10 @@ _tui_exec() {
     done
 
     kill -0 "${script_pid}" 2>/dev/null || exit 0
+
+    # The script can create a file or a symlink at this path.
+    rm -rf "${expiry_file}"
+    set -C
     printf '%s\n' "$((SECONDS - start))" >"${expiry_file}"
 
     kill -TERM -- -"${script_pid}" 2>/dev/null || true

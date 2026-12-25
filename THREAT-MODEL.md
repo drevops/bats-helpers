@@ -63,13 +63,14 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 - input: the pushed tag, the merged code and the titles of merged pull requests
 - invariants:
   - I7 A release tag is a version, equals the version in `package.json` and points to a commit on the default branch. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` in the `build` job.
-  - I8 The tag still points to the built commit when the publish job starts and again before the GitHub release is published. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` and `Publish the release` in the `publish` job.
+  - I8 The tag still points to the built commit when the publish job starts and again before the GitHub release is published. The lookup never matches a branch of the same name. Enforced: `.github/workflows/release-nodejs.yml` `Check release tag` and `Publish the release` in the `publish` job.
   - I9 Only the job that uses the `release` environment reads the signing key. Enforced: `.github/workflows/release-nodejs.yml` `environment: release`.
   - I10 Before anything is published, the checksum signature verifies against the key that keys.openpgp.org confirms for the signing address. Enforced: `.github/workflows/release-nodejs.yml` `Sign checksums`.
   - I11 Packing and publishing run no package lifecycle scripts. Enforced: `.github/workflows/release-nodejs.yml` `--ignore-scripts`.
   - I12 npm publishing uses trusted publishing, so no npm token is stored. Enforced: `.github/workflows/release-nodejs.yml` `id-token: write`.
-  - I13 Release Drafter escapes pull request titles before they enter the release notes. Enforced: `.github/release-drafter.yml` `change-title-escapes`.
+  - I13 Pull request titles are escaped before they enter the release notes, both in the draft of Release Drafter and in the notes that GitHub generates when there is no draft. Enforced: `.github/release-drafter.yml` `change-title-escapes`, `.github/workflows/release-nodejs.yml` `Publish the release`.
   - I51 A version that is already on npm stops the release unless its integrity matches the built package. Enforced: `.github/workflows/release-nodejs.yml` `Publish to npm`.
+  - I58 The publish job waits only for runs that a push started, and for a limited time. Enforced: `.github/workflows/release-nodejs.yml` `Publish the release` and `timeout-minutes`.
   - I52 The GitHub release is published only with the assets that the run built. Enforced: `.github/workflows/release-nodejs.yml` `Publish the release`.
 - sinks: `npm publish`, `gh release upload`, `gh release edit`, GPG signing
 
@@ -91,6 +92,8 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I40 A recorded argument can't add a status, output or side effect to a suggested step. Its `#` is escaped, and arguments that the step runner can't read back become `*`. Enforced: `src/mock.bash` `_mock_suggest_step_args`.
   - I41 A mock that stops the script under test signals only its own ancestors below the first BATS or `src/tui.py` process, and signals nothing when no ancestor is one. Enforced: `src/mock.bash` `_mock_strict_stop`.
   - I56 The name of a denied command enters the sandbox report quoted as 1 Bash word on 1 line. Enforced: `src/mock.bash` `_mock_sandbox_deny`.
+  - I59 A counter in the mock directory enters Bash arithmetic only when it holds nothing but digits. Enforced: `src/mock.bash` `_mock_counter_read`.
+  - I61 A recorded environment is sourced only in a process of its own, never in the test shell. Enforced: `src/mock.bash` `mock_get_call_env`.
   - I53 The shim of an allowed command replaces a symlink at its path, and never writes through it. Enforced: `src/mock.bash` `mock_sandbox_allow`.
 - sinks: Bash code that `mock_log_suggest` prints for the test author to paste, `source` of side effect files, `source` of recorded environments in `mock_get_call_env` and in `_mock_env_read`, which runs in the process of the mock, `eval` of the wrapper in `_mock_function_replace`, `source` of the saved definition in `mock_function_restore`, `rm -rf` of the mock directory, `kill` in `_mock_strict_stop`
 
@@ -135,6 +138,7 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
   - I47 A key name matches a fixed set, and any other answer is typed as literal bytes. Enforced: `src/tui.bash` `_tui_add_keys`.
   - I48 The process group of a pseudo-terminal command is signalled only before its leader is reaped, so a reused group is never signalled. Enforced: `src/tui.py` `terminate`.
   - I49 Listing the commands of a script never runs its text. Bash parses it under `set -n`, and the reader handles it only as strings. Enforced: `src/script.bash` `_script_parse`, `_script_read_lines`.
+  - I60 The state files of an interactive script and of a background process are created anew, and never written through a symlink. Enforced: `src/tui.bash` `tui_run` and `_tui_exec`, `src/tui.py` `main`, `src/process.bash` `_process_record`.
   - I54 The fields of a pseudo-terminal report enter Bash arithmetic only when they hold nothing but digits. Enforced: `src/tui.bash` `tui_run_pty`.
 - sinks: command names that `script_list_commands` prints as the script spells them, which can hold slashes, `..` and glob characters, `eval` in `cleanup_run`, `eval` in `_array_load`, `eval` of the loaded definitions in `script_load_functions`, indirect expansion in `_variable_is_set`, running `SCRIPT_FILE` and stopping its processes in `_tui_exec` and `src/tui.py`, removing and writing the run's report in `BATS_TEST_TMPDIR`, running a command and signalling its process group in `src/process.bash`, `rm -rf` of a process directory in `process_start`
 

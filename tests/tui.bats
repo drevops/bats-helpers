@@ -237,6 +237,50 @@ process_is_gone() {
   assert_output_contains "Timeout must be greater than zero."
 }
 
+@test "tui_run does not write through a symlink that an earlier script left" {
+  echo "kept" >"${BATS_TEST_TMPDIR}/outside"
+  # shellcheck disable=SC2016 # The script expands the variable.
+  printf '#!/usr/bin/env bash\nfor name in in out; do ln -sf "%s" "%s.${name}"; done\n' "${BATS_TEST_TMPDIR}/outside" "${BATS_TEST_TMPDIR}/bats-helpers-tui" >"${BATS_TEST_TMPDIR}/script"
+  chmod +x "${BATS_TEST_TMPDIR}/script"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/script"
+
+  tui_run
+  assert_symlink_exists "${BATS_TEST_TMPDIR}/bats-helpers-tui.in"
+
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  tui_run "custom answer1" "custom answer2"
+
+  assert_output_contains "custom answer1"
+  assert_equal "kept" "$(cat "${BATS_TEST_TMPDIR}/outside")"
+}
+
+@test "tui_run does not write the deadline through a symlink" {
+  echo "kept" >"${BATS_TEST_TMPDIR}/outside"
+  printf '#!/usr/bin/env bash\nln -s "%s" "%s.expiry"\nexec sleep 60\n' "${BATS_TEST_TMPDIR}/outside" "${BATS_TEST_TMPDIR}/bats-helpers-tui" >"${BATS_TEST_TMPDIR}/script"
+  chmod +x "${BATS_TEST_TMPDIR}/script"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/script"
+  export BATS_HELPERS_TUI_TIMEOUT=1
+
+  # shellcheck disable=SC2329
+  tui_run_unwrapped() {
+    tui_run
+  }
+  run tui_run_unwrapped
+
+  assert_failure
+  assert_output_contains "Script did not finish within the deadline"
+  assert_equal "kept" "$(cat "${BATS_TEST_TMPDIR}/outside")"
+}
+
+@test "tui_run when its files cannot be created" {
+  export SCRIPT_FILE="tests/fixtures/tui_script.sh"
+  mkdir "${BATS_TEST_TMPDIR}/bats-helpers-tui.in"
+
+  run tui_run
+  assert_failure
+  assert_output_contains "The input and output files of the script cannot be created in"
+}
+
 ##
 ## Prompt assertions.
 ##
@@ -633,6 +677,21 @@ controlling terminal'
 
   worker_pid="$(cat "${WORKER_PID_FILE}")"
   retry_run 20 0.1 process_is_gone "${worker_pid}"
+}
+
+@test "tui_run_pty does not write the report through a symlink" {
+  skip_without_pty
+
+  echo "kept" >"${BATS_TEST_TMPDIR}/outside"
+  printf '#!/usr/bin/env bash\nln -s "%s" "%s"\necho done\n' "${BATS_TEST_TMPDIR}/outside" "${BATS_TEST_TMPDIR}/bats-helpers-tui.report" >"${BATS_TEST_TMPDIR}/script"
+  chmod +x "${BATS_TEST_TMPDIR}/script"
+  export SCRIPT_FILE="${BATS_TEST_TMPDIR}/script"
+
+  tui_run_pty
+
+  assert_output "done"
+  assert_equal "kept" "$(cat "${BATS_TEST_TMPDIR}/outside")"
+  assert_symlink_not_exists "${BATS_TEST_TMPDIR}/bats-helpers-tui.report"
 }
 
 @test "tui_run_pty with a report that is not valid" {

@@ -473,6 +473,20 @@ bats_require_minimum_version 1.13.0
   assert_equal "testvalue" "${actual}"
 }
 
+@test "mock_get_call_env keeps a rewritten record out of the test shell" {
+  mock_curl="$(mock_command "curl")"
+  curl example.com
+
+  # shellcheck disable=SC2034
+  local unexported="private"
+  # shellcheck disable=SC2016
+  echo 'MOCK_TEST_VAR="[${unexported-}]"' >"${mock_curl}.env.1"
+
+  mock_get_call_env "${mock_curl}" "MOCK_TEST_VAR" 1 >"${BATS_TEST_TMPDIR}/value"
+  assert_equal "[]" "$(cat "${BATS_TEST_TMPDIR}/value")"
+  assert_variable_not_set "MOCK_TEST_VAR"
+}
+
 @test "mock_get_call_env when not called enough times" {
   mock_curl="$(mock_command "curl")"
 
@@ -3940,4 +3954,52 @@ $(mock_log_suggest "calls")"
 
   assert_failure
   assert_output_contains "Set BATS_HELPERS_MOCK_TMPDIR to a writable directory"
+}
+
+@test "A mock counter that is not a number is rejected and not evaluated" {
+  local mock
+  mock="$(mock_command "example")"
+  local spec
+  spec="$(mock_spec_add "${mock}")"
+  mock_spec_arg "${spec}" 1 equals "one"
+  mock_spec_env "${spec}" "EXAMPLE" equals "one"
+
+  local marker="${BATS_TEST_TMPDIR}/evaluated"
+  local expression="a[\$(touch ${marker})0]"
+
+  declare -a cases=(
+    "${mock}.spec_num" "mock_verify ${mock}"
+    "${mock}.spec_num" "mock_spec_add ${mock}"
+    "${mock}.spec_num" "example one"
+    "${mock}.call_num" "mock_verify ${mock}"
+    "${mock}.call_num" "mock_get_call_args ${mock}"
+    "${mock}.call_num" "example one"
+    "${spec}.arg_num" "mock_spec_arg ${spec} 2 present"
+    "${spec}.arg_num" "example one"
+    "${spec}.env_num" "mock_spec_env ${spec} OTHER present"
+    "${BATS_HELPERS_MOCK_TMPDIR:-$(_mock_resolve_tmp)}/mock.$$.index" "mock_create"
+  )
+
+  assert_counter_rejected() {
+    local file="${1}"
+    local -a command=()
+    read -ra command <<<"${2}"
+
+    local saved
+    saved="$(cat "${file}")"
+    printf '%s' "${expression}" >"${file}"
+
+    run "${command[@]}"
+    assert_failure
+    assert_output_contains "Mock counter '"
+    assert_output_contains "' does not hold a number."
+    assert_file_not_exists "${marker}"
+
+    printf '%s' "${saved}" >"${file}"
+  }
+
+  local i
+  for ((i = 0; i < ${#cases[@]}; i += 2)); do
+    assert_counter_rejected "${cases[i]}" "${cases[i + 1]}"
+  done
 }

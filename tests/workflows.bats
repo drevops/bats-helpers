@@ -76,6 +76,7 @@ prepare_npm_publish() {
 # Arguments:
 #   1. before: Names of the draft's assets before the upload.
 #   2. after: Names of the draft's assets after the upload.
+#   3. notes: Notes that GitHub generates because there is no draft. Optional.
 ##
 prepare_release_publish() {
   mkdir -p "${BATS_TEST_TMPDIR}/work/.release"
@@ -88,11 +89,13 @@ prepare_release_publish() {
   export RUNNER_TEMP="${BATS_TEST_TMPDIR}"
   export ASSETS_BEFORE="${1}"
   export ASSETS_AFTER="${2}"
+  export NOTES="${3-}"
 
   # shellcheck disable=SC2016
   mock_set_side_effect "$(mock_command "gh")" '
     case "$*" in
-      *"--json isDraft"*) echo "draft" ;;
+      *"--json isDraft"*) [ -z "${NOTES}" ] || exit 1; echo "draft" ;;
+      *"--json body"*) printf "%s\n" "${NOTES}" ;;
       *"--json assets"*)
         if [ -f "${RUNNER_TEMP}/uploaded" ]; then
           printf "%s\n" "${ASSETS_AFTER}"
@@ -101,7 +104,7 @@ prepare_release_publish() {
         fi
         ;;
       "release upload "*) touch "${RUNNER_TEMP}/uploaded" ;;
-      *"/commits/"*) echo "${GITHUB_SHA}" ;;
+      *"/commits/tags/${TAG} "*) echo "${GITHUB_SHA}" ;;
     esac
   '
 }
@@ -281,6 +284,52 @@ prepare_release_publish() {
   assert_output_contains_case "gh 'release' 'delete-asset' '1.2.3' 'other file.zip' '--yes'"
   assert_output_not_contains_case "'delete-asset' '1.2.3' 'example.tgz'"
   assert_output_contains_case "'--draft=false'"
+}
+
+@test "Publish the release escapes the titles in generated notes" {
+  # shellcheck disable=SC2016
+  prepare_release_publish "" $'example.tgz\nexample.sha256' '## Changes
+* Fixed [a](b.c) by @x in <y> & `z`\ by @author[bot] in https://github.com/example/example/pull/1
+
+**Full Changelog**: https://github.com/example/example/compare/1.2.2...1.2.3'
+
+  workflow_step_run "release-nodejs.yml" "Publish the release"
+  assert_success
+
+  # shellcheck disable=SC2016
+  assert_equal '## Changes
+* Fixed \[a](b\.c) by \@x in \<y> \& \`z\`\\ by @author[bot] in https://github.com/example/example/pull/1
+
+**Full Changelog**: https://github.com/example/example/compare/1.2.2...1.2.3' "$(cat "${BATS_TEST_TMPDIR}/notes.md")"
+}
+
+@test "Publish the release waits a limited time and only for runs of a push" {
+  local job
+  job="$(workflow_job "release-nodejs.yml" "publish")"
+
+  assert_string_matches_case "${job}" $'\n    timeout-minutes: [0-9]+\n'
+  assert_string_contains_case "${job}" "gh run list --workflow draft-release-notes.yml --event push "
+  assert_string_contains_case "${job}" "timeout 600 gh run watch "
+}
+
+@test "The release looks its tag up as a tag" {
+  export GH_REPO="example/example"
+  export TAG="1.2.3"
+  export GITHUB_SHA="abc123"
+
+  # shellcheck disable=SC2016
+  mock_set_side_effect "$(mock_command "gh")" '
+    case "$*" in
+      *"/commits/tags/${TAG} "*) echo "abc123" ;;
+      *) echo "branch" ;;
+    esac
+  '
+
+  # The build job has a step of the same name before this one.
+  workflow_job "release-nodejs.yml" "publish" >"${BATS_TEST_TMPDIR}/publish.yml"
+  WORKFLOWS_DIR="${BATS_TEST_TMPDIR}"
+  workflow_step_run "publish.yml" "Check release tag"
+  assert_success
 }
 
 @test "Publish the release stops when the draft holds another asset" {

@@ -17,6 +17,7 @@ whole seconds. It is not written when the terminal
 could not be used.
 """
 
+import contextlib
 import fcntl
 import os
 import pty
@@ -252,7 +253,11 @@ def main(arguments):
     sys.stdout.buffer.write(terminal.contents())
     sys.stdout.buffer.flush()
 
-    with open(report, "w") as file:
+    # The script can create a file or a symlink at the path of the report.
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(report)
+
+    with open(report, "x") as file:
         answered = script.answered(terminal)
         values = (state, script.matched, answered, elapsed)
         file.write("%s\n%d\n%d\n%d\n" % values)

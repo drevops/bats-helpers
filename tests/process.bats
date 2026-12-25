@@ -356,6 +356,20 @@ output  : ready
 --"
 }
 
+@test "The status of a process is not written through a symlink" {
+  local dir="${BATS_TEST_TMPDIR}/bats-helpers-process/job"
+  echo "kept" >"${BATS_TEST_TMPDIR}/outside"
+
+  # shellcheck disable=SC2016 # The process expands the arguments.
+  process_start job bash -c 'ln -s "$1" "$2/status"; ln -s "$1" "$2/ended"; echo ready; sleep 0.3; exit 3' bash "${BATS_TEST_TMPDIR}/outside" "${dir}"
+  process_wait_matches job "ready"
+  process_wait_exit() { [ ! -L "${dir}/status" ] && process_status job; }
+  retry_run 50 0.1 process_wait_exit
+
+  assert_equal 3 "$(process_status job)"
+  assert_equal "kept" "$(cat "${BATS_TEST_TMPDIR}/outside")"
+}
+
 @test "_process_signal without a process group" {
   local dir="${BATS_TEST_TMPDIR}/ungrouped"
   mkdir "${dir}"

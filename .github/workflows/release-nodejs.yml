@@ -103,6 +103,7 @@ jobs:
     name: Publish Node.js release
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     # The signing key is a secret of this environment, so its protection rules
     # apply before the job can read the key.
@@ -132,7 +133,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          # Without the 'tags/' prefix, the name can also match a branch.
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
             exit 1
@@ -252,8 +254,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           # A running Release Drafter sets its draft's tag back to its own guess.
-          for run in $(gh run list --workflow draft-release-notes.yml --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null || true); do
-            gh run watch "${run}" > /dev/null || true
+          # A pull request can run its own version of that workflow, so only the
+          # runs of a push count.
+          for run in $(gh run list --workflow draft-release-notes.yml --event push --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null || true); do
+            timeout 600 gh run watch "${run}" > /dev/null || true
           done
 
           state="$(gh release view "${TAG}" --json isDraft --jq 'if .isDraft then "draft" else "published" end' || echo 'none')"
@@ -267,6 +271,7 @@ jobs:
           # can differ from the pushed tag. A draft whose tag exists already
           # belongs to another release.
           draft=''
+          generated='false'
           if [ "${state}" = 'none' ]; then
             for candidate in $(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'); do
               if ! gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" > /dev/null 2>&1; then
@@ -280,6 +285,7 @@ jobs:
             gh release edit "${draft}" --tag "${TAG}" --title "${TAG}"
           elif [ "${state}" = 'none' ]; then
             gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
+            generated='true'
           fi
 
           prerelease='false'
@@ -317,11 +323,27 @@ jobs:
           if [ -n "${draft}" ]; then
             notes="${notes//...${draft}/...${TAG}}"
           fi
+
+          # GitHub copies the titles of pull requests unchanged, so they get the
+          # escapes that '.github/release-drafter.yml' lists.
+          if [ "${generated}" = 'true' ]; then
+            pattern='^\* (.*) by @([^ ]+) in (https://[^ ]+)$'
+            escaped=''
+            while IFS= read -r line; do
+              line="${line%$'\r'}"
+              if [[ "${line}" =~ ${pattern} ]]; then
+                title="$(printf '%s\n' "${BASH_REMATCH[1]}" | sed 's/[\<*_&[@`:.]/\\&/g')"
+                line="* ${title} by @${BASH_REMATCH[2]} in ${BASH_REMATCH[3]}"
+              fi
+              escaped+="${line}"$'\n'
+            done <<< "${notes}"
+            notes="${escaped%$'\n'}"
+          fi
           printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
 
           # npm and Release Drafter run since the last check, and the tag can
           # move meanwhile.
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
             exit 1

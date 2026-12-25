@@ -186,7 +186,7 @@ mock_create() {
   BATS_HELPERS_MOCK_TMPDIR="$(_mock_resolve_tmp)" || return 1
 
   local index
-  index="$(_mock_next_index "${BATS_HELPERS_MOCK_TMPDIR}")"
+  index="$(_mock_next_index "${BATS_HELPERS_MOCK_TMPDIR}")" || return 1
 
   local mock="${BATS_HELPERS_MOCK_TMPDIR}/mock.$$.${index}"
 
@@ -248,11 +248,43 @@ _mock_next_index() {
   local counter="${dir}/mock.$$.index"
 
   local index=0
-  [ -e "${counter}" ] && index="$(cat "${counter}")"
+  if [ -e "${counter}" ]; then
+    index="$(_mock_counter_read "${counter}")" || return 1
+  fi
 
   echo -n "$((index + 1))" >"${counter}"
 
   printf '%s\n' "${index}"
+}
+
+##
+# Reads a counter from its file.
+#
+# The code under test can write the file, and Bash evaluates a value in an
+# arithmetic expression, so only a number is accepted.
+#
+# Runs inside the mock's own process, so it must not call 'flunk'.
+#
+# Arguments:
+#   1. file: Path to the file.
+#
+# Outputs:
+#   STDOUT: The number.
+#   STDERR: An error when the file holds anything else.
+##
+_mock_counter_read() {
+  local value
+  value="$(cat "${1}")" || return 1
+
+  # A leading zero would make the number octal.
+  case "${value}" in
+    '' | *[!0-9]* | 0?*)
+      echo "Mock counter '${1}' does not hold a number." >&2
+      return 1
+      ;;
+  esac
+
+  printf '%s\n' "${value}"
 }
 
 ##
@@ -292,7 +324,8 @@ umask 077
 
 # An assignment to an exported name replaces the caller's value, so only
 # prefixed names are assigned until the environment is recorded.
-_mock_call_num="\$(( \$(cat ${mock_quoted}.call_num) + 1 ))"
+_mock_call_num="\$(_mock_counter_read ${mock_quoted}.call_num)"
+_mock_call_num="\$((_mock_call_num + 1))"
 echo "\${_mock_call_num}" > ${mock_quoted}.call_num
 
 for _mock_var in \$(compgen -e); do
@@ -780,7 +813,9 @@ mock_spec_add() {
   fi
 
   local spec_num=0
-  [ -e "${mock}.spec_num" ] && spec_num="$(cat "${mock}.spec_num")"
+  if [ -e "${mock}.spec_num" ]; then
+    spec_num="$(_mock_counter_read "${mock}.spec_num")" || return 1
+  fi
 
   spec_num=$((spec_num + 1))
   echo -n "${spec_num}" >"${mock}.spec_num"
@@ -828,7 +863,7 @@ mock_spec_arg() {
   _mock_spec_validate_matcher "${@:3}" || return 1
 
   local arg_num
-  arg_num="$(cat "${spec}.arg_num")"
+  arg_num="$(_mock_counter_read "${spec}.arg_num")" || return 1
 
   # With 2 constraints on 1 position, the result would depend on which one is
   # checked first.
@@ -886,7 +921,7 @@ mock_spec_env() {
   _mock_spec_validate_matcher "${@:3}" || return 1
 
   local env_num
-  env_num="$(cat "${spec}.env_num")"
+  env_num="$(_mock_counter_read "${spec}.env_num")" || return 1
 
   local i
   for ((i = 1; i <= env_num; i++)); do
@@ -1123,7 +1158,7 @@ _mock_match_index() {
   [ -e "${mock}.spec_num" ] || return 1
 
   local spec_num
-  spec_num="$(cat "${mock}.spec_num")"
+  spec_num="$(_mock_counter_read "${mock}.spec_num")" || return 1
 
   local i
   for ((i = 1; i <= spec_num; i++)); do
@@ -1151,7 +1186,7 @@ _mock_match_hit() {
   local spec="${mock}.spec.${index}"
 
   local hits
-  hits="$(cat "${spec}.hits")"
+  hits="$(_mock_counter_read "${spec}.hits")" || return 1
 
   echo -n "$((hits + 1))" >"${spec}.hits"
 }
@@ -1178,7 +1213,7 @@ _mock_spec_matches() {
   fi
 
   local arg_num
-  arg_num="$(cat "${spec}.arg_num")"
+  arg_num="$(_mock_counter_read "${spec}.arg_num")" || return 1
 
   local i
   local position
@@ -1228,7 +1263,7 @@ _mock_spec_env_matches() {
   local env_file="${2}"
 
   local env_num
-  env_num="$(cat "${spec}.env_num")"
+  env_num="$(_mock_counter_read "${spec}.env_num")" || return 1
 
   local i
   local name
@@ -1434,7 +1469,7 @@ _mock_spec_describe() {
   local description=""
 
   local arg_num
-  arg_num="$(cat "${spec}.arg_num")"
+  arg_num="$(_mock_counter_read "${spec}.arg_num")" || return 1
 
   local i
   local position
@@ -1463,7 +1498,7 @@ _mock_spec_describe() {
   fi
 
   local env_num
-  env_num="$(cat "${spec}.env_num")"
+  env_num="$(_mock_counter_read "${spec}.env_num")" || return 1
 
   local name
 
@@ -1521,7 +1556,7 @@ _mock_spec_describe_all() {
   [ -e "${mock}.spec_num" ] || return 0
 
   local spec_num
-  spec_num="$(cat "${mock}.spec_num")"
+  spec_num="$(_mock_counter_read "${mock}.spec_num")" || return 0
 
   local i
   for ((i = 1; i <= spec_num; i++)); do
@@ -3025,10 +3060,11 @@ mock_get_call_env() {
   local n
   n="$(_mock_resolve_n "${mock}" "${3-}")" || return 1
 
-  source "${mock}.env.${n}"
-
-  # The record can declare a variable called 'var'.
-  printf '%s\n' "${!2}"
+  # The code under test can rewrite the record, so it runs in a process that
+  # holds no unexported variable of the test. The record can declare any name,
+  # so the script uses only positional parameters.
+  # shellcheck disable=SC2016 # The inner shell expands the variables.
+  "${BASH}" -c 'source "${1}"; printf "%s\n" "${!2}"' bash "${mock}.env.${n}" "${2}"
 }
 
 ##
@@ -3143,7 +3179,7 @@ _mock_resolve_n() {
   local mock="${1?'Mock must be specified'}"
 
   local call_num
-  call_num="$(cat "${mock}.call_num")"
+  call_num="$(_mock_counter_read "${mock}.call_num")" || return 1
 
   local n="${2:-${call_num}}"
   [ "${n}" -eq 0 ] && n=1
@@ -3523,7 +3559,10 @@ _mock_verify_mock() {
   fi
 
   local call_num
-  call_num="$(cat "${mock}.call_num")"
+  if ! call_num="$(_mock_counter_read "${mock}.call_num" 2>&1)"; then
+    echo "${call_num}"
+    return 0
+  fi
 
   if [ -e "${mock}.expect_ordinal" ]; then
     local ordinal
@@ -3536,7 +3575,10 @@ _mock_verify_mock() {
   [ -e "${mock}.spec_num" ] || return 0
 
   local spec_num
-  spec_num="$(cat "${mock}.spec_num")"
+  if ! spec_num="$(_mock_counter_read "${mock}.spec_num" 2>&1)"; then
+    echo "${spec_num}"
+    return 0
+  fi
 
   local i
   for ((i = 1; i <= spec_num; i++)); do

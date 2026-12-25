@@ -97,6 +97,7 @@ The workflow publishes through npm [trusted publishing](https://docs.npmjs.com/t
 2. On [npmjs.com](https://www.npmjs.com/), open the package's **Settings** and add a trusted publisher for **GitHub Actions**. Enter the repository's owner and name, `release-nodejs.yml` as the workflow filename and `release` as the environment name. npm then accepts only a job that runs in the protected `release` environment.
 3. Under **Allowed actions**, allow direct publishing with `npm publish`. The workflow runs `npm publish`, and a new trusted publisher allows only `npm stage publish` by default.
 4. Delete any `NPM_TOKEN` secret under **Settings > Secrets and variables > Actions**. The workflow reads no npm token.
+5. On npmjs.com, revoke every access token that can publish the package. Then set **Publishing access** in the package's **Settings** to the option that disallows tokens. Deleting the secret in step 4 doesn't revoke the token.
 
 ## Release a version
 
@@ -107,8 +108,7 @@ A release of this project starts on your machine, with `npm version`. Follow 2 r
 
 Before the first release, set up [release signing](#release-signing). To release a version:
 
-1. Optional: On the repository's **Releases** page, open the draft release and edit its notes. Edit only the notes, because `Release Node.js` removes files attached to the draft.
-2. On an up-to-date `main` with no uncommitted changes, set the version:
+1. On an up-to-date `main` with no uncommitted changes, set the version:
 
    ```bash
    npm version 1.2.3
@@ -116,14 +116,16 @@ Before the first release, set up [release signing](#release-signing). To release
 
    `npm version` sets the version in `package.json`, commits the change and tags the commit `1.2.3`. The project's `.npmrc` sets the commit message to `Released 1.2.3.` and drops the `v` from the tag.
 
-3. Push the commit and the tag:
+2. Push the commit and the tag:
 
    ```bash
    git push origin main --follow-tags
    ```
 
-4. On the **Actions** tab, open each release workflow's run for the tag. Approve each run that shows **Review deployments**: click it, select `release` and click **Approve and deploy**.
-5. Confirm that every run passes and that everything in [What a release publishes](#what-a-release-publishes) is published. Re-run a canceled or failed run from the **Actions** tab.
+3. On the **Actions** tab, wait until every `Draft release notes` run finishes. Each run writes the notes again, so an edit made before then is lost.
+4. On the repository's **Releases** page, read the notes of the draft release and edit them if needed. Edit only the notes, because `Release Node.js` removes files attached to the draft.
+5. On the **Actions** tab, open each release workflow's run for the tag. Approve each run that shows **Review deployments**: click it, select `release` and click **Approve and deploy**.
+6. Confirm that every run passes and that everything in [What a release publishes](#what-a-release-publishes) is published. Re-run a canceled or failed run from the **Actions** tab.
 
 To release a pre-release, set a version with a suffix, such as `npm version 1.2.3-rc.1`. `Release Node.js` publishes it under the `next` npm dist-tag and marks its GitHub release as a pre-release.
 

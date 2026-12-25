@@ -56,7 +56,6 @@ process_start() {
   cleanup_register process_stop "${name}" || return 1
 
   : >"${dir}/output"
-  : >"${dir}/group"
 
   # The supervisor holds the substitution open until it has recorded the process
   # group, so a caller can stop the process as soon as this returns.
@@ -276,7 +275,7 @@ _process_supervise() {
   local pid="$!"
   set +m
 
-  printf '%s\n' "${pid}" >"${dir}/group"
+  _process_record "${dir}/group" "${pid}"
 
   # Closing STDOUT is what releases 'process_start'.
   exec >/dev/null 2>&1
@@ -284,11 +283,46 @@ _process_supervise() {
   local exit_status=0
   wait "${pid}" || exit_status="$?"
 
-  # The system can reuse the number of an empty group, so it is dropped before
-  # anything can signal it.
-  kill -0 -- "-${pid}" || : >"${dir}/group"
+  # The system can reuse the number of an empty group, so the group is marked
+  # as ended before anything can signal it.
+  kill -0 -- "-${pid}" || _process_record "${dir}/ended" ""
 
-  printf '%s\n' "${exit_status}" >"${dir}/status"
+  _process_record "${dir}/status" "${exit_status}"
+}
+
+##
+# Writes a state file of a process.
+#
+# The process can create files and symlinks in its state directory, so the file
+# is always created anew and never written through a symlink.
+#
+# Arguments:
+#   1. file: Path to the file.
+#   2. value: Value to write.
+##
+_process_record() {
+  # A test can mock 'rm', so it runs only when there is something to remove.
+  if [ -e "${1}" ] || [ -L "${1}" ]; then
+    rm -rf "${1}"
+  fi
+
+  (set -C && printf '%s\n' "${2}" >"${1}")
+}
+
+##
+# Prints the process group of a process, or nothing when the group has ended.
+#
+# Arguments:
+#   1. dir: State directory of the process.
+#
+# Outputs:
+#   STDOUT: Number of the process group.
+##
+_process_read_group() {
+  [ ! -e "${1}/ended" ] || return 0
+  [ -e "${1}/group" ] || return 0
+
+  cat "${1}/group"
 }
 
 ##
@@ -304,7 +338,7 @@ _process_is_stopped() {
   [ -s "${1}/status" ] || return 1
 
   local group
-  group="$(cat "${1}/group")"
+  group="$(_process_read_group "${1}")"
 
   [ -n "${group}" ] || return 0
 
@@ -320,7 +354,7 @@ _process_is_stopped() {
 ##
 _process_signal() {
   local group
-  group="$(cat "${1}/group")"
+  group="$(_process_read_group "${1}")"
 
   [ -n "${group}" ] || return 0
 
