@@ -76,12 +76,12 @@ To verify a package tarball downloaded from a release:
 
    `gpgv` trusts only the key in `release-key.gpg`, so a signature by any other key fails.
 
-4. Check the build attestation with [GitHub CLI](https://cli.github.com/):
+4. Check the build attestation with [GitHub CLI](https://cli.github.com/). It passes only for a file that the release workflow built from the release's tag:
 
    ```bash
-   gh attestation verify drevops-bats-helpers-TAG.tgz --repo drevops/bats-helpers
+   gh attestation verify drevops-bats-helpers-TAG.tgz --repo drevops/bats-helpers --cert-identity-regex '^https://github\.com/(?i:drevops/bats-helpers)/\.github/workflows/release-nodejs\.yml@refs/tags/\QTAG\E$'
    ```
 
    To check it offline, download `bats-helpers-nodejs-TAG.intoto.jsonl` from the release and save the trust roots with `gh attestation trusted-root > trusted_root.jsonl` while still online. Then add `--bundle bats-helpers-nodejs-TAG.intoto.jsonl --custom-trusted-root trusted_root.jsonl` to the command.
 
-Replace `TAG` with the release's tag. To check the package that npm installed, run `npm audit signatures` in a project that depends on it.
+Replace `TAG` with the release's tag. The attestation names the repository with its exact case, so `(?i:...)` matches the repository in any case. `\Q...\E` matches the tag literally. To check the package that npm installed, run `npm audit signatures` in a project that depends on it.

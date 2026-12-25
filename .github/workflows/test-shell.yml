@@ -86,12 +86,13 @@ jobs:
 
       # The coverage leg is 'ubuntu-24.04': the 'ubuntu-latest' 26.04 image
       # can't install the packages that build kcov.
+      # kcov v44, pinned by commit because a tag can move.
       - name: Install Kcov
         run: |
-          KCOV_VERSION=v44 && \
+          KCOV_COMMIT=d58aaa2e4d1e7448a138fb86504f21001d9294f6 && \
           sudo apt update && sudo apt install -y binutils-dev build-essential cmake git libcurl4-openssl-dev libdw-dev libiberty-dev libssl-dev python3 zlib1g-dev && \
           git clone https://github.com/SimonKagstrom/kcov.git "${RUNNER_TEMP}/kcov" && \
-          cd "${RUNNER_TEMP}/kcov" && git checkout ${KCOV_VERSION} && mkdir build && cd build && \
+          cd "${RUNNER_TEMP}/kcov" && git checkout "${KCOV_COMMIT}" && mkdir build && cd build && \
           cmake .. && make && sudo make install && \
           kcov --version
         if: matrix.os == 'ubuntu-24.04' && matrix.deps == 'normal'
@@ -141,7 +142,7 @@ jobs:
 
       - name: Upload coverage report to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: ${{ env.CODECOV_TOKEN != '' && matrix.os == 'ubuntu-24.04' && matrix.deps == 'normal' }}
+        if: ${{ env.CODECOV_TOKEN != '' && matrix.os == 'ubuntu-24.04' && matrix.deps == 'normal' && !github.event.pull_request.head.repo.fork }}
         with:
           directory: .logs/.coverage-html
           fail_ci_if_error: true
