@@ -2,7 +2,7 @@
 
 The name of an assertion says how it reads the needle, which is the text to look for, and whether case matters. To change the match mode, pick another assertion.
 
-The modes apply to every assertion family. The matching code is in [`src/assert.string.bash`](../src/assert.string.bash).
+The modes apply to the string, output, standard error, line, file and directory assertions. The matching code is in [`src/assert.string.bash`](../src/assert.string.bash).
 
 The verb says **how the needle is read**:
 
@@ -30,7 +30,7 @@ assert_string_starts_with_case    "${line}" "WARNING"
 assert_file_not_matches_case      "${log}" 'FATAL'
 ```
 
-`string`, `output`, `stderr` and `file` each have these 12 names for `contains`, `matches` and `matches_format`. The prefix and suffix assertions exist for `string` only. A needle that looks like an option needs no escaping:
+`string`, `output`, `stderr` and `file` each have these 12 names for `contains`, `matches` and `matches_format`. The [line assertions](assertions-line.md) have them too, with an index or a count. The [directory assertions](assertions-file.md#searching-a-directory) have `contains_string` and `matches`. The prefix and suffix assertions exist for `string` only. A needle that looks like an option needs no escaping:
 
 ```bash
 assert_output_contains "usage: --verbose enables logging"
@@ -47,7 +47,7 @@ assert_output_contains "usage: --verbose enables logging"
 | `%s`        | A run of non-whitespace characters        |
 | `%%`        | A literal `%`                             |
 
-Everything outside a placeholder is literal and needs no escaping:
+A `%` before any other character is an error, so write a literal one as `%%`. All other text is literal. A format string can match any part of the value:
 
 ```bash
 assert_output_matches_format "Deleted %d files in %fs"
@@ -83,7 +83,7 @@ assert_output_contains $'\r'
 assert_output_not_contains $'\r'
 ```
 
-The equality assertions compare bytes, so a CRLF value doesn't equal its LF counterpart. That covers `assert_equal`, `assert_output`, `assert_stderr`, `assert_line`, `assert_any_line`, the file and directory equality assertions, the snapshot and template assertions and the `equals` mock matcher.
+The equality assertions compare bytes, so a CRLF value doesn't equal its LF counterpart. That covers `assert_equal`, `assert_output`, `assert_stderr`, `assert_line`, `assert_any_line`, the file and directory equality assertions, the snapshot and template assertions and the `equals` mock matcher. The `_ignore_spaces` file assertions are the exception, because they treat a carriage return at the end of a line as whitespace.
 
 ## Failures
 

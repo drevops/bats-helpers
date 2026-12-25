@@ -30,15 +30,16 @@ Call `script_load_functions` directly. Under `run` or inside `$(...)`, the funct
 
 `script_load_functions` loads only the functions you name. Your test provides everything else they use:
 
-- **Other functions.** Name them in the same call, or define a replacement in the test. [`mock_function`](mocking.md#mocking-functions) replaces a function that is already defined.
+- **Other functions.** Name them in the same call, or define a replacement in the test. To mock one, define an empty function of that name in the test and pass the name to [`mock_function`](mocking.md#mocking-functions). `mock_function` refuses a function that `script_load_functions` loaded.
 - **Global variables.** Set the ones that the script sets outside the function.
 - **Shell options.** Set the ones that the function relies on. For example, `set -o pipefail` at the top of the script has no effect in your test.
 
 ```bash
 @test "Deploy sends a notification" {
-  script_load_functions "./deploy.sh" deploy notify
+  script_load_functions "./deploy.sh" deploy
   DEPLOY_ENV="staging"
 
+  notify() { :; }
   local mock_notify
   mock_function "notify" mock_notify
 

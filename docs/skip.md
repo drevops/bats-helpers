@@ -47,7 +47,7 @@ In the [mock sandbox](mocking.md#sandbox-mode), the helper searches the `PATH` f
 
 ## Platforms
 
-The platform names are `linux`, `macos` and `windows`. Windows means Git Bash, MSYS2 or Cygwin, and Windows Subsystem for Linux (WSL) is `linux`. Any other name fails the test, so a typo can't hide it.
+The platform names are `linux`, `macos` and `windows`. Git Bash, MSYS2 and Cygwin are `windows`. Windows Subsystem for Linux (WSL) is `linux`. Any other name fails the test, so a typo can't hide it.
 
 The skip reason names the current platform:
 

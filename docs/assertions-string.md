@@ -9,22 +9,22 @@ Source: [`src/assert.string.bash`](../src/assert.string.bash)
 | Function Name                   | Description                                               |
 |---------------------------------|-----------------------------------------------------------|
 | `assert_empty`                  | Asserts that a string is empty                            |
-| `assert_not_empty`              | Asserts that a string is not empty                        |
-| `assert_equal`                  | Asserts that two strings are equal                        |
+| `assert_not_empty`              | Asserts that a string isn't empty                        |
+| `assert_equal`                  | Asserts that 2 strings are equal                        |
 | `assert_string_contains`        | Asserts that a string contains a given substring          |
-| `assert_string_not_contains`    | Asserts that a string does not contain a substring        |
+| `assert_string_not_contains`    | Asserts that a string doesn't contain a substring        |
 | `assert_string_starts_with`     | Asserts that a string starts with a substring             |
-| `assert_string_not_starts_with` | Asserts that a string does not start with a substring     |
+| `assert_string_not_starts_with` | Asserts that a string doesn't start with a substring     |
 | `assert_string_ends_with`       | Asserts that a string ends with a substring               |
-| `assert_string_not_ends_with`   | Asserts that a string does not end with a substring       |
+| `assert_string_not_ends_with`   | Asserts that a string doesn't end with a substring       |
 | `assert_string_matches`         | Asserts that a string matches a regular expression        |
-| `assert_string_not_matches`     | Asserts that a string does not match a regular expression |
+| `assert_string_not_matches`     | Asserts that a string doesn't match a regular expression |
 | `assert_string_matches_format`     | Asserts that a string matches a format string          |
-| `assert_string_not_matches_format` | Asserts that a string does not match a format string   |
+| `assert_string_not_matches_format` | Asserts that a string doesn't match a format string   |
 
 Every `assert_string_*` assertion has a `_case` twin that matches case-sensitively, such as `assert_string_contains_case`. `assert_empty`, `assert_not_empty` and `assert_equal` compare exactly and have no twin. See [Match modes](match-modes.md).
 
-Every `contains` assertion takes the container first and the string to look for second:
+`assert_equal` takes the expected string first and the actual string second. The string, file and directory `contains` assertions take the container first and the string to look for second:
 
 ```bash
 assert_string_contains "some needle in a haystack" "needle"
@@ -41,7 +41,15 @@ assert_dir_contains_string "${dir}" "needle"
 | `string_match`           | Reports whether a needle matches a haystack, without asserting on it |
 | `string_format_to_regex` | Translates a format string into an extended regular expression       |
 
-`string_match` makes the same comparison as an assertion, but returns its result without a failure report. Call it in a condition, because a bare call that doesn't match still fails the test. Use `string_format_to_regex` to see what a format string expands to:
+`string_match` makes the same comparison as an assertion, but returns its result without a failure report. Call it in a condition, because a bare call that doesn't match still fails the test. Its arguments are:
+
+1. The haystack.
+2. The needle.
+3. The mode: `literal` or `regex`. For a format string, pass the result of `string_format_to_regex` as the needle and `regex` as the mode.
+4. The case sensitivity: `1` to match case, `0` to ignore it.
+5. The anchor: `anywhere`, `start` or `end`.
+
+The following example checks a prefix, then expands a format string:
 
 ```bash
 # Haystack, needle, mode, case sensitivity, anchor.

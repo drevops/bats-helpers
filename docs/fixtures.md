@@ -24,6 +24,8 @@ Source: [`src/fixture.bash`](../src/fixture.bash)
 export BATS_HELPERS_FIXTURE_EXPORT_CODEBASE_ENABLED=1
 ```
 
+The destination has to exist. The export needs `git` and `tar`, so allow both when the [mock sandbox](mocking.md#sandbox-mode) is enabled.
+
 The export runs the content filters of the repository, which are commands that its git configuration names. Use it only on a repository you trust.
 
 ## Fixture trees
@@ -57,7 +59,7 @@ FOO=bar
 FIXTURE
 ```
 
-`fixture_create_dir` creates the directory if needed and writes only the files the archive names. To start from an empty directory, call `fixture_prepare_dir` first:
+`fixture_create_dir` creates the directory if needed and writes only the files the archive names. To start from an empty directory, call `fixture_prepare_dir` first. Always pass it a directory, because without an argument it empties the current one:
 
 ```bash
 fixture_prepare_dir "${dir}"
@@ -113,6 +115,7 @@ The format has these limits:
 - **Text files only.** `fixture_dump_dir` fails on a file that holds a NUL byte.
 - **No file modes.** Check them with `assert_file_mode`.
 - **No symlinks.** Create them with `ln -s`. `fixture_dump_dir` leaves them out. `fixture_assert_dir` reports a symlink only when the archive names a file at that path.
+- **No empty directories.** `fixture_dump_dir` leaves them out and `fixture_assert_dir` ignores them.
 - **A trailing newline in every file.** `fixture_dump_dir` adds a missing one. `fixture_assert_dir` compares bytes, so a file without one is different.
 
 ## Git repositories
@@ -170,6 +173,6 @@ git -C "${clone}" push --quiet
 
 `fixture_create_repo` and `fixture_create_commit` ignore the git configuration of the machine they run on, along with `GIT_DIR` and similar variables that a git hook exports. The `git` that your test or the code under test runs still reads the global configuration. A developer's hooks, default branch or URL rewrites can then fail a test on 1 machine only. Call [`env_isolate`](environment.md#git) in `setup` to turn that configuration off for the whole file.
 
-Both functions refuse a directory whose `.git` is a symlink or belongs to a linked worktree, because the repository is somewhere else. They also refuse one that keeps its references in another directory. `fixture_create_commit` doesn't run the hooks, content filters or signing program that the repository configures, and doesn't download missing objects of a partial clone. They still run for the `git` commands of your test.
+Both functions refuse a directory whose `.git` is a symlink or belongs to a linked worktree, because the repository is somewhere else. They also refuse one that keeps its references in another directory or has a symlink in `.git` outside `hooks`. `fixture_create_commit` doesn't run the hooks, content filters or signing program that the repository configures, and doesn't download missing objects of a partial clone. Content filters are off only with git `2.31` or newer. All of these still run for the `git` commands of your test.
 
 Both functions run `git`, so they need it allowed when the [mock sandbox](mocking.md#sandbox-mode) is enabled.

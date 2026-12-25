@@ -1,6 +1,6 @@
 # Documentation
 
-Each page documents 1 module of the library and links its source file. [Match modes](match-modes.md) describes what every assertion family shares, so it belongs to no single module. The [API reference](../README.md#-api-reference) in the project README lists every public function, with links to its source file and its documentation.
+Each page documents 1 module of the library and links its source file. [Match modes](match-modes.md) describes what the assertions on text share, so it belongs to no single module. The [API reference](../README.md#-api-reference) in the project README lists every public function, with links to its source file and its documentation.
 
 Each variable is documented on the page of the feature that reads it.
 
@@ -12,13 +12,13 @@ Each variable is documented on the page of the feature that reads it.
 | [Line assertions](assertions-line.md)            | [`src/assert.line.bash`](../src/assert.line.bash)          | Individual lines of a captured stream, by index, by any line and by count |
 | [String assertions](assertions-string.md)        | [`src/assert.string.bash`](../src/assert.string.bash)      | Plain strings, and the string utilities behind the assertions      |
 | [Number assertions](assertions-number.md)        | [`src/assert.number.bash`](../src/assert.number.bash)      | Comparisons of integers and decimals with a bound, a range or a tolerance |
-| [Variable assertions](assertions-variable.md)    | [`src/assert.variable.bash`](../src/assert.variable.bash)  | Variables and arrays of the test shell, taken by name, and the variables a function leaks |
+| [Variable assertions](assertions-variable.md)    | [`src/assert.variable.bash`](../src/assert.variable.bash)  | Variables and arrays of the test shell, and the variables a function leaks |
 | [File assertions](assertions-file.md)            | [`src/assert.file.bash`](../src/assert.file.bash)          | Files, directories and symbolic links                              |
 | [Git assertions](assertions-git.md)              | [`src/assert.git.bash`](../src/assert.git.bash)            | Git repositories and the files they track                          |
 | [JSON assertions](assertions-json.md)            | [`src/assert.json.bash`](../src/assert.json.bash)          | JSON documents and the values at their paths                       |
 | [Snapshot assertions](assertions-snapshot.md)    | [`src/assert.snapshot.bash`](../src/assert.snapshot.bash)  | Values compared with files stored beside the test, and their update mode |
 | [Template assertions](assertions-template.md)    | [`src/assert.template.bash`](../src/assert.template.bash)  | Values compared with an expected block whose lines can carry patterns |
-| [Testing assertions](assertions-assertion.md)   | [`src/assert.assertion.bash`](../src/assert.assertion.bash) | Whether a custom assertion passes, fails, and with which message  |
+| [Testing assertions](assertions-assertion.md)   | [`src/assert.assertion.bash`](../src/assert.assertion.bash) | Whether a custom assertion passes or fails, and with which message  |
 | [Match modes](match-modes.md)                    | [`src/assert.string.bash`](../src/assert.string.bash)      | How a needle is read, and whether case matters                     |
 | [Failure reporting](failure-reporting.md)        | [`src/assert.base.bash`](../src/assert.base.bash)          | The shape of every failure report, and how to raise one            |
 
@@ -28,7 +28,7 @@ Each variable is documented on the page of the feature that reads it.
 |--------------------------------------------|--------------------------------------------------------|---------------------------------------------------------------|
 | [Mocking](mocking.md)                      | [`src/mock.bash`](../src/mock.bash)                    | Command and function mocking, the call log, argument specifications, strictness and sandbox mode |
 | [Step runner](steps.md)                    | [`src/steps.bash`](../src/steps.bash)                  | Sequences of mocked calls and output assertions               |
-| [Data provider](dataprovider.md)           | [`src/dataprovider.bash`](../src/dataprovider.bash)    | Running one function over many test cases                     |
+| [Data provider](dataprovider.md)           | [`src/dataprovider.bash`](../src/dataprovider.bash)    | Running 1 function over many test cases                     |
 | [Interactive scripts](tui.md)              | [`src/tui.bash`](../src/tui.bash)                      | Driving a script that asks questions                          |
 | [Retry](retry.md)                          | [`src/retry.bash`](../src/retry.bash)                  | Conditions that become true shortly                           |
 | [Background processes](processes.md)       | [`src/process.bash`](../src/process.bash)              | Processes that run beside a test                              |
@@ -45,7 +45,7 @@ Every variable the library provides has the `BATS_HELPERS_` prefix. `load.bash` 
 
 The variables that the library reads from elsewhere keep their own names:
 
-- [bats-core](https://bats-core.readthedocs.io/) documents `BATS_TEST_TMPDIR`, `BATS_TMPDIR`, `BATS_TEST_DIRNAME` and `BATS_VERBOSE_RUN`.
+- [bats-core](https://bats-core.readthedocs.io/) sets the other variables that start with `BATS_`, such as `BATS_TEST_TMPDIR` and `BATS_TEST_DIRNAME`.
 - `NO_COLOR` follows [its convention](https://no-color.org/): any non-empty value turns off the color of the diffs in failure reports.
 
 `STEPS`, `TEST_CASES` and `SCRIPT_FILE` have no prefix, because they hold test data. Declare them directly before the call that reads them.

@@ -94,7 +94,7 @@ A mismatch fails with a diff. Lines that match count as equal and appear as the 
 
 A line of the value that looks like a marker appears in its escaped form, ready to copy into the template.
 
-When more than about 100 lines differ, the assertion can stop aligning them. The report then has a note, and its diff can include lines that match a pattern.
+When the value is thousands of lines long or many lines differ, the assertion can stop aligning them. A few dozen differences spread over a few hundred lines can be enough. The report then has a note, and its diff can include lines that match a pattern.
 
 A pattern that can't be used is an error that names its line:
 

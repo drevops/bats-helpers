@@ -64,13 +64,7 @@ A success on the first attempt is silent. A later success writes a notice to fil
 Retried: 'curl' succeeded on attempt 4 of 20 after 1 seconds.
 ```
 
-The variables describe the last retry:
-
-| Variable                      | Description                                                          |
-|-------------------------------|----------------------------------------------------------------------|
-| `BATS_HELPERS_RETRY_ATTEMPTS` | Attempts made, which on success is the attempt that succeeded        |
-| `BATS_HELPERS_RETRY_OUTPUT`   | STDOUT and STDERR of the last attempt                                |
-| `BATS_HELPERS_RETRY_ELAPSED`  | Whole seconds spent                                                  |
+The variables that `retry_run` sets describe the last retry:
 
 ```bash
 retry_run 10 0.5 curl -sf "http://localhost:8080/health"

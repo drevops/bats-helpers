@@ -4,14 +4,20 @@ How the library reports a failure, and the 2 functions to report one from your o
 
 Source: [`src/assert.base.bash`](../src/assert.base.bash)
 
-| Function Name  | Description                                                    |
-|----------------|----------------------------------------------------------------|
-| `flunk`        | Fails the test with a message, its stack trace and stable paths |
-| `format_error` | Formats a failure report as a titled block of aligned rows      |
+| Function Name  | Description                                                     | Arguments                   |
+|----------------|-----------------------------------------------------------------|-----------------------------|
+| `flunk`        | Fails the test with a message, its stack trace and stable paths | `[message]`                 |
+| `format_error` | Formats a failure report as a titled block of aligned rows      | `title`, `[key value]...`   |
 
 | Variable                    | Read by        | Description                                                                                                        |
 |-----------------------------|----------------|--------------------------------------------------------------------------------------------------------------------|
 | `BATS_HELPERS_REPORT_COLOR` | `format_error` | `0` to never color a diff, `1` to color it whenever `diff` supports the flag. Unset or empty defers to `NO_COLOR`   |
+
+`format_error` prints the report and `flunk` reads it from STDIN, so pipe one into the other to fail the test:
+
+```bash
+format_error "Server is not running" "server" "${name}" | flunk
+```
 
 A helper reports a failure by writing a message to STDERR and returning a non-zero status. Helpers don't call `exit`, so you can combine them with `||`, use them in an `if` or capture the status with `run`:
 
@@ -78,13 +84,13 @@ context (4 lines):
 
 ## Control characters
 
-Captured output can hold escape sequences that move the cursor or clear the screen. Control characters in a reported value are shown in caret notation, so they stay visible and can't change how your terminal shows the failure: an escape reads `^[` and a carriage return reads `^M`. Newlines and tabs are kept as they are.
+Captured output can hold escape sequences that move the cursor or clear the screen. A report shows the control characters of a value in caret notation, so they can't change how your terminal shows the failure. An escape reads `^[` and a carriage return reads `^M`. Newlines and tabs are kept as they are.
 
 `flunk` does the same for a message passed as an argument. A message piped to it is printed unchanged.
 
 ## Diffs
 
-When an expected or an actual value spans lines, the report shows a unified diff of the 2:
+When a report has an `expected` and an `actual` row and either value spans lines, the report shows a unified diff of the 2:
 
 ```text
 -- Strings are not equal --

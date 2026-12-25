@@ -18,7 +18,7 @@ Source: [`src/cleanup.bash`](../src/cleanup.bash)
 
 | Function                | Description                                                           | Arguments              | Returns       |
 |-------------------------|-----------------------------------------------------------------------|------------------------|---------------|
-| `cleanup_register`      | Registers a command to run once the current test has finished         | `command`, `[args...]` | None          |
+| `cleanup_register`      | Registers a command to run after the current test has finished         | `command`, `[args...]` | None          |
 | `cleanup_run`           | Runs the registered commands in reverse order. Call from `teardown()` | None                   | None          |
 | `cleanup_registry_path` | Resolves the file the registry is stored in                           | None                   | Registry path |
 
@@ -97,4 +97,4 @@ Use `cleanup_registry_path` to resolve where the registry is stored:
 assert_file_not_exists "$(cleanup_registry_path)"
 ```
 
-`cleanup_run` empties the registry before it runs the commands, so a second call runs nothing.
+`cleanup_run` empties the registry before it runs the commands, so a second call runs only what the first call registered.

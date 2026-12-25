@@ -6,7 +6,7 @@ Source: [`src/assert.command.bash`](../src/assert.command.bash)
 
 ## Output
 
-Use these after running a command with `run`.
+Call these assertions after you run a command with `run`.
 
 | Function Name                       | Description                                          |
 |-------------------------------------|------------------------------------------------------|
@@ -14,13 +14,22 @@ Use these after running a command with `run`.
 | `assert_failure`                    | Asserts that a command fails                         |
 | `assert_output`                     | Asserts that a command outputs an exact string       |
 | `assert_output_contains`            | Asserts that output contains a substring             |
-| `assert_output_not_contains`        | Asserts that output does not contain a substring     |
+| `assert_output_not_contains`        | Asserts that output doesn't contain a substring     |
 | `assert_output_matches`             | Asserts that output matches a regular expression     |
-| `assert_output_not_matches`         | Asserts that output does not match a regular expression |
+| `assert_output_not_matches`         | Asserts that output doesn't match a regular expression |
 | `assert_output_matches_format`      | Asserts that output matches a format string          |
-| `assert_output_not_matches_format`  | Asserts that output does not match a format string   |
+| `assert_output_not_matches_format`  | Asserts that output doesn't match a format string   |
 
-The 6 `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively - `assert_output_contains_case`, `assert_output_not_matches_format_case` and so on. See [Match modes](match-modes.md).
+`assert_success` and `assert_failure` take the exact expected output as an optional argument. `assert_output` and the assertions listed after it take the text to compare with. Without an argument, they read that text from STDIN:
+
+```bash
+assert_output <<'OUTPUT'
+Reading config
+Done
+OUTPUT
+```
+
+The 6 `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively, such as `assert_output_contains_case`. See [Match modes](match-modes.md).
 
 ## Exit statuses
 
@@ -32,7 +41,7 @@ The 6 `contains`, `matches` and `matches_format` assertions each have a `_case` 
 | `assert_status_general_error`     | Asserts that a command exits with status `1`            |
 | `assert_status_command_not_found` | Asserts that a command exits with status `127`          |
 
-`assert_success` and `assert_failure` only tell zero from non-zero. Some tools exit with `2` for a usage error and with `1` for a runtime failure. To tell these apart, assert the status itself:
+`assert_success` and `assert_failure` only tell `0` from any other status. Some tools exit with `2` for a usage error and with `1` for a runtime failure. To tell these apart, assert the status itself:
 
 ```bash
 run ./script.sh --nonsense
@@ -70,7 +79,7 @@ The shell returns these statuses:
 
 - `126` for a command it found but couldn't run, named `command not executable`.
 - `127` for a command it couldn't find, named `command not found`.
-- Above `128` for a process that a signal ended. The signal name comes from the running platform.
+- Higher than `128` for a process that a signal ended. The signal name comes from the running platform.
 
 A program can also exit with such a status itself, so a signal name shows only what the number stands for.
 
@@ -103,7 +112,7 @@ status : 127 (command not found)
 --
 ```
 
-Use it for error-path tests, where a missing dependency or a crash would otherwise pass as the expected error. Keep `assert_failure` when any non-zero status is acceptable. A high status that matches no signal, such as `255`, passes. When the code under test exits with one of the rejected statuses on purpose, name it with `assert_failure_status`.
+Use it for error-path tests, where a missing dependency or a crash would otherwise pass as the expected error. Keep `assert_failure` when any status except `0` is acceptable. A high status that matches no signal, such as `255`, passes. When the code under test exits with one of the rejected statuses on purpose, name it with `assert_failure_status`.
 
 ## Standard error
 
@@ -111,13 +120,15 @@ Use it for error-path tests, where a missing dependency or a crash would otherwi
 |-------------------------------------|-------------------------------------------------------------|
 | `assert_stderr`                     | Asserts that a command writes an exact string to STDERR     |
 | `assert_stderr_contains`            | Asserts that STDERR contains a substring                    |
-| `assert_stderr_not_contains`        | Asserts that STDERR does not contain a substring            |
+| `assert_stderr_not_contains`        | Asserts that STDERR doesn't contain a substring            |
 | `assert_stderr_matches`             | Asserts that STDERR matches a regular expression            |
-| `assert_stderr_not_matches`         | Asserts that STDERR does not match a regular expression     |
+| `assert_stderr_not_matches`         | Asserts that STDERR doesn't match a regular expression     |
 | `assert_stderr_matches_format`      | Asserts that STDERR matches a format string                 |
-| `assert_stderr_not_matches_format`  | Asserts that STDERR does not match a format string          |
+| `assert_stderr_not_matches_format`  | Asserts that STDERR doesn't match a format string          |
 | `assert_stderr_empty`               | Asserts that a command wrote nothing to STDERR              |
 | `assert_stderr_captured`            | Asserts that STDERR was captured separately from the output |
+
+`assert_stderr` and the `contains`, `matches` and `matches_format` assertions also read the text from STDIN when you call them without an argument.
 
 The 6 `contains`, `matches` and `matches_format` assertions each have a `_case` twin that matches case-sensitively. See [Match modes](match-modes.md).
 
