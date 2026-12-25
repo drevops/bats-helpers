@@ -115,7 +115,7 @@ prepare_release_publish() {
   local file
 
   for file in "${WORKFLOWS_DIR}"/*.yml; do
-    assert_file_matches_case "${file}" $'\npermissions: {}\n'
+    assert_file_contains_case "${file}" $'\npermissions: {}\n'
   done
 }
 
