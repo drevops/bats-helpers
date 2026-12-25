@@ -97,9 +97,9 @@ cleanup_register() {
 # Only a line that the current test process or its subshells registered runs.
 # Any other line fails the cleanup.
 #
-# The registry is drained before the commands run, so a second call runs
-# nothing and a command that registers another one does not re-enter this
-# function.
+# The registry is drained before the commands run, so a second call runs only
+# what was registered after that point, and a command that registers another one
+# does not re-enter this function.
 ##
 cleanup_run() {
   local registry

@@ -66,9 +66,10 @@ file_read_env() {
 # Resolves the backup location of a file.
 #
 # The source path is mirrored below the backup root, so files in different
-# directories keep separate backups. A leading slash is stripped, so relative
-# and absolute paths to the same location share one backup. Paths with a parent
-# directory reference are rejected, as they resolve outside of that root.
+# directories keep separate backups. The path is used as written, without its
+# leading slash, and is not resolved, so a relative and an absolute path to the
+# same location can have separate backups. Paths with a parent directory
+# reference are rejected, as they resolve outside of that root.
 #
 # Arguments:
 #   1. file: File whose backup path to resolve.
