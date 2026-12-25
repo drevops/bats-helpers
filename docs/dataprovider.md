@@ -94,6 +94,8 @@ Failed sets: 'an empty argument'
 Total failed test sets: 1
 ```
 
+A call needs a label and an expected value. A call with fewer than 2 values fails the run and is reported as a `malformed case`.
+
 ## Exit status and output
 
 `dataprovider_case` ignores the exit status when it checks the output. `dataprovider_case_status` takes the expected exit status after the label and checks it together with the output:
