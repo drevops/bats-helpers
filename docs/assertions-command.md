@@ -58,7 +58,7 @@ assert_failure_status 2
 assert_failure_status 2 "Usage: script.sh [--verbose] <path>"
 ```
 
-`assert_success`, `assert_failure` and the assertions in this section fail when the test forgets `run`:
+`run` captures the exit status in `$status`. `assert_success`, `assert_failure` and the assertions in this section fail when `$status` is unset, empty or holds anything except digits:
 
 ```text
 Exit status was not captured. Run the command with 'run'.
