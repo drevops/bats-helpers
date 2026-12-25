@@ -82,7 +82,7 @@ Progress: 100%%
 
 Write a literal `%` as `%%`. Update mode writes it that way for you.
 
-Update mode keeps your placeholders and rewrites the lines around them. When a line with a placeholder matches no line of the new value, the update fails and leaves the snapshot unchanged. It also fails when the changed part is too long to place the placeholders. The changed part runs from the first to the last changed line. Its line count in the snapshot multiplied by its line count in the new value can be at most 40,000. Edit the snapshot by hand, or delete it and create it again.
+Update mode keeps your placeholders and rewrites the lines around them. When a line with a placeholder matches no line of the new value, the update fails and leaves the snapshot unchanged. It also fails when the changed part holds a placeholder and is too long. The changed part runs from the first to the last changed line. Its line count in the snapshot multiplied by its line count in the new value can be at most 40,000. Edit the snapshot by hand, or delete it and create it again.
 
 ## What is compared
 

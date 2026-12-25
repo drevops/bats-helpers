@@ -130,7 +130,7 @@ Before the first release, set up [release signing](#release-signing) and [truste
 
 To release a pre-release, set a version with a suffix, such as `npm version 1.2.3-rc.1`. `Release Node.js` publishes it under the `next` npm dist-tag and marks its GitHub release as a pre-release.
 
-When a version without a suffix is lower than the `latest` one on npm, such as `2.4.2` after `3.0.0`, `Release Node.js` publishes it under the `maintenance` dist-tag. The higher version stays `latest` on npm and on GitHub.
+When a version without a suffix is lower than the `latest` one on npm, such as `2.4.2` after `3.0.0`, `Release Node.js` publishes it under the `maintenance` dist-tag. The higher version stays `latest` on npm. On GitHub, the highest published release without a suffix is the latest one.
 
 ## Change the release process
 
