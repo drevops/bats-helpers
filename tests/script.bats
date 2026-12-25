@@ -82,8 +82,8 @@ SCRIPT
   before="$(declare -pf notify)"
 
   # A second cycle covers mocking a function that was already restored.
-  local mock_notify cycle
-  for cycle in 1 2; do
+  local mock_notify
+  for _ in 1 2; do
     mock_function "notify" mock_notify
     mock_set_output "${mock_notify}" "mocked"
     assert_equal "mocked" "$(deploy "staging")"
@@ -115,7 +115,7 @@ SCRIPT
     script_load_functions "${script}" eval source builtin
     script_load_functions "${script}" target
     [ "$(target)" = "target" ] || exit 1
-    [ "$(source)" = "loaded source" ] || exit 1
+    [ "$(builtin)" = "loaded builtin" ] || exit 1
   )
 }
 
