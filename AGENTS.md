@@ -112,7 +112,7 @@ Every variable the library reads from the wider environment carries the `BATS_HE
 
 A deprecated name is read only when its replacement is unset **or empty**, so exporting the replacement as an empty string falls back rather than taking precedence. Every fallback in the library follows that one rule, except when the replacement is an array: a value test such as `-n "${VAR-}"` reads only element 0, which would fall back wrongly for an array like `('' 'foo')`, so an array-valued fallback tests with `[ -n "${VAR+x}" ]` instead, falling back only when the replacement is unset.
 
-The prefix rule covers what the library provides, not what it consumes - bats-core's own `BATS_TEST_TMPDIR`, `BATS_TMPDIR`, `BATS_TEST_DIRNAME` and `BATS_VERBOSE_RUN` keep their names.
+The prefix rule covers what the library provides, not what it consumes - bats-core's own `BATS_TEST_TMPDIR`, `BATS_TEST_DIRNAME` and `BATS_ROOT` keep their names.
 
 A renamed variable is resolved into a local at the top of the function that owns it, preferring the prefixed name and falling back to the old one with a deprecation notice. The chain is written out in full at each site, for the same reason the function aliases are.
 
@@ -127,7 +127,7 @@ A match mode is chosen by picking the assertion, never by passing an option or s
 
 Options were considered and rejected: an assertion argument is then either a needle or a flag depending on its spelling, which costs an escape hatch, and a needle such as `--verbose` stops being a plain string. Naming every cell trades a larger surface for a call site that cannot be misread.
 
-The cost of that trade is 64 near-identical wrappers, so none of them holds logic. `_string_assert_match` in `src/assert.string.bash` matches and builds the failure report; `_command_assert_match` resolves a needle that may come from STDIN and `_file_assert_match` resolves one from disk, then both delegate to it. Every assertion delegating there is a single line passing its subject, anchor, polarity, mode and case sensitivity as literals, in that order. The subject - `string`, `output`, `stderr`, `file` or `report` - is what the failure reports under, so a delegated assertion fails as `Output`, `Stderr`, `File` or `Report` rather than as `String`, and the file family names the path as a `file` row with the matched contents under `contents`. The directory content family carries the same mode and case axes through its own engine: each of its eight assertions is a single line passing polarity, mode and case to `_file_assert_dir_match`, which walks the tree with `_file_dir_match_files`, decides by whether any file matches, reports under `Directory`, and lists the matching files on the negated polarity. Add one by writing that line, never by adding a branch below it.
+The cost of that trade is 100 near-identical wrappers, so none of them holds logic. `_string_assert_match` in `src/assert.string.bash` matches and builds the failure report; `_command_assert_match` resolves a needle that may come from STDIN and `_file_assert_match` resolves one from disk, then both delegate to it. Every assertion delegating there is a single line passing its subject, anchor, polarity, mode and case sensitivity as literals, in that order; the `stderr` ones first call `assert_stderr_captured`. The subject - `string`, `output`, `stderr`, `file` or `report` - is what the failure reports under, so a delegated assertion fails as `Output`, `Stderr`, `File` or `Report` rather than as `String`, and the file family names the path as a `file` row with the matched contents under `contents`. The directory content family carries the same mode and case axes through its own engine: each of its eight assertions is a single line passing polarity, mode and case to `_file_assert_dir_match`, which walks the tree with `_file_dir_match_files`, decides by whether any file matches, reports under `Directory`, and lists the matching files on the negated polarity. The 36 line assertions with these axes pass the same 3 values to `_line_assert_index_match`, `_line_assert_any_match` or `_line_assert_count_match` in `src/assert.line.bash`. Add one by writing that line, never by adding a branch below it.
 
 Matching is Bash-native rather than a `grep` pipeline, which is what lets one engine serve every mode and both anchors. The consequence worth knowing is that `^` and `$` anchor to the whole value rather than to each of its lines, matching how bats-assert reads `--regexp`.
 
@@ -243,7 +243,7 @@ A `<call>` is the command name followed by its arguments quoted as `_mock_log_qu
 
 - Tests use the `_test_helper.bash` which sets up mocking and loads the library
 - Test files follow BATS naming convention (*.bats)
-- Coverage reports are generated in the `coverage/` directory
+- CI writes the coverage reports to the `.logs/` directory
 - The library includes comprehensive test coverage for all helper functions
 - Every assertion is tested for both its positive and its negative behaviour; the `assert.*` test files cover both in one `@test` per assertion, while `mock.bats` and `steps.bats` split them into adjacent tests instead, trading that packaging for finer scenario granularity
 

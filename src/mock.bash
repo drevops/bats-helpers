@@ -114,8 +114,9 @@ _mock_path_record() {
 #   File descriptor 3: The warning, when PATH no longer matches the record.
 #
 # Returns:
-#   0 always. The change is reported as a warning rather than by the exit
-#   status, so that a caller can report it without failing on it.
+#   1 when the mock directory cannot be resolved, 0 otherwise. The change is
+#   reported as a warning rather than by the exit status, so that a caller can
+#   report it without failing on it.
 ##
 mock_path_check() {
   local dir
@@ -2317,8 +2318,9 @@ _mock_sandbox_deny() {
 # These stay available inside the sandbox, so that the assertions, the file
 # and fixture helpers, the retry and TUI runners, the generated mocks and
 # 'run' itself keep working there. A test that needs one of them denied mocks
-# it: the mock directory comes first on PATH and shadows the link. 'git',
-# 'jq' and 'tar' are left out, because the sandbox exists to report such calls.
+# it: the mock directory comes first on PATH and shadows the link. Every mock
+# runs 'bash', 'cat' and 'id', so those 3 cannot be mocked. 'git', 'jq' and
+# 'tar' are left out, because the sandbox exists to report such calls.
 #
 # Outputs:
 #   STDOUT: The command names, separated by spaces.

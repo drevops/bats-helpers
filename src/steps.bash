@@ -42,7 +42,7 @@
 # Arguments:
 #   1. phase: Either 'setup' or 'assert'. Optional, defaults to 'assert'.
 #   2. mocked_commands: Mocks returned by the 'setup' phase. Required for the
-#      'assert' phase.
+#      'assert' phase when a step mocks a command.
 #
 # Globals:
 #   STEPS: Array of steps to process.

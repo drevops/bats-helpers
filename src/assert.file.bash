@@ -565,9 +565,9 @@ _file_stat() {
 ##
 # Asserts that a needle matches the contents of a file.
 #
-# A negated assertion passes for a file that does not exist, which cannot hold
-# the needle. A positive one asserts that the file exists first. Only a regular
-# file has contents to read, so a directory or a glob is rejected.
+# Only a regular file has contents to read. A negated assertion passes for any
+# other path, such as a missing file, a directory or a glob. A positive one
+# rejects it.
 #
 # Arguments:
 #   1. subject: What the haystack is reported as - 'file'.
@@ -1140,7 +1140,8 @@ assert_files_equal() {
 }
 
 ##
-# Asserts that two text files are equal, ignoring whitespace.
+# Asserts that two text files are equal, ignoring blank lines and whitespace
+# changes.
 #
 # Arguments:
 #   1. file1: First file.
@@ -1162,7 +1163,8 @@ assert_files_not_equal() {
 }
 
 ##
-# Asserts that two text files are not equal, ignoring whitespace.
+# Asserts that two text files are not equal, ignoring blank lines and
+# whitespace changes.
 #
 # Arguments:
 #   1. file1: First file.

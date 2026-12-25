@@ -546,7 +546,7 @@ An allowed command has to be a file on `PATH` when you allow it, so a typo fails
 
 The commands that the library and BATS need stay available: `bash`, `cat`, `chmod`, `cmp`, `cp`, `diff`, `dirname`, `find`, `grep`, `head`, `id`, `ln`, `ls`, `mkdir`, `mktemp`, `readlink`, `rm`, `sed`, `sleep`, `sort`, `stat`, `touch`, `uname` and `wc`.
 
-Every mock runs `bash`, `cat` and `id`, so don't mock these 3. Creating a mock runs `chmod` and `dirname`, so mock those after every other command.
+Every mock runs `bash`, `cat` and `id`, so don't mock these 3. Creating a mock runs `chmod`, `dirname` and `ln`, so mock those after every other command.
 
 `git`, `tar` and `jq` aren't on that list. Allow them for [git assertions](assertions-git.md), [git fixtures](fixtures.md#git-repositories), `fixture_export_codebase` and [JSON assertions](assertions-json.md).
 

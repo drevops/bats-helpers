@@ -68,7 +68,7 @@ assert_output_equals_snapshot "summary"
 assert_file_equals_snapshot "${BATS_TEST_TMPDIR}/config.yml" "config"
 ```
 
-Update mode fails when assertions in one test compare different values with the same snapshot. It also fails when the snapshot, or one of its 2 directories, is a symlink. Delete the snapshots of removed tests yourself.
+Update mode fails when assertions in one test compare different values with the same snapshot. It also fails to write a snapshot when that file, or one of its 2 directories, is a symlink. Delete the snapshots of removed tests yourself.
 
 ## Placeholders
 
