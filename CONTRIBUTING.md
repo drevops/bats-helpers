@@ -79,8 +79,9 @@ To pull the latest infrastructure from the Scaffold template into this project, 
 To apply the Scaffold repository settings, labels, security settings and rulesets to this project's GitHub repository, download the Scaffold installer, then verify and run it in the project's root directory:
 
 ```bash
-gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .artifacts/tmp --clobber
-gh attestation verify .artifacts/tmp/install.sh --repo AlexSkrypnyk/scaffold && bash .artifacts/tmp/install.sh github
+gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .artifacts/tmp --clobber &&
+  gh attestation verify .artifacts/tmp/install.sh --repo AlexSkrypnyk/scaffold &&
+  bash .artifacts/tmp/install.sh github
 ```
 
 The installer runs only when its attestation shows that Scaffold's own workflow built it. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.

@@ -19,8 +19,9 @@ Each release workflow publishes from a job that uses the `release` environment. 
 To create or update the environment, download the Scaffold installer, then verify and run it in the project's root directory:
 
 ```bash
-gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .artifacts/tmp --clobber
-gh attestation verify .artifacts/tmp/install.sh --repo AlexSkrypnyk/scaffold && bash .artifacts/tmp/install.sh github
+gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .artifacts/tmp --clobber &&
+  gh attestation verify .artifacts/tmp/install.sh --repo AlexSkrypnyk/scaffold &&
+  bash .artifacts/tmp/install.sh github
 ```
 
 The installer runs only when its attestation shows that Scaffold's own workflow built it. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The installer applies every section of [GitHub repository setup](https://getscaffold.dev/github), including the `tags` ruleset, which lets only the Maintain and Admin roles create, move or delete tags. When the environment has no reviewers, the command makes the token's user its reviewer. To pick the reviewers, add `--github-release-reviewers=LOGIN1,LOGIN2` to the command. Any option turns off the prompts, so the command also deletes the labels that aren't in its list. To keep them, add `--no-github-labels-prune` too.
