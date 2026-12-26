@@ -3326,6 +3326,36 @@ calls   : curl 'example.com'
   assert_output_contains "Command 'crul' is not mocked. Register it with 'mock_command' first."
 }
 
+@test "Call assertions with a command name that holds a space" {
+  mock_command "my" >/dev/null
+  mock_command "my tool" >/dev/null
+  mock_command "my other" >/dev/null
+
+  "my tool" a
+  "my tool"
+
+  mock_assert_called "my tool"
+  mock_assert_call_count "my tool" 2
+  mock_assert_not_called "my"
+  mock_assert_not_called "my other"
+  mock_assert_calls_in_order "my tool 'a'" "my tool"
+
+  run mock_assert_not_called "my tool"
+  assert_failure
+  assert_output_contains "Command was called, but should not have been"
+}
+
+@test "mock_assert_calls_in_order names an unregistered command that holds a space" {
+  mock_command "my tool" >/dev/null
+  "my tool" a
+
+  mock_assert_calls_in_order "my tool 'a'"
+
+  run mock_assert_calls_in_order "my other 'a'"
+  assert_failure
+  assert_output_contains "Command 'my other' is not mocked."
+}
+
 @test "mock_assert_call_count" {
   mock_command "curl" >/dev/null
   mock_command "git" >/dev/null

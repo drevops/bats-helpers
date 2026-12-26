@@ -568,7 +568,7 @@ actual     : 2
   assert_failure
   assert_output_contains "expected   : 2
 actual     : 0"
-  assert_output_contains "note       : it matches without the '_case' suffix"
+  assert_output_contains "note       : it passes without the '_case' suffix"
 }
 
 @test "assert_line_count_not_contains" {
@@ -593,6 +593,15 @@ actual     : 2"
   assert_output_contains "-- Output does not have the expected number of lines not containing substring --"
   assert_output_contains "expected   : 2
 actual     : 4"
+}
+
+@test "Line count failure names the case setting that passes" {
+  run printf 'ERROR\nerror\n'
+  assert_line_count_contains_case 1 "error"
+
+  run assert_line_count_contains 1 "error"
+  assert_failure
+  assert_output_contains "note       : it passes with the '_case' suffix"
 }
 
 ##
@@ -703,7 +712,7 @@ actual     : 1"
   assert_output_contains "-- Output does not have the expected number of lines not matching format --"
   assert_output_contains "expected   : 1
 actual     : 2"
-  assert_output_contains "note       : it matches without the '_case' suffix"
+  assert_output_contains "note       : it passes without the '_case' suffix"
 }
 
 ##

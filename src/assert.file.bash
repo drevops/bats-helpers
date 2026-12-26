@@ -921,17 +921,15 @@ _file_assert_dir_match() {
   local opposite_files
   opposite_files="$(_file_dir_match_files "${mode}" "${opposite_case}" "${dir}" "${needle}")"
 
-  local matched=0
-  [ -n "${files}" ] && matched=1
-
-  local opposite_matched=0
-  [ -n "${opposite_files}" ] && opposite_matched=1
-
-  local case_decided=0
-  [ "${matched}" -ne "${opposite_matched}" ] && case_decided=1
+  local opposite_outcome=""
+  if [ "${negate}" = "1" ]; then
+    [ -z "${opposite_files}" ] && opposite_outcome="does not match"
+  else
+    [ -n "${opposite_files}" ] && opposite_outcome="matches"
+  fi
 
   local -a footer=()
-  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${case_decided}")
+  mapfile -t footer < <(_string_match_rows "${mode}" "${case_sensitive}" "${opposite_outcome}")
 
   if [ "${negate}" = "1" ]; then
     format_error "${title}" "directory" "${dir}" "${noun}" "${needle}" "${footer[@]}" "files" "${files}" | flunk

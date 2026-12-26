@@ -574,6 +574,39 @@ second"
   assert_output_contains_case 'declare -- blank=""'
 }
 
+@test "assert_function_not_leaks ignores the case setting of the shell" {
+  local subject="value"
+
+  leak_case() { subject="VALUE"; }
+  leak_lowercase_name() { seconds="1"; }
+
+  shopt -s nocasematch
+  run assert_function_not_leaks leak_case
+  local case_status="${status}"
+  local case_output="${output}"
+  run assert_function_not_leaks leak_lowercase_name
+  assert_function_not_leaks leak_nothing
+  local is_kept=0
+  shopt -q nocasematch && is_kept=1
+  shopt -u nocasematch
+
+  assert_failure
+  assert_output_contains_case 'declare -- seconds="1"'
+  assert_equal "1" "${case_status}"
+  assert_string_contains_case "${case_output}" "changed  : subject"
+  assert_equal "1" "${is_kept}"
+}
+
+@test "assert_array_equal keeps the order of an indexed array with nocasematch" {
+  local -a words=(0 1 2 3 4 5 6 7 8 9 10)
+
+  shopt -s nocasematch
+  run assert_array_equal words 0 1 2 3 4 5 6 7 8 9 10
+  shopt -u nocasematch
+
+  assert_success
+}
+
 @test "assert_function_not_leaks: indexed arrays" {
   local -a words=("a" "b c")
 

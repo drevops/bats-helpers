@@ -140,6 +140,15 @@ assert_custom_reads_result() {
   assert_output_contains_case "-- Assertion passed, but should have failed --"
 }
 
+@test "assert_assertion_fails_with_title ignores the case setting of the shell" {
+  shopt -s nocasematch
+  run assert_assertion_fails_with_title "SERVER IS NOT RUNNING" assert_custom_reports
+  shopt -u nocasematch
+
+  assert_failure
+  assert_output_contains_case "-- Assertion failed without the expected title --"
+}
+
 @test "assert_assertion_fails_with_title matches the title of any report" {
   assert_assertion_fails_with_title "Server is not running" assert_custom_two_reports
   assert_assertion_fails_with_title "Cluster is down" assert_custom_two_reports

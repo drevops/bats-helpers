@@ -459,9 +459,34 @@ _tui_exec() {
   kill -TERM "${watchdog_pid}" 2>/dev/null || true
   wait "${watchdog_pid}" 2>/dev/null || true
 
+  # A script that ends on SIGTERM can leave a process that ignores it.
+  if [ -f "${expiry_file}" ]; then
+    _tui_end_group "${script_pid}"
+  fi
+
   cat "${output_file}"
 
   return "${script_status}"
+}
+
+##
+# Ends a process group that has received SIGTERM.
+#
+# The processes have 1 second to exit before they receive SIGKILL.
+#
+# Arguments:
+#   1. group: Process group ID.
+##
+_tui_end_group() {
+  local group="${1}"
+  local i
+
+  for ((i = 0; i < 10; i++)); do
+    kill -0 -- -"${group}" 2>/dev/null || return 0
+    sleep 0.1
+  done
+
+  kill -KILL -- -"${group}" 2>/dev/null || true
 }
 
 ##
@@ -567,11 +592,11 @@ _tui_prompts_assert_match() {
       # The case setting is reported only when the opposite one would find the
       # prompt.
       local opposite_case=$((1 - case_sensitive))
-      local case_decided=0
-      string_match "${remaining}" "${prompt}" "literal" "${opposite_case}" "anywhere" && case_decided=1
+      local opposite_outcome=""
+      string_match "${remaining}" "${prompt}" "literal" "${opposite_case}" "anywhere" && opposite_outcome="matches"
 
       local -a footer=()
-      mapfile -t footer < <(_string_match_rows "literal" "${case_sensitive}" "${case_decided}")
+      mapfile -t footer < <(_string_match_rows "literal" "${case_sensitive}" "${opposite_outcome}")
 
       format_error "Prompt does not appear in the remaining output" \
         "prompt" "${prompt}" \
