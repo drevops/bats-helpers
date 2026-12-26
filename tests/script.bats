@@ -70,6 +70,78 @@ SCRIPT
   assert_failure_status 3
 }
 
+@test "script_load_functions loads functions that can be mocked" {
+  create_script <<'SCRIPT'
+notify() { echo "original ${1}"; }
+deploy() { notify "${1}"; }
+cat() { echo "original"; }
+SCRIPT
+
+  script_load_functions "${script}" deploy notify
+  local before
+  before="$(declare -pf notify)"
+
+  # A second cycle covers mocking a function that was already restored.
+  local mock_notify
+  for _ in 1 2; do
+    mock_function "notify" mock_notify
+    mock_set_output "${mock_notify}" "mocked"
+    assert_equal "mocked" "$(deploy "staging")"
+    mock_assert_call_args "${mock_notify}" "staging" 1
+
+    mock_function_restore "notify"
+    assert_equal "${before}" "$(declare -pf notify)"
+    assert_equal "original staging" "$(deploy "staging")"
+  done
+
+  # The names that the library needs stay refused.
+  script_load_functions "${script}" cat
+  run mock_function "cat" mock_cat
+  unset -f cat
+  assert_failure
+  assert_output_contains "Function 'cat' cannot be mocked"
+}
+
+@test "script_load_functions loads after functions that replace builtins" {
+  create_script <<'SCRIPT'
+eval() { echo "loaded eval"; }
+source() { echo "loaded source"; }
+builtin() { echo "loaded builtin"; }
+target() { echo "target"; }
+SCRIPT
+
+  # The subshell keeps the functions out of the test.
+  (
+    script_load_functions "${script}" eval source builtin
+    script_load_functions "${script}" target
+    [ "$(target)" = "target" ] || exit 1
+    [ "$(builtin)" = "loaded builtin" ] || exit 1
+  )
+}
+
+@test "A loaded function does not replace the builtins that mock a function" {
+  create_script <<'SCRIPT'
+eval() { echo "loaded eval"; }
+source() { echo "loaded source"; }
+target() { echo "original"; }
+SCRIPT
+
+  local mock_target
+
+  # The subshell keeps the functions out of the test.
+  (
+    script_load_functions "${script}" eval source target
+
+    mock_function "target" mock_target
+    mock_set_output "${mock_target}" "mocked"
+    [ "$(target)" = "mocked" ] || exit 1
+
+    mock_function_restore "target"
+    [ "$(target)" = "original" ] || exit 1
+    ! shopt -q extglob || exit 1
+  )
+}
+
 @test "script_load_functions reads every form of a definition" {
   test_form() {
     printf '%s\n' 'echo "before"' "${1}" 'echo "after"' >"${BATS_TEST_TMPDIR}/form.sh"
