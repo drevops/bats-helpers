@@ -16,8 +16,10 @@
 #   stderr: Standard error captured by the last 'run --separate-stderr' call.
 ##
 assert_success() {
+  _command_assert_status_captured || return 1
+
   # shellcheck disable=SC2154
-  if [ "${status-}" -ne 0 ]; then
+  if [ "${status}" -ne 0 ]; then
     local -a rows=("status" "$(_command_describe_status "${status}")")
     [ -z "${output-}" ] || rows+=("output" "${output}")
     [ -z "${stderr-}" ] || rows+=("stderr" "${stderr}")
@@ -40,8 +42,10 @@ assert_success() {
 #   stderr: Standard error captured by the last 'run --separate-stderr' call.
 ##
 assert_failure() {
+  _command_assert_status_captured || return 1
+
   # shellcheck disable=SC2154
-  if [ "${status-}" -eq 0 ]; then
+  if [ "${status}" -eq 0 ]; then
     local -a rows=()
     [ -z "${output-}" ] || rows+=("output" "${output}")
     [ -z "${stderr-}" ] || rows+=("stderr" "${stderr}")
@@ -136,9 +140,10 @@ assert_status() {
   fi
 
   _command_validate_status "${1}" || return 1
+  _command_assert_status_captured || return 1
 
   # shellcheck disable=SC2154
-  if [ "${status-}" -eq "${1}" ]; then
+  if [ "${status}" -eq "${1}" ]; then
     return 0
   fi
 
@@ -167,6 +172,24 @@ assert_status_general_error() {
 ##
 assert_status_command_not_found() {
   assert_status 127
+}
+
+##
+# Asserts that an exit status was captured.
+#
+# A numeric '[' comparison with an empty or non-integer value ends with
+# an error, which an 'if' reads as false.
+#
+# Globals:
+#   status: Exit status of the last 'run' call.
+##
+_command_assert_status_captured() {
+  case "${status-}" in
+    '' | *[!0-9]*)
+      flunk "Exit status was not captured. Run the command with 'run'."
+      return 1
+      ;;
+  esac
 }
 
 ##
