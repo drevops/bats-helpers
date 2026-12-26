@@ -88,11 +88,3 @@ gh release download --repo AlexSkrypnyk/scaffold --pattern install.sh --dir .art
 The installer runs only when its attestation shows that a workflow in the Scaffold repository built it. The attestation check accepts any workflow of that repository. Sign in to [GitHub CLI](https://cli.github.com) with `gh auth login` first, and store a GitHub token for the installer in `SCAFFOLD_GITHUB_TOKEN`. The [GitHub repository setup](https://getscaffold.dev/github) page lists the permissions the token needs.
 
 After the repository is configured, follow [Harden your project](https://getscaffold.dev/harden) for the security steps that only the project's owner can take, such as earning the OpenSSF Best Practices badge.
-
-### Run Renovate from this repository
-
-The `Update dependencies` workflow runs Renovate on demand. It reads a GitHub token from a protected environment. To set the environment up:
-
-1. Under **Settings > Environments**, create an environment named `renovate`.
-2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the `main` branch. GitHub then gives the token only to workflows on `main`.
-3. Add the token to the environment as a secret named `RENOVATE_TOKEN`.

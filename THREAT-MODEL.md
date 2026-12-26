@@ -43,16 +43,16 @@ The package ships `src/`, `load.bash`, `docs/` and `MIGRATION.md`. The workflows
 
 ### S1 Continuous integration
 
-- paths: `.github/workflows/test-shell.yml`, `.github/workflows/audit.yml`, `.github/workflows/assign-author.yml`, `.github/workflows/update-dependencies.yml`, `tests/package-lock.json`, `tests/lowest/package-lock.json`, `renovate.json`, `.npmrc`
+- paths: `.github/workflows/test-shell.yml`, `.github/workflows/audit.yml`, `.github/workflows/assign-author.yml`, `tests/package-lock.json`, `tests/lowest/package-lock.json`, `renovate.json`, `.npmrc`
 - reached by: P1, P2
 - input: branch code that runs as tests, the coverage report that this code writes and other jobs upload, pull request metadata, and downloaded actions, images, packages and the kcov source
 - invariants:
   - I1 Every workflow sets `permissions: {}` and each job grants only what it uses. Enforced: `.github/workflows/*.yml` `permissions`.
   - I2 Pull request code runs under the `pull_request` event, never `pull_request_target`. Enforced: `.github/workflows/test-shell.yml` `on`.
-  - I3 Every action and the kcov source are pinned to a full commit SHA. The Alpine and Renovate images are pinned to a digest, and the linters to a checksum. The Scorecard action selects its image by tag, so an attestation of the pinned commit is verified first. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT` and `Install linters`, `.github/workflows/update-dependencies.yml` `renovate-version`, `.github/workflows/audit.yml` `verify-scorecard`.
+  - I3 Every action and the kcov source are pinned to a full commit SHA. The Alpine image is pinned to a digest, and the linters to a checksum. The Scorecard action selects its image by tag, so an attestation of the pinned commit is verified first. Enforced: `.github/workflows/*.yml` `uses` and `image`, `.github/workflows/test-shell.yml` `KCOV_COMMIT` and `Install linters`, `.github/workflows/audit.yml` `verify-scorecard`.
   - I4 Test dependencies come from a committed lockfile and install without lifecycle scripts. Enforced: `.github/workflows/test-shell.yml` `npm ci --ignore-scripts`.
   - I5 Checkout keeps its token out of the working tree. Enforced: `.github/workflows/test-shell.yml` `persist-credentials: false`.
-  - I6 Only a manually started workflow uses the Renovate token. Enforced: `.github/workflows/update-dependencies.yml` `workflow_dispatch`.
+  - I6 (retired)
   - I50 A job that runs branch code holds no write permission and no secret, and a job that writes to pull requests skips `deps/` branches. Enforced: `.github/workflows/test-shell.yml` `test-shell`, `coverage-upload` and `coverage-comment`, `.github/workflows/assign-author.yml` `if`.
 - sinks: running branch code, building kcov from source with `sudo make install`, writing pull request comments
 
