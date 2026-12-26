@@ -7,6 +7,9 @@ load _test_helper
 
 WORKFLOWS_DIR="${BATS_TEST_DIRNAME}/../.github/workflows"
 
+# The built assets as the release step compares them: digest, then name.
+BUILT_ASSETS=$'sha256:aaa  example.sha256\nsha256:bbb  example.tgz'
+
 ##
 # Prints the script of a workflow step.
 #
@@ -75,7 +78,7 @@ prepare_npm_publish() {
 #
 # Arguments:
 #   1. before: Names of the draft's assets before the upload.
-#   2. after: Names of the draft's assets after the upload.
+#   2. after: Digests and names of the draft's assets after the upload.
 #   3. notes: Notes that GitHub generates because there is no draft. Optional.
 ##
 prepare_release_publish() {
@@ -90,6 +93,9 @@ prepare_release_publish() {
   export ASSETS_BEFORE="${1}"
   export ASSETS_AFTER="${2}"
   export NOTES="${3-}"
+
+  # The presence and the output format of 'sha256sum' differ by platform.
+  mock_set_output "$(mock_command "sha256sum")" $'aaa  example.sha256\nbbb  example.tgz'
 
   # shellcheck disable=SC2016
   mock_set_side_effect "$(mock_command "gh")" '
@@ -106,7 +112,7 @@ prepare_release_publish() {
         fi
         ;;
       "release upload "*) touch "${RUNNER_TEMP}/uploaded" ;;
-      *"/commits/tags/${TAG} "*) echo "${GITHUB_SHA}" ;;
+      *"/commits/refs/tags/${TAG} "*) echo "${GITHUB_SHA}" ;;
     esac
   '
 }
@@ -276,7 +282,7 @@ prepare_release_publish() {
 }
 
 @test "Publish the release removes the assets that the run did not build" {
-  prepare_release_publish $'example.tgz\nother file.zip' $'example.tgz\nexample.sha256'
+  prepare_release_publish $'example.tgz\nother file.zip' "${BUILT_ASSETS}"
 
   workflow_step_run "release-nodejs.yml" "Publish the release"
   assert_success
@@ -290,7 +296,7 @@ prepare_release_publish() {
 
 @test "Publish the release escapes the titles in generated notes" {
   # shellcheck disable=SC2016
-  prepare_release_publish "" $'example.tgz\nexample.sha256' '## Changes
+  prepare_release_publish "" "${BUILT_ASSETS}" '## Changes
 * Fixed [a](b.c) by @x in <y> & `z`\ by @author[bot] in https://github.com/example/example/pull/1
 
 **Full Changelog**: https://github.com/example/example/compare/1.2.2...1.2.3'
@@ -323,7 +329,7 @@ prepare_release_publish() {
   # shellcheck disable=SC2016
   mock_set_side_effect "$(mock_command "gh")" '
     case "$*" in
-      *"/commits/tags/${TAG} "*) echo "abc123" ;;
+      *"/commits/refs/tags/${TAG} "*) echo "abc123" ;;
       *) echo "branch" ;;
     esac
   '
@@ -336,7 +342,7 @@ prepare_release_publish() {
 }
 
 @test "Publish the release stops when the draft holds another asset" {
-  prepare_release_publish "" $'example.tgz\nexample.sha256\nother.zip'
+  prepare_release_publish "" "${BUILT_ASSETS}"$'\nsha256:ccc  other.zip'
 
   workflow_step_run "release-nodejs.yml" "Publish the release"
   assert_failure
@@ -345,4 +351,26 @@ prepare_release_publish() {
   run mock_log_print
   assert_success
   assert_output_not_contains_case "'--draft=false'"
+}
+
+@test "Publish the release stops when an asset of the draft was replaced" {
+  prepare_release_publish "" $'sha256:aaa  example.sha256\nsha256:ccc  example.tgz'
+
+  workflow_step_run "release-nodejs.yml" "Publish the release"
+  assert_failure
+  assert_output_contains_case "are not the files this run built."
+
+  run mock_log_print
+  assert_success
+  assert_output_not_contains_case "'--draft=false'"
+}
+
+@test "Scorecard runs on a push only for the default branch" {
+  local job
+
+  for job in verify-scorecard audit; do
+    run workflow_job "audit.yml" "${job}"
+    assert_success
+    assert_output_contains_case "(github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)"
+  done
 }

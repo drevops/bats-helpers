@@ -8,13 +8,15 @@ To change how this project releases, follow [Change the release process](#change
 
 A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc.1`, with no `v`. A version tag starts the release workflow, `Release Node.js`. The workflow checks the tag before it builds anything. It stops when the tag doesn't match the version format or the version in `package.json`, or when the tagged commit isn't on `main`.
 
-The `Draft release notes` workflow keeps a draft release, with notes for every pull request merged into `main` since the last release.
+The `Draft release notes` workflow keeps a draft release. Its notes list every pull request merged into `main` since the last release, and every commit pushed there without a pull request.
 
 In asset names, `TAG` is the version tag. A `.sha256` file holds the checksum of an asset, a `.sha256.asc` file holds the signature of that checksum file, and an `.intoto.jsonl` file holds its build attestation: a signed record of the workflow run that built it. A release of a private repository carries no `.intoto.jsonl` file, because GitHub offers attestations for private repositories only on GitHub Enterprise Cloud. [`SECURITY.md`](SECURITY.md) shows how to verify an asset with these files.
 
 ### Release approval
 
 `Release Node.js` publishes from a job that uses the `release` environment. When the environment has a required reviewer, that job waits until the reviewer approves it, so a pushed tag publishes nothing by itself. Only jobs that use the environment can read its secrets. Set the environment up so that only version tags can deploy to it.
+
+The approval covers only the release workflow. Anyone with write access to the repository can publish a GitHub release for an existing tag, so give write access only to people you trust to release.
 
 To create or update the environment, download the Scaffold installer, then verify and run it in the project's root directory:
 
