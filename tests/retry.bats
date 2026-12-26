@@ -345,3 +345,14 @@ file : ${BATS_TEST_TMPDIR}/late.txt
   assert_failure
   assert_output_contains "Timeout '-1' is not a whole number of seconds."
 }
+
+@test "retry_run keeps each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  trace_run "${trace}" retry_run $'1\n2' 0 true 2>/dev/null
+  trace_run "${trace}" retry_run 1 $'0\n1' true 2>/dev/null
+  BATS_HELPERS_RETRY_TIMEOUT=$'1\n2' trace_run "${trace}" retry_run 1 0 true 2>/dev/null
+  trace_run "${trace}" retry_run 1 0 printf $'first\nsecond'
+
+  assert_trace_single_line "${trace}" '+ retry_run '
+}

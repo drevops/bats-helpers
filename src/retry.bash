@@ -53,20 +53,24 @@ retry_run() {
   ## Input validation.
   ##
 
-  if ! [[ ${attempts} =~ ^-?[0-9]+$ ]]; then
-    flunk "Attempt count '${attempts}' is not an integer."
-    return 1
-  fi
+  case "${attempts#-}" in
+    '' | *[!0-9]*)
+      flunk "Attempt count '${attempts}' is not an integer."
+      return 1
+      ;;
+  esac
 
   if [ "${attempts}" -le 0 ]; then
     flunk "Attempt count must be greater than zero."
     return 1
   fi
 
-  if ! [[ ${delay} =~ ^[0-9]*\.?[0-9]+$ ]]; then
-    flunk "Delay '${delay}' is not a non-negative number."
-    return 1
-  fi
+  case "${delay}" in
+    '' | *. | *.*.* | *[!0-9.]*)
+      flunk "Delay '${delay}' is not a non-negative number."
+      return 1
+      ;;
+  esac
 
   if [ -z "${command_name}" ]; then
     flunk "Command name must not be empty."
@@ -82,10 +86,12 @@ retry_run() {
 
   local timeout="${BATS_HELPERS_RETRY_TIMEOUT-}"
 
-  if [ -n "${timeout}" ] && ! [[ ${timeout} =~ ^[0-9]+$ ]]; then
-    flunk "Timeout '${timeout}' is not a whole number of seconds."
-    return 1
-  fi
+  case "${timeout}" in
+    *[!0-9]*)
+      flunk "Timeout '${timeout}' is not a whole number of seconds."
+      return 1
+      ;;
+  esac
 
   ##
   ## Runner.

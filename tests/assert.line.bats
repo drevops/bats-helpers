@@ -941,3 +941,17 @@ actual     : 2"
   run assert_no_line_contains $'\r'
   assert_failure
 }
+
+@test "Line assertions keep each conditional on 1 trace line" {
+  local trace="${BATS_TEST_TMPDIR}/trace.log"
+
+  capture
+  trace_run "${trace}" assert_line $'1\n2' "beta" 2>/dev/null
+  trace_run "${trace}" assert_line_contains 1 $'first\nsecond' 2>/dev/null
+  trace_run "${trace}" assert_any_line_contains $'first\nsecond' 2>/dev/null
+  trace_run "${trace}" assert_line_count $'1\n2' 2>/dev/null
+
+  assert_trace_single_line "${trace}" '+ _line_resolve_index '
+  assert_trace_single_line "${trace}" '+ _line_match_indices '
+  assert_trace_single_line "${trace}" '+ _line_validate_count '
+}

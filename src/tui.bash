@@ -262,10 +262,12 @@ _tui_validate() {
 
   local timeout="${BATS_HELPERS_TUI_TIMEOUT:-60}"
 
-  if ! [[ ${timeout} =~ ^-?[0-9]+$ ]]; then
-    flunk "Timeout '${timeout}' is not a whole number of seconds."
-    return 1
-  fi
+  case "${timeout#-}" in
+    '' | *[!0-9]*)
+      flunk "Timeout '${timeout}' is not a whole number of seconds."
+      return 1
+      ;;
+  esac
 
   if [ "${timeout}" -le 0 ]; then
     flunk "Timeout must be greater than zero."

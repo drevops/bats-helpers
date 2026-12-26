@@ -27,8 +27,8 @@
     ],
     "scripts": {
         "test": "bats tests/",
-        "lint": "shellcheck src/*.bash load.bash tests/*.bats && shfmt -i 2 -ci -s -d src/*.bash load.bash tests/*.bats",
-        "lint-fix": "shfmt -i 2 -ci -s -w src/*.bash load.bash tests/*.bats"
+        "lint": "shfmt -f=0 . | xargs -0 shellcheck && shfmt -f=0 . | xargs -0 shfmt -i 2 -ci -s -d",
+        "lint-fix": "shfmt -f=0 . | xargs -0 shfmt -i 2 -ci -s -w"
     },
     "dependencies": {
         "bats": "^1.13"
