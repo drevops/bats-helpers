@@ -82,6 +82,7 @@ These names are unchanged, so review the calls when you upgrade.
 | `mock_set_output`, `mock_set_status`, `mock_set_side_effect`, `mock_spec_set_output`, `mock_spec_set_status`, `mock_spec_set_side_effect` | The value was written with `echo -e`, so a value of `-n`, `-e` or `-E` was read as a flag and swallowed, and a backslash escape such as `\n` was expanded | The value is written literally and reaches the caller unchanged. Write a multi-line response with ANSI-C quoting: `mock_set_output "${mock}" $'AccessDenied\n403'` |
 | `mock_create`, `mock_command` | A call that a mock's expectations didn't cover was answered with the default status and output | Mocks are strict by default, and such a call fails with `Mock 'git' received a call that no expectation covers: git 'log'`. Declare the uncovered calls, or set `BATS_HELPERS_MOCK_STRICT=0` before the first mock is created |
 | `steps_run` | A `@` step carrying a newline was truncated at it, silently dropping the status, the output and the side effect | Such a step is rejected. Keep it on 1 line. In a double-quoted step, a trailing `\` continues the line. Write a newline in its output as `\n`, which the output field expands |
+| `file_read_env` | A variable that was already exported kept its value during the evaluation, and a direct call left the value from `./.env` behind | The value from `./.env` applies during the evaluation, and the exported variable gets its previous value back afterwards |
 
 ## Stricter calls
 
@@ -96,6 +97,8 @@ A call that passed before can fail or give another result when it breaks one of 
 | `assert_file_not_contains`, `assert_file_not_matches`, `assert_file_not_matches_format`, `assert_dir_not_contains_string`, `assert_dir_not_matches` and their `_case` twins | A path that doesn't exist fails. For the file assertions, a directory or a glob fails too | Correct the path. When the path is meant to be missing, use `assert_file_not_exists` or `assert_dir_not_exists` |
 | `assert_dirs_equal` | Symlinks are compared by their target. A special file, such as a named pipe, and an unreadable directory fail | Create the same symlinks in both directories, and remove special files |
 | `dataprovider_case` | A call without a label and an expected value fails the run, even when a valid case follows it | Pass both values. The label can be empty |
+| `mock_assert_not_called`, `mock_assert_call_count`, `mock_assert_call_count_at_most` | Calls of a command whose name holds a space are counted | Correct the expected number of calls |
+| `assert_assertion_fails_with_title`, `assert_function_not_leaks`, `assert_function_not_leaks_except` | A difference in case counts, even with `shopt -s nocasematch` | Write the title in its exact case, and fix or list the leaked variable |
 | The git assertions | Missing objects of a partial clone aren't downloaded, so a call that needs one fails | Fetch the objects first |
 | `mock_get_call_env` | The result is the value in the environment of the mocked command. For a variable that isn't in it, the result is the value that the test exports now, or an empty value | Export the variable before the call |
 | `mock_sandbox_report` and the message for a command that sandbox mode denies | A name with spaces, line breaks or control characters is printed with shell escapes, such as `my\ command` | Update a test that asserts on such a name |

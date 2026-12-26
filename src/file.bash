@@ -58,6 +58,7 @@ file_read_env() {
   local -A _file_env_values=()
   local _file_env_name
   local _file_env_status=0
+  local _file_env_allexport=0
 
   if [ -f "./.env" ]; then
     mapfile -t _file_env_names < <(compgen -e)
@@ -66,16 +67,24 @@ file_read_env() {
       _file_env_values["${_file_env_name}"]="${!_file_env_name-}"
     done
 
+    case "$-" in *a*) _file_env_allexport=1 ;; esac
+
     set -a
     # shellcheck disable=SC1091
     . "./.env" || true
-    set +a
+    [ "${_file_env_allexport}" = "1" ] || set +a
   fi
 
   # shellcheck disable=SC2294
   eval echo "$@" || _file_env_status="$?"
 
-  for _file_env_name in "${_file_env_names[@]}"; do
+  # Bash before 4.4 treats an empty array as unset under 'set -u'.
+  for _file_env_name in ${_file_env_names[@]+"${_file_env_names[@]}"}; do
+    # With 'set -a' on in the caller, the locals are exported too.
+    if [ "${_file_env_name:0:10}" = "_file_env_" ]; then
+      continue
+    fi
+
     # An unchanged variable can be read-only, so it is not assigned.
     if [ -n "${!_file_env_name+x}" ] && [ "${!_file_env_name}" = "${_file_env_values["${_file_env_name}"]}" ]; then
       continue

@@ -76,6 +76,34 @@ load _test_helper
   popd
 }
 
+@test "file_read_env with the shell options of the caller" {
+  pushd "${BATS_TEST_TMPDIR}"
+  echo "ENV_ADDED=added" >.env
+
+  # The closed descriptor makes the evaluation fail.
+  local is_failed=0
+  local is_kept=0
+  set -a
+  file_read_env 'value' >&- 2>/dev/null || is_failed=1
+  case "$-" in *a*) is_kept=1 ;; esac
+  set +a
+
+  assert_equal "1" "${is_failed}"
+  assert_equal "1" "${is_kept}"
+
+  rm .env
+  # shellcheck disable=SC2329
+  read_unset() {
+    set -u
+    file_read_env 'value'
+  }
+  run read_unset
+  assert_success
+  assert_output "value"
+
+  popd
+}
+
 @test "file_read_env without a file" {
   pushd "${BATS_TEST_TMPDIR}"
   export ENV_CHANGED="before"
