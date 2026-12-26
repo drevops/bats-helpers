@@ -4,7 +4,7 @@
 # Loading of functions from a script, and listing of the commands it refers to,
 # without running the script.
 #
-# shellcheck disable=SC1003,SC2016
+# shellcheck disable=SC1003,SC2016,SC2030,SC2031
 
 ##
 # Loads named functions from a script without running anything else in it.
