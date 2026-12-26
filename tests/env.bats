@@ -162,13 +162,13 @@ print_env() {
 }
 
 @test "env_isolate ignores the case setting of the shell" {
-  inherited_function() { echo "inherited"; }
-  Inherited_Function() { echo "kept"; }
-  export -f inherited_function Inherited_Function
+  other_function() { echo "other"; }
+  Other_Function() { echo "kept"; }
+  export -f other_function Other_Function
   export MY_VAR="kept" my_var="other" path="other" HOME="/home/one"
 
   shopt -s nocasematch
-  env_isolate MY_VAR Inherited_Function home
+  env_isolate MY_VAR Other_Function home
   local is_kept=0
   shopt -q nocasematch && is_kept=1
   shopt -u nocasematch
@@ -178,9 +178,9 @@ print_env() {
   assert_equal "" "${my_var+set}"
   assert_equal "" "${path+set}"
   assert_equal "${BATS_TEST_TMPDIR}/bats-helpers-env/home" "${HOME}"
-  assert_equal "kept" "$(bash -c 'Inherited_Function')"
+  assert_equal "kept" "$(bash -c 'Other_Function')"
 
-  run bash -c 'type inherited_function'
+  run bash -c 'type other_function'
   assert_failure
 }
 
