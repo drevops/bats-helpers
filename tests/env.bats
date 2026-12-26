@@ -197,6 +197,17 @@ print_env() {
   assert_output_matches 'nocasematch[[:blank:]]+on'
 }
 
+@test "env_isolate reports a variable that cannot be set" {
+  isolate_with_readonly() {
+    readonly GIT_CONFIG_VALUE_0="value"
+    env_isolate
+  }
+
+  run isolate_with_readonly
+  assert_failure
+  assert_output_contains "GIT_CONFIG_VALUE_0: readonly variable"
+}
+
 @test "env_isolate rejects an invalid name" {
   test_invalid_name() {
     run env_isolate "${1}"

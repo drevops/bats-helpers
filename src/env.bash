@@ -109,9 +109,13 @@ env_isolate() {
   # succeeds on some machines only.
   _env_export "${_env_kept}" GIT_CONFIG_COUNT 1
   _env_export "${_env_kept}" GIT_CONFIG_KEY_0 user.useConfigOnly
-  _env_export "${_env_kept}" GIT_CONFIG_VALUE_0 true
+
+  local _env_status=0
+  _env_export "${_env_kept}" GIT_CONFIG_VALUE_0 true || _env_status="$?"
 
   [ "${_env_nocasematch}" = "0" ] || shopt -s nocasematch
+
+  return "${_env_status}"
 }
 
 ##
