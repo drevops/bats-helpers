@@ -181,6 +181,21 @@ prepare_release_publish() {
   assert_output_not_contains_case ": write"
 }
 
+@test "Coverage includes only the files of the checkout" {
+  mkdir -p "${BATS_TEST_TMPDIR}/work"
+  cd "${BATS_TEST_TMPDIR}/work"
+
+  local mock_kcov
+  mock_kcov="$(mock_command "kcov")"
+
+  workflow_step_run "test-shell.yml" "Run Tests and Code Coverage on Ubuntu"
+  assert_success
+
+  run mock_get_call_args "${mock_kcov}" 1
+  assert_success
+  assert_output_contains_case "--include-path=. "
+}
+
 @test "Scorecard runs only after its image is verified" {
   run workflow_job "audit.yml" "audit"
   assert_success
