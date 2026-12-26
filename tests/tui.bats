@@ -209,7 +209,9 @@ process_is_gone() {
   chmod +x "${BATS_TEST_TMPDIR}/parent.sh"
   export SCRIPT_FILE="${BATS_TEST_TMPDIR}/parent.sh"
   export WORKER_PID_FILE="${BATS_TEST_TMPDIR}/worker.pid"
-  export BATS_HELPERS_TUI_TIMEOUT=1
+  # A deadline of 1 second can pass at once, because the clock counts whole
+  # seconds.
+  export BATS_HELPERS_TUI_TIMEOUT=2
 
   run tui_run
   assert_failure
