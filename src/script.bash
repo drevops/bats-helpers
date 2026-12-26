@@ -4,7 +4,7 @@
 # Loading of functions from a script, and listing of the commands it refers to,
 # without running the script.
 #
-# shellcheck disable=SC1003,SC2016
+# shellcheck disable=SC1003,SC2016,SC2030,SC2031
 
 ##
 # Loads named functions from a script without running anything else in it.
@@ -450,7 +450,11 @@ _script_parse_any() {
 # Examples:
 #   script_list_commands "./deploy.sh"
 ##
-script_list_commands() {
+script_list_commands() (
+  # Bash matches keywords and command names by case. The subshell keeps the
+  # option of the consumer's shell unchanged.
+  shopt -u nocasematch
+
   if [ "$#" -ne 1 ]; then
     flunk "A script file is required."
     return 1
@@ -501,7 +505,7 @@ script_list_commands() {
 
     printf '%s\n' "${name}"
   done
-}
+)
 
 ##
 # Reads a script into an array of lines.

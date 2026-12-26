@@ -161,6 +161,54 @@ print_env() {
   assert_equal "${BATS_TEST_TMPDIR}/bats-helpers-env/home/.config" "${XDG_CONFIG_HOME}"
 }
 
+@test "env_isolate ignores the case setting of the shell" {
+  other_function() { echo "other"; }
+  Other_Function() { echo "kept"; }
+  export -f other_function Other_Function
+  export MY_VAR="kept" my_var="other" path="other" HOME="/home/one"
+
+  shopt -s nocasematch
+  env_isolate MY_VAR Other_Function home
+  local is_kept=0
+  shopt -q nocasematch && is_kept=1
+  shopt -u nocasematch
+
+  assert_equal "1" "${is_kept}"
+  assert_equal "kept" "${MY_VAR}"
+  assert_equal "" "${my_var+set}"
+  assert_equal "" "${path+set}"
+  assert_equal "${BATS_TEST_TMPDIR}/bats-helpers-env/home" "${HOME}"
+  assert_equal "kept" "$(bash -c 'Other_Function')"
+
+  run bash -c 'type other_function'
+  assert_failure
+}
+
+@test "env_isolate restores the case setting of the shell after a failure" {
+  touch "${BATS_TEST_TMPDIR}/file"
+
+  isolate_and_print() {
+    shopt -s nocasematch
+    env_isolate || shopt nocasematch
+  }
+
+  BATS_TEST_TMPDIR="${BATS_TEST_TMPDIR}/file" run isolate_and_print
+  assert_success
+  assert_output_matches 'nocasematch[[:blank:]]+on'
+}
+
+@test "env_isolate reports a variable that cannot be set" {
+  isolate_with_readonly() {
+    export GIT_CONFIG_VALUE_0="value"
+    readonly GIT_CONFIG_VALUE_0
+    env_isolate
+  }
+
+  run isolate_with_readonly
+  assert_failure
+  assert_output_contains "GIT_CONFIG_VALUE_0: readonly variable"
+}
+
 @test "env_isolate rejects an invalid name" {
   test_invalid_name() {
     run env_isolate "${1}"

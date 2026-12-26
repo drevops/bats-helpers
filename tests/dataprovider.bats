@@ -668,6 +668,22 @@ provide_matrix_triples() {
   assert_trace_single_line "${trace}" '+ dataprovider_matrix '
 }
 
+@test "dataprovider_matrix ignores the case setting of the shell" {
+  declare -A matrix_map=([x]="1" [y]="2")
+  declare -a matrix_first=("a" "b")
+  declare -a matrix_seen=()
+
+  shopt -s nocasematch
+  run dataprovider_matrix "matrix_emit_pair" matrix_map
+  assert_failure
+  assert_output_contains_case "Value list 'matrix_map' is not an indexed array."
+
+  dataprovider_run_cases "concat_values" "provide_matrix_singles"
+  shopt -u nocasematch
+
+  assert_equal "a b" "${matrix_seen[*]}"
+}
+
 @test "dataprovider_matrix with failing cases" {
   declare -a matrix_first=("a" "b")
   declare -a matrix_second=("1" "2")
