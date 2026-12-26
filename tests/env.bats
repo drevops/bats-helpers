@@ -199,7 +199,8 @@ print_env() {
 
 @test "env_isolate reports a variable that cannot be set" {
   isolate_with_readonly() {
-    readonly GIT_CONFIG_VALUE_0="value"
+    export GIT_CONFIG_VALUE_0="value"
+    readonly GIT_CONFIG_VALUE_0
     env_isolate
   }
 
