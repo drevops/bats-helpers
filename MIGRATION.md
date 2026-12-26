@@ -99,6 +99,7 @@ A call that passed before can fail or give another result when it breaks one of 
 | `dataprovider_case` | A call without a label and an expected value fails the run, even when a valid case follows it | Pass both values. The label can be empty |
 | `mock_assert_not_called`, `mock_assert_call_count`, `mock_assert_call_count_at_most` | Calls of a command whose name holds a space are counted | Correct the expected number of calls |
 | `assert_assertion_fails_with_title`, `assert_function_not_leaks`, `assert_function_not_leaks_except` | A difference in case counts, even with `shopt -s nocasematch` | Write the title in its exact case, and fix or list the leaked variable |
+| `dataprovider_matrix`, `env_isolate`, `script_list_commands` | A difference in case counts, even with `shopt -s nocasematch` | Pass indexed arrays only to `dataprovider_matrix`, name each variable to keep in its exact case, and expect the commands that are spelled like a keyword in another case |
 | The git assertions | Missing objects of a partial clone aren't downloaded, so a call that needs one fails | Fetch the objects first |
 | `mock_get_call_env` | The result is the value in the environment of the mocked command. For a variable that isn't in it, the result is the value that the test exports now, or an empty value | Export the variable before the call |
 | `mock_sandbox_report` and the message for a command that sandbox mode denies | A name with spaces, line breaks or control characters is printed with shell escapes, such as `my\ command` | Update a test that asserts on such a name |

@@ -161,6 +161,42 @@ print_env() {
   assert_equal "${BATS_TEST_TMPDIR}/bats-helpers-env/home/.config" "${XDG_CONFIG_HOME}"
 }
 
+@test "env_isolate ignores the case setting of the shell" {
+  inherited_function() { echo "inherited"; }
+  Inherited_Function() { echo "kept"; }
+  export -f inherited_function Inherited_Function
+  export MY_VAR="kept" my_var="other" path="other" HOME="/home/one"
+
+  shopt -s nocasematch
+  env_isolate MY_VAR Inherited_Function home
+  local is_kept=0
+  shopt -q nocasematch && is_kept=1
+  shopt -u nocasematch
+
+  assert_equal "1" "${is_kept}"
+  assert_equal "kept" "${MY_VAR}"
+  assert_equal "" "${my_var+set}"
+  assert_equal "" "${path+set}"
+  assert_equal "${BATS_TEST_TMPDIR}/bats-helpers-env/home" "${HOME}"
+  assert_equal "kept" "$(bash -c 'Inherited_Function')"
+
+  run bash -c 'type inherited_function'
+  assert_failure
+}
+
+@test "env_isolate restores the case setting of the shell after a failure" {
+  touch "${BATS_TEST_TMPDIR}/file"
+
+  isolate_and_print() {
+    shopt -s nocasematch
+    env_isolate || shopt nocasematch
+  }
+
+  BATS_TEST_TMPDIR="${BATS_TEST_TMPDIR}/file" run isolate_and_print
+  assert_success
+  assert_output_matches 'nocasematch[[:blank:]]+on'
+}
+
 @test "env_isolate rejects an invalid name" {
   test_invalid_name() {
     run env_isolate "${1}"

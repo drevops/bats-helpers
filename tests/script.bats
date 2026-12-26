@@ -774,6 +774,13 @@ date'
   assert_commands '$x no; "${x}/no" y; $(a) no; `b`; "" no; ./*.sh; {no,no}' 'a b '
 }
 
+@test "script_list_commands ignores the case setting of the shell" {
+  shopt -s nocasematch
+  assert_commands $'Function foo\nTime bar\nIF baz\nExec qux\nnotify one\nNotify two' 'Function Time IF Exec notify Notify '
+  assert_commands $'a() { b; }\nA; Echo x; echo x' 'b A Echo '
+  shopt -u nocasematch
+}
+
 @test "script_list_commands includes the commands declared in a comment" {
   assert_commands $'# bats-helpers commands: a, b,c\n#bats-helpers commands: echo a\nd # bats-helpers commands: e' 'a b c echo d e '
   assert_commands $'# bats-helpers commands:\n# commands: no\necho "# bats-helpers commands: no"' ''

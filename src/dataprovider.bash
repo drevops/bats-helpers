@@ -392,6 +392,7 @@ dataprovider_matrix() {
   local -a _dataprovider_values=()
   local -a _dataprovider_counts=()
   local _dataprovider_name
+  local _dataprovider_declared
   local _dataprovider_ref
   local -a _dataprovider_list
 
@@ -406,13 +407,14 @@ dataprovider_matrix() {
       return 1
     fi
 
-    case "$(declare -p "${_dataprovider_name}")" in
-      "declare -a"*) ;;
-      *)
-        flunk "Value list '${_dataprovider_name}' is not an indexed array."
-        return 1
-        ;;
-    esac
+    _dataprovider_declared="$(declare -p "${_dataprovider_name}")"
+
+    # 'case' would follow the 'nocasematch' option of the consumer's shell and
+    # accept an associative array.
+    if [ "${_dataprovider_declared:0:10}" != "declare -a" ]; then
+      flunk "Value list '${_dataprovider_name}' is not an indexed array."
+      return 1
+    fi
 
     _dataprovider_ref="${_dataprovider_name}[@]"
     _dataprovider_list=("${!_dataprovider_ref}")

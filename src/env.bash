@@ -48,12 +48,25 @@ env_isolate() {
     _env_kept="${_env_kept}${_env_name} "
   done
 
+  # With 'nocasematch' on in the consumer's shell, 'case' would treat names that
+  # differ only in case as equal.
+  local _env_nocasematch=0
+
+  if shopt -q nocasematch; then
+    _env_nocasematch=1
+    shopt -u nocasematch
+  fi
+
   # An inherited function can stand in for a command that creates the
   # directories.
   _env_unset_functions "${_env_kept}"
 
   local _env_dir
-  _env_dir="$(_env_prepare_dir)" || return 1
+
+  if ! _env_dir="$(_env_prepare_dir)"; then
+    [ "${_env_nocasematch}" = "0" ] || shopt -s nocasematch
+    return 1
+  fi
 
   _env_unset_variables "${_env_kept}"
 
@@ -97,6 +110,8 @@ env_isolate() {
   _env_export "${_env_kept}" GIT_CONFIG_COUNT 1
   _env_export "${_env_kept}" GIT_CONFIG_KEY_0 user.useConfigOnly
   _env_export "${_env_kept}" GIT_CONFIG_VALUE_0 true
+
+  [ "${_env_nocasematch}" = "0" ] || shopt -s nocasematch
 }
 
 ##
