@@ -253,6 +253,21 @@ prepare_release_publish() {
   done
 }
 
+@test "Change lines in the release notes hold no raw Git author names" {
+  local config="${BATS_TEST_DIRNAME}/../.github/release-drafter.yml"
+
+  # '$CHANGE_AUTHORS' includes the Git names of co-authors in every template,
+  # and '$CHANGE_AUTHOR' is a Git name only for a commit.
+  run grep -E '^(change|commit|pr)-template:' "${config}"
+  assert_success
+  assert_output_contains_case "commit-template:"
+  assert_output_not_contains_case "\$CHANGE_AUTHORS"
+
+  run grep '^commit-template:' "${config}"
+  assert_success
+  assert_output_not_contains_case "AUTHOR"
+}
+
 @test "Publish to npm accepts an existing version that matches the package" {
   prepare_npm_publish
 
