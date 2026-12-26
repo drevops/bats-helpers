@@ -133,8 +133,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          # Without the 'tags/' prefix, the name can also match a branch.
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
+          # Without the 'refs/tags/' prefix, the name can also match a branch, and
+          # GitHub does not resolve an annotated tag from 'tags/' alone.
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/refs/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
             exit 1
@@ -340,16 +341,19 @@ jobs:
 
           # npm and Release Drafter run since the last check, and the tag can
           # move meanwhile.
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/refs/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
             exit 1
           fi
 
-          expected="$(cd .release && printf '%s\n' * | sort)"
-          assets="$(gh release view "${TAG}" --json assets --jq '.assets[].name' | sort)"
-          if [ "${assets}" != "${expected}" ]; then
-            echo "::error::The assets of draft '${TAG}' are not the files this run built."
+          # Write access is enough to change the assets of a draft, so only the
+          # files that this run built are published.
+          expected="$(cd .release && sha256sum -- * | sed 's/^/sha256:/' | sort)"
+          attached="$(gh release view "${TAG}" --json assets --jq '.assets[] | "\(.digest)  \(.name)"' | sort)"
+          if [ "${attached}" != "${expected}" ]; then
+            diff <(echo "${expected}") <(echo "${attached}") || true
+            echo "::error::The assets of draft '${TAG}' are not the files this run built. Re-run the failed jobs to replace them."
             exit 1
           fi
 
