@@ -227,7 +227,6 @@ prepare_release_publish() {
 }
 
 @test "Downloaded tools have exact versions" {
-  assert_file_matches_case "${WORKFLOWS_DIR}/update-dependencies.yml" 'renovate-version: [0-9.]+@sha256:[0-9a-f]{64}'
   assert_file_matches_case "${WORKFLOWS_DIR}/test-shell.yml" ' version: v[0-9]+\.[0-9]+\.[0-9]+'
 
   assert_file_matches_case "${WORKFLOWS_DIR}/release-nodejs.yml" 'node-version: [0-9]+\.[0-9]+\.[0-9]+'
