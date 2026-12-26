@@ -120,7 +120,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04' && matrix.deps == 'normal'
         run: |
           mkdir -p "$(pwd)"/.logs/.coverage-html
-          kcov_args=('--include-pattern=.sh,.bash' '--bash-parse-files-in-dir=.' '--exclude-pattern=vendor,node_modules,.logs,docs,tests')
+          kcov_args=('--include-path=.' '--include-pattern=.sh,.bash' '--bash-parse-files-in-dir=.' '--exclude-pattern=vendor,node_modules,.logs,docs,tests')
           kcov "${kcov_args[@]}" "$(pwd)"/.logs/.coverage-html ./tests/node_modules/.bin/bats tests
         continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
 
