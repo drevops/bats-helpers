@@ -261,7 +261,7 @@ prepare_release_publish() {
   run grep -E '^(change|commit|pr)-template:' "${config}"
   assert_success
   assert_output_contains_case "commit-template:"
-  assert_output_not_contains_case "\$CHANGE_AUTHORS"
+  assert_output_not_contains_case "CHANGE_AUTHORS"
 
   run grep '^commit-template:' "${config}"
   assert_success
